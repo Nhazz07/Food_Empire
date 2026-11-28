@@ -27,6 +27,7 @@ local CinematicRevealController = require(controllersFolder:WaitForChild("Cinema
 local SpinWheelController = require(controllersFolder:WaitForChild("SpinWheelController"))
 local ScoreboardController = require(controllersFolder:WaitForChild("ScoreboardController"))
 local SyndicateFamilyController = require(controllersFolder:WaitForChild("SyndicateFamilyController"))
+local MovementController = require(controllersFolder:WaitForChild("MovementController"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateSync = remotes:WaitForChild("StateSync") :: RemoteEvent
@@ -148,6 +149,7 @@ AmbientEffectsController.Start()
 CentralNPCController.Start()
 UrbanNPCController.Start()
 MotorbikeController.Start()
+MovementController.Init(hudGui)
 WeaponController.Start(function()
 	EmpireMenuController.ToggleTab("BlackMarket")
 end)
@@ -230,13 +232,19 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 		local on = WaypointController.Toggle()
 		HUDController.ShowToast(if on then "Objective Guide Arrow: ON" else "Objective Guide Arrow: OFF", false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
-		task.spawn(sendAction, "SetSprint", true)
+		-- Client MovementController drives zero-latency on-foot momentum Sprint;
+		-- only send SetSprint to server when riding a vehicle to trigger Vehicle Turbo!
+		if Players.LocalPlayer:GetAttribute("OnScooter") == true then
+			task.spawn(sendAction, "SetSprint", true)
+		end
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
 	if input.KeyCode == Enum.KeyCode.LeftShift then
-		task.spawn(sendAction, "SetSprint", false)
+		if Players.LocalPlayer:GetAttribute("OnScooter") == true then
+			task.spawn(sendAction, "SetSprint", false)
+		end
 	end
 end)
 

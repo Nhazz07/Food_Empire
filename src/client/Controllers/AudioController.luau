@@ -830,6 +830,31 @@ function AudioController.PlayBodyguardArrivalSFX(): ()
 	playTone(PING_URL, 0.52, 2.00, 0.58)
 end
 
+-- Crisp AAA Character Movement SFX (Dash, Knee-Slide, Double-Jump, Vault & Weighted Land)
+function AudioController.PlayMovementDash(): ()
+	playPooled("NinjaWhoosh", 0.42, 1.24)
+end
+
+function AudioController.PlayMovementSlide(): ()
+	playPooled("PetalWhoosh", 0.36, 0.74)
+	playTone(SNAP_URL, 0.14, 0.68, 0)
+end
+
+function AudioController.PlayMovementDoubleJump(): ()
+	playPooled("NinjaWhoosh", 0.32, 1.48)
+	playTone(SWING_URL, 0.20, 1.38, 0)
+end
+
+function AudioController.PlayMovementVault(): ()
+	playPooled("PetalWhoosh", 0.30, 1.16)
+	playTone(SNAP_URL, 0.16, 1.05, 0)
+end
+
+function AudioController.PlayMovementLand(impactNorm: number): ()
+	local s = math.clamp(impactNorm, 0.15, 1.0)
+	playTone(HIT_URL, 0.14 + 0.24 * s, 0.74 - 0.18 * s, 0)
+end
+
 function AudioController.PlayCombatSFX(kind: string, volScale: number?): ()
 	if kind == "PistolShot" or kind == "EnemyShot" then
 		AudioController.PlayPistolShot(volScale)

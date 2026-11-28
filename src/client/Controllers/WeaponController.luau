@@ -769,11 +769,6 @@ disableGunIK = function(): ()
 	recoilSpreadPx = 0
 	if gunWalkSpeedManaged then
 		gunWalkSpeedManaged = false
-		local char = Players.LocalPlayer.Character
-		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-		if hum and not hum.Sit and hum.WalkSpeed < 27.5 then
-			hum.WalkSpeed = if isShiftHeld then 26 else 16
-		end
 	end
 end
 
@@ -970,10 +965,15 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	local wantFreeRun = (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit and not isCrouching
 	local wantLowReady = (not profile.IsMelee) and (not activelyShooting) and (not wantADS) and (not isReloadingNow) and (not wantSprint) and (not isScoped)
 
-	if wantSprint or hum.Sit or hum:GetState() == Enum.HumanoidStateType.Jumping then
+	-- Sync crouch & active maneuver seamlessly from MovementController (zero dual-input conflict!)
+	local activeManeuver = Players.LocalPlayer:GetAttribute("MovementActiveManeuver")
+	local isSlidingOrDashing = (activeManeuver == "Slide" or activeManeuver == "Dash")
+	isCrouching = Players.LocalPlayer:GetAttribute("MovementCrouching") == true
+
+	if wantSprint or hum.Sit or hum:GetState() == Enum.HumanoidStateType.Jumping or isSlidingOrDashing then
 		isCrouching = false
 	end
-	local wantCrouch = isCrouching and not wantSprint and not hum.Sit
+	local wantCrouch = isCrouching and not wantSprint and not hum.Sit and not isSlidingOrDashing
 
 	adsBlend += ((if wantADS then 1 else 0) - adsBlend) * (1 - math.exp(-15 * clampedDt))
 	sprintBlend += ((if wantSprint then 1 else 0) - sprintBlend) * (1 - math.exp(-(if wantSprint then 9.5 else 18) * clampedDt))
@@ -1032,7 +1032,7 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 		combatFacingDir = camFlatLook
 	end
 
-	if not hum.Sit then
+	if not hum.Sit and not isSlidingOrDashing then
 		if hum.AutoRotate then
 			hum.AutoRotate = false
 			autoRotateOverridden = true
@@ -1072,16 +1072,16 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	if math.abs(smoothedLocalFwd) < 0.005 then smoothedLocalFwd = 0 end
 	if math.abs(smoothedLocalRight) < 0.005 then smoothedLocalRight = 0 end
 
-	-- 7. Responsive Shooter WalkSpeed Curve (respects Medkit 28 adrenaline burst & motorbike!)
-	if not hum.Sit and hum.WalkSpeed < 27.5 then
-		local baseCombatSpeed = if smoothedLocalFwd < -0.45 then 14.0 else 16.5
+	-- 7. Responsive Shooter WalkSpeed Curve (respects Medkit 28 adrenaline burst, motorbike, & MovementController Slide/Dash!)
+	if not hum.Sit and not isSlidingOrDashing and hum.WalkSpeed < 27.9 then
+		local baseCombatSpeed = if smoothedLocalFwd < -0.45 then 14.5 else 17.0
 		local targetSpeed = baseCombatSpeed
 		if wantCrouch then
 			targetSpeed = 10.5
 		elseif wantADS or isReloadingNow then
-			targetSpeed = 11.8
+			targetSpeed = 12.2
 		elseif wantSprint then
-			targetSpeed = 23.8
+			targetSpeed = 24.8
 		end
 		hum.WalkSpeed = hum.WalkSpeed + (targetSpeed - hum.WalkSpeed) * (1 - math.exp(-14 * clampedDt))
 		gunWalkSpeedManaged = true
@@ -1466,6 +1466,10 @@ local function applyProceduralShooterLocomotion(): ()
 		return
 	end
 	if not gunMovementActive or isScoped then
+		return
+	end
+	local activeManeuver = Players.LocalPlayer:GetAttribute("MovementActiveManeuver")
+	if activeManeuver == "Slide" or activeManeuver == "Dash" then
 		return
 	end
 
@@ -2781,6 +2785,11 @@ local function updateSniperScopeFrame(dt: number, tool: Tool?, wid: string?): ()
 	gunCameraBlend += ((if holdingGun and not isScoped then 1 else 0) - gunCameraBlend) * (1 - math.exp(-10 * clampedDt))
 	if gunCameraBlend < 0.004 then gunCameraBlend = 0 end
 
+	local moveCamYAttr = Players.LocalPlayer:GetAttribute("MovementCamOffsetY")
+	local moveCamY = if typeof(moveCamYAttr) == "number" then moveCamYAttr else 0
+	local moveFovAttr = Players.LocalPlayer:GetAttribute("MovementFOVBonus")
+	local moveFovBonus = if typeof(moveFovAttr) == "number" then moveFovAttr else 0
+
 	if hum then
 		if gunCameraBlend > 0.004 then
 			local cs = activeCharScale
@@ -2790,23 +2799,25 @@ local function updateSniperScopeFrame(dt: number, tool: Tool?, wid: string?): ()
 			local sprintOffset = Vector3.new(1.15 * cs, 0.20 * cs + sprintBobY, 0.45 * cs)
 			local targetOff = hipOffset:Lerp(adsOffset, adsBlend):Lerp(sprintOffset, sprintBlend)
 				+ Vector3.new(0, -1.10 * cs * crouchBlend, 0)
-			local desiredCamOff = Vector3.zero:Lerp(targetOff, gunCameraBlend)
-			hum.CameraOffset = hum.CameraOffset:Lerp(desiredCamOff, 1 - math.exp(-14 * clampedDt))
-		elseif hum.CameraOffset.Magnitude > 0.005 then
-			hum.CameraOffset = hum.CameraOffset:Lerp(Vector3.zero, 1 - math.exp(-12 * clampedDt))
-			if hum.CameraOffset.Magnitude <= 0.005 then
-				hum.CameraOffset = Vector3.zero
+			local desiredCamOff = Vector3.zero:Lerp(targetOff, gunCameraBlend) + Vector3.new(0, moveCamY, 0)
+			hum.CameraOffset = hum.CameraOffset:Lerp(desiredCamOff, 1 - math.exp(-15 * clampedDt))
+		else
+			local unarmedCamOff = Vector3.new(0, moveCamY, 0)
+			if (hum.CameraOffset - unarmedCamOff).Magnitude > 0.004 then
+				hum.CameraOffset = hum.CameraOffset:Lerp(unarmedCamOff, 1 - math.exp(-15 * clampedDt))
+			else
+				hum.CameraOffset = unarmedCamOff
 			end
 		end
 	end
 
-	-- Unified Smooth FOV Interpolation (Shadow Sniper Scope -> Tactical ADS -> Tactical Sprint -> Default 70)
-	local targetFOV = DEFAULT_CAMERA_FOV
+	-- Unified Smooth FOV Interpolation (Shadow Sniper Scope -> Tactical ADS -> Sprint / Slide / Dash -> Default 70)
+	local targetFOV = DEFAULT_CAMERA_FOV + moveFovBonus
 	if isScoped then
 		local zSpec = SNIPER_ZOOM_LEVELS[scopeZoomIndex] or SNIPER_ZOOM_LEVELS[2]
 		targetFOV = zSpec.FOV
 	elseif holdingGun then
-		targetFOV = DEFAULT_CAMERA_FOV - 15 * adsBlend + 5 * sprintBlend
+		targetFOV = DEFAULT_CAMERA_FOV - 15 * adsBlend + math.max(5 * sprintBlend, moveFovBonus * (1 - adsBlend))
 		UserInputService.MouseDeltaSensitivity = 1.0 - 0.26 * adsBlend
 	elseif UserInputService.MouseDeltaSensitivity ~= 1.0 then
 		UserInputService.MouseDeltaSensitivity = 1.0
@@ -3163,11 +3174,6 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		elseif input.KeyCode == Enum.KeyCode.LeftShift then
 			isShiftHeld = true
 			isCrouching = false
-		elseif input.KeyCode == Enum.KeyCode.LeftControl then
-			local _, wid = getEquippedToolAndId()
-			if wid ~= nil and not isScoped then
-				isCrouching = not isCrouching
-			end
 		elseif input.KeyCode == Enum.KeyCode.Z then
 			if isScoped then
 				local nextIdx = (scopeZoomIndex % #SNIPER_ZOOM_LEVELS) + 1

@@ -1355,11 +1355,11 @@ function HUDController.Init(
 	hintStrip.Name = "ControlsHint"
 	hintStrip.AnchorPoint = Vector2.new(0.5, 1)
 	hintStrip.Position = UDim2.new(0.5, 0, 1, -6)
-	hintStrip.Size = UDim2.fromOffset(414, 18)
+	hintStrip.Size = UDim2.fromOffset(496, 18)
 	hintStrip.BackgroundColor3 = C_OBS_DEEP
 	hintStrip.BackgroundTransparency = 0.14
 	hintStrip.Font = FONT_BODY
-	hintStrip.Text = "[1-5] Equip   •   [RMB] Aim   •   [Ctrl] Crouch   •   [Shift] Sprint"
+	hintStrip.Text = "[1-5] Equip  •  [Shift] Sprint  •  [Ctrl] Slide/Crouch  •  [Q] Dash  •  [2x Space] Air Jump"
 	hintStrip.TextSize = 9
 	hintStrip.TextColor3 = Color3.fromRGB(194, 198, 208)
 	hintStrip.Parent = gui
@@ -1477,7 +1477,7 @@ function HUDController.Init(
 	local toast = Instance.new("TextLabel")
 	toast.Name = "ToastBanner"
 	toast.AnchorPoint = Vector2.new(0.5, 1)
-	toast.Position = UDim2.new(0.5, 0, 1, -158)
+	toast.Position = UDim2.new(0.5, 0, 1, -174)
 	toast.Size = UDim2.fromOffset(470, 32)
 	toast.BackgroundColor3 = C_OBS
 	toast.BackgroundTransparency = 0.04
