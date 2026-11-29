@@ -406,25 +406,33 @@ function CentralNPCController.Start(): ()
 	local rng = Random.new(20261130)
 	table.clear(rigs)
 
-	-- Circuit 1: Expanded Grand Central Shop Promenade
+	-- Circuit 1: Expanded Grand Central Shop Promenade (routed clear of Royal Hall Steps, Mafia Restaurants, Blackout Truck & Central Park Bistro)
 	local outerCW: { Vector3 } = {
-		Vector3.new(-112, PLATFORM_Y, -96),
-		Vector3.new(0, PLATFORM_Y, -96),
-		Vector3.new(112, PLATFORM_Y, -96),
-		Vector3.new(116, PLATFORM_Y, 0),
-		Vector3.new(116, PLATFORM_Y, 112),
-		Vector3.new(0, PLATFORM_Y, 116),
-		Vector3.new(-116, PLATFORM_Y, 112),
-		Vector3.new(-116, PLATFORM_Y, 0),
+		Vector3.new(0, PLATFORM_Y, -94),
+		Vector3.new(86, PLATFORM_Y, -86),
+		Vector3.new(124, PLATFORM_Y, 0),
+		Vector3.new(86, PLATFORM_Y, 86),
+		Vector3.new(86, PLATFORM_Y, 124),
+		Vector3.new(0, PLATFORM_Y, 124),
+		Vector3.new(-86, PLATFORM_Y, 86),
+		Vector3.new(-124, PLATFORM_Y, 0),
+		Vector3.new(-86, PLATFORM_Y, -86),
 	}
-	local outerCCW: { Vector3 } = {}
-	for i = #outerCW, 1, -1 do
-		table.insert(outerCCW, outerCW[i] + Vector3.new(5, 0, -5))
-	end
+	local outerCCW: { Vector3 } = {
+		Vector3.new(0, PLATFORM_Y, 118),
+		Vector3.new(78, PLATFORM_Y, 118),
+		Vector3.new(80, PLATFORM_Y, 80),
+		Vector3.new(116, PLATFORM_Y, 0),
+		Vector3.new(80, PLATFORM_Y, -80),
+		Vector3.new(0, PLATFORM_Y, -90),
+		Vector3.new(-80, PLATFORM_Y, -88),
+		Vector3.new(-116, PLATFORM_Y, 0),
+		Vector3.new(-80, PLATFORM_Y, 80),
+	}
 
 	-- Circuit 2: Inner Turquoise Fountain & Shipment Bay Plaza Ring
-	local fountainCW = makeCircleWaypoints(36, 12, false)
-	local fountainCCW = makeCircleWaypoints(44, 12, true)
+	local fountainCW = makeCircleWaypoints(32, 12, false)
+	local fountainCCW = makeCircleWaypoints(35, 12, true)
 
 	-- Circuit 3: Grand Avenue Crosswalks inside Expanded Central Plaza
 	local ewRoute: { Vector3 } = {
@@ -440,10 +448,10 @@ function CentralNPCController.Start(): ()
 		Vector3.new(126, PLATFORM_Y, 10),
 	}
 	local southRoute: { Vector3 } = {
-		Vector3.new(-10, PLATFORM_Y, 126),
-		Vector3.new(-10, PLATFORM_Y, 42),
-		Vector3.new(10, PLATFORM_Y, 42),
-		Vector3.new(10, PLATFORM_Y, 126),
+		Vector3.new(-12, PLATFORM_Y, 126),
+		Vector3.new(-12, PLATFORM_Y, 62),
+		Vector3.new(12, PLATFORM_Y, 62),
+		Vector3.new(12, PLATFORM_Y, 126),
 	}
 
 	-- Circuit 4: Mid-Town Culinary Boulevard Sidewalks
@@ -474,11 +482,11 @@ function CentralNPCController.Start(): ()
 
 	local routeDefs: { { Waypoints: { Vector3 }, StartIdx: number } } = {
 		{ Waypoints = outerCW, StartIdx = 1 }, { Waypoints = outerCW, StartIdx = 2 },
-		{ Waypoints = outerCW, StartIdx = 3 }, { Waypoints = outerCW, StartIdx = 5 },
-		{ Waypoints = outerCW, StartIdx = 6 }, { Waypoints = outerCW, StartIdx = 7 },
-		{ Waypoints = outerCCW, StartIdx = 1 }, { Waypoints = outerCCW, StartIdx = 2 },
-		{ Waypoints = outerCCW, StartIdx = 4 }, { Waypoints = outerCCW, StartIdx = 5 },
-		{ Waypoints = outerCCW, StartIdx = 6 }, { Waypoints = outerCCW, StartIdx = 8 },
+		{ Waypoints = outerCW, StartIdx = 4 }, { Waypoints = outerCW, StartIdx = 5 },
+		{ Waypoints = outerCW, StartIdx = 7 }, { Waypoints = outerCW, StartIdx = 8 },
+		{ Waypoints = outerCCW, StartIdx = 1 }, { Waypoints = outerCCW, StartIdx = 3 },
+		{ Waypoints = outerCCW, StartIdx = 4 }, { Waypoints = outerCCW, StartIdx = 6 },
+		{ Waypoints = outerCCW, StartIdx = 7 }, { Waypoints = outerCCW, StartIdx = 9 },
 		{ Waypoints = fountainCW, StartIdx = 1 }, { Waypoints = fountainCW, StartIdx = 5 }, { Waypoints = fountainCW, StartIdx = 9 },
 		{ Waypoints = fountainCCW, StartIdx = 2 }, { Waypoints = fountainCCW, StartIdx = 6 }, { Waypoints = fountainCCW, StartIdx = 10 },
 		{ Waypoints = ewRoute, StartIdx = 1 }, { Waypoints = ewRoute, StartIdx = 3 },

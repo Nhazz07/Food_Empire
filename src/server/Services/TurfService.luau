@@ -469,10 +469,10 @@ local function countLivingDefendersForBlock(blockId: string, ownerFaction: strin
 end
 
 local PLAZA_GUARD_OFFSETS = {
-	Vector3.new(-11, 3.8, -9),
-	Vector3.new(11, 3.8, -9),
-	Vector3.new(-11, 3.8, 9),
-	Vector3.new(11, 3.8, 9),
+	Vector3.new(-16, 3.8, -16),
+	Vector3.new(16, 3.8, -16),
+	Vector3.new(-16, 3.8, 16),
+	Vector3.new(16, 3.8, 16),
 }
 
 local function populateBlockGarrison(blockId: string): ()
@@ -1518,7 +1518,10 @@ function TurfService.Start(): ()
 			for _, blockId in ipairs(TurfConfig.BlockOrder) do
 				local st = blockStates[blockId]
 				if st and st.Status == "Controlled" and st.CaptureProgress <= 0.01 then
-					local expected = if TurfConfig.IsMafiaFaction(st.Owner) then 4 else 2
+					local isMini = st.Spec.IsMiniOutpost == true
+					local expected = if TurfConfig.IsMafiaFaction(st.Owner)
+						then (if isMini then 2 else 4)
+						else (if isMini then 1 else 2)
 					if st.DefendersAlive < expected and (t - (lastGuardDiedAt[blockId] or 0)) >= GARRISON_RESPAWN_DELAY then
 						lastGuardDiedAt[blockId] = t
 						local before = st.DefendersAlive

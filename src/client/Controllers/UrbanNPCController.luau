@@ -1,7 +1,7 @@
 --!strict
 
 -- UrbanNPCController: Authentic Roblox R15 MeshPart friendly neighborhood citizens
--- across all 28 Urban Turf Districts (Mid-Town + 4 Expanded Corner Neighborhoods). Reacts realistically to nearby gunshots, mafia fights,
+-- across all 52 Urban Turf Districts (Mid-Town, Expanded Corner Neighborhoods & Mini Outposts). Reacts realistically to nearby gunshots, mafia fights,
 -- and turf wars: panicked scream, hands raised / head-shielding sprint directly away from
 -- combat, shaky nervous cooldown glancing around, then calm return to neighborhood sidewalks!
 
@@ -364,27 +364,103 @@ end
 local function getBlockWalkRoutes(spec: TurfConfig.TurfBlockSpec): { { Vector3 } }
 	local uv = TurfConfig.UVToWorld
 	local w = spec.Wedge
-	if spec.Ring == "Corner" then
+	if spec.Ring == "Outpost" then
+		local p2 = spec.PatrolPoints[2]
+		local p3 = spec.PatrolPoints[3]
+		local p4 = spec.PatrolPoints[4]
+		local p5 = spec.PatrolPoints[5]
+		if p2 and p3 and p4 and p5 then
+			local midFront = (p2 + p3) * 0.5
+			local midBack = (p4 + p5) * 0.5
+			local flatDir = Vector3.new(midFront.X - midBack.X, 0, midFront.Z - midBack.Z)
+			local f = if flatDir.Magnitude > 0.01 then flatDir.Unit else Vector3.new(0, 0, 1)
+			local r = Vector3.new(-f.Z, 0, f.X)
+			local sitePos = Vector3.new(midBack.X, SIDEWALK_Y, midBack.Z) - f * 1
+			local courtyardLoop = {
+				sitePos + f * 18 - r * 6,
+				sitePos + f * 18 + r * 6,
+				sitePos + f * 34 + r * 6,
+				sitePos + f * 34 - r * 6,
+			}
+			local courtyardLoopRev = {
+				courtyardLoop[4],
+				courtyardLoop[3],
+				courtyardLoop[2],
+				courtyardLoop[1],
+			}
+			return { courtyardLoop, courtyardLoopRev }
+		end
 		local px, pz = spec.PlazaPos.X, spec.PlazaPos.Z
+		return {
+			{
+				Vector3.new(px - 6, SIDEWALK_Y, pz - 6),
+				Vector3.new(px + 6, SIDEWALK_Y, pz - 6),
+				Vector3.new(px + 6, SIDEWALK_Y, pz + 6),
+				Vector3.new(px - 6, SIDEWALK_Y, pz + 6),
+			},
+		}
+	elseif spec.Ring == "Corner" then
+		local px, pz = spec.PlazaPos.X, spec.PlazaPos.Z
+		if string.find(spec.Id, "Apex", 1, true) ~= nil then
+			-- Apex blocks have infill crates/planters at ±32 on the X sides; step cleanly around them onto X = ±38
+			local r, rx, ch = 34, 38, 20
+			local plazaLoop = {
+				Vector3.new(px - rx, SIDEWALK_Y, pz - ch),
+				Vector3.new(px - r, SIDEWALK_Y, pz - r),
+				Vector3.new(px + r, SIDEWALK_Y, pz - r),
+				Vector3.new(px + rx, SIDEWALK_Y, pz - ch),
+				Vector3.new(px + rx, SIDEWALK_Y, pz + ch),
+				Vector3.new(px + r, SIDEWALK_Y, pz + r),
+				Vector3.new(px - r, SIDEWALK_Y, pz + r),
+				Vector3.new(px - rx, SIDEWALK_Y, pz + ch),
+			}
+			local alleyLoop = {
+				Vector3.new(px - 86, SIDEWALK_Y, pz),
+				Vector3.new(px - rx, SIDEWALK_Y, pz),
+				Vector3.new(px - rx, SIDEWALK_Y, pz - ch),
+				Vector3.new(px - r, SIDEWALK_Y, pz - r),
+				Vector3.new(px, SIDEWALK_Y, pz - r),
+				Vector3.new(px, SIDEWALK_Y, pz - 86),
+				Vector3.new(px, SIDEWALK_Y, pz - r),
+				Vector3.new(px + r, SIDEWALK_Y, pz - r),
+				Vector3.new(px + rx, SIDEWALK_Y, pz - ch),
+				Vector3.new(px + rx, SIDEWALK_Y, pz),
+				Vector3.new(px + 86, SIDEWALK_Y, pz),
+				Vector3.new(px + rx, SIDEWALK_Y, pz),
+				Vector3.new(px + rx, SIDEWALK_Y, pz + ch),
+				Vector3.new(px + r, SIDEWALK_Y, pz + r),
+				Vector3.new(px, SIDEWALK_Y, pz + r),
+				Vector3.new(px, SIDEWALK_Y, pz + 86),
+				Vector3.new(px, SIDEWALK_Y, pz + r),
+				Vector3.new(px - r, SIDEWALK_Y, pz + r),
+				Vector3.new(px - rx, SIDEWALK_Y, pz + ch),
+				Vector3.new(px - rx, SIDEWALK_Y, pz),
+			}
+			return { plazaLoop, alleyLoop }
+		end
 		local plazaLoop = {
-			Vector3.new(px - 30, SIDEWALK_Y, pz - 30),
-			Vector3.new(px + 30, SIDEWALK_Y, pz - 30),
-			Vector3.new(px + 30, SIDEWALK_Y, pz + 30),
-			Vector3.new(px - 30, SIDEWALK_Y, pz + 30),
+			Vector3.new(px - 35, SIDEWALK_Y, pz - 35),
+			Vector3.new(px + 35, SIDEWALK_Y, pz - 35),
+			Vector3.new(px + 35, SIDEWALK_Y, pz + 35),
+			Vector3.new(px - 35, SIDEWALK_Y, pz + 35),
 		}
 		local alleyLoop = {
 			Vector3.new(px - 86, SIDEWALK_Y, pz),
-			Vector3.new(px - 30, SIDEWALK_Y, pz),
-			Vector3.new(px, SIDEWALK_Y, pz - 30),
+			Vector3.new(px - 35, SIDEWALK_Y, pz),
+			Vector3.new(px - 35, SIDEWALK_Y, pz - 35),
+			Vector3.new(px, SIDEWALK_Y, pz - 35),
 			Vector3.new(px, SIDEWALK_Y, pz - 86),
-			Vector3.new(px, SIDEWALK_Y, pz - 30),
-			Vector3.new(px + 30, SIDEWALK_Y, pz),
+			Vector3.new(px, SIDEWALK_Y, pz - 35),
+			Vector3.new(px + 35, SIDEWALK_Y, pz - 35),
+			Vector3.new(px + 35, SIDEWALK_Y, pz),
 			Vector3.new(px + 86, SIDEWALK_Y, pz),
-			Vector3.new(px + 30, SIDEWALK_Y, pz),
-			Vector3.new(px, SIDEWALK_Y, pz + 30),
+			Vector3.new(px + 35, SIDEWALK_Y, pz),
+			Vector3.new(px + 35, SIDEWALK_Y, pz + 35),
+			Vector3.new(px, SIDEWALK_Y, pz + 35),
 			Vector3.new(px, SIDEWALK_Y, pz + 86),
-			Vector3.new(px, SIDEWALK_Y, pz + 30),
-			Vector3.new(px - 30, SIDEWALK_Y, pz),
+			Vector3.new(px, SIDEWALK_Y, pz + 35),
+			Vector3.new(px - 35, SIDEWALK_Y, pz + 35),
+			Vector3.new(px - 35, SIDEWALK_Y, pz),
 		}
 		return { plazaLoop, alleyLoop }
 	elseif spec.Ring == "Inner" then
@@ -396,39 +472,41 @@ local function getBlockWalkRoutes(spec: TurfConfig.TurfBlockSpec): { { Vector3 }
 				uv(w, 186, 332, SIDEWALK_Y),
 			}
 			local loopB = {
-				uv(w, 92, 232, SIDEWALK_Y),
-				uv(w, 92, 340, SIDEWALK_Y),
-				uv(w, 178, 340, SIDEWALK_Y),
-				uv(w, 178, 274, SIDEWALK_Y),
+				uv(w, 182, 272, SIDEWALK_Y),
+				uv(w, 252, 272, SIDEWALK_Y),
+				uv(w, 252, 338, SIDEWALK_Y),
+				uv(w, 182, 338, SIDEWALK_Y),
 			}
 			return { loopA, loopB }
 		else
 			local plazaLoop = {
-				uv(w, 114, 250, SIDEWALK_Y),
-				uv(w, 194, 250, SIDEWALK_Y),
+				uv(w, 122, 254, SIDEWALK_Y),
+				uv(w, 194, 254, SIDEWALK_Y),
 				uv(w, 194, 312, SIDEWALK_Y),
-				uv(w, 114, 312, SIDEWALK_Y),
+				uv(w, 122, 312, SIDEWALK_Y),
 			}
 			local alleyLoop = {
 				uv(w, 95, 224, SIDEWALK_Y),
-				uv(w, 95, 342, SIDEWALK_Y),
-				uv(w, 196, 342, SIDEWALK_Y),
-				uv(w, 196, 260, SIDEWALK_Y),
+				uv(w, 95, 348, SIDEWALK_Y),
+				uv(w, 192, 348, SIDEWALK_Y),
+				uv(w, 192, 254, SIDEWALK_Y),
+				uv(w, 104, 254, SIDEWALK_Y),
+				uv(w, 104, 224, SIDEWALK_Y),
 			}
 			return { plazaLoop, alleyLoop }
 		end
 	else
 		local outerPlazaLoop = {
-			uv(w, 174, 392, SIDEWALK_Y),
-			uv(w, 264, 392, SIDEWALK_Y),
-			uv(w, 264, 448, SIDEWALK_Y),
-			uv(w, 174, 448, SIDEWALK_Y),
+			uv(w, 180, 392, SIDEWALK_Y),
+			uv(w, 254, 392, SIDEWALK_Y),
+			uv(w, 254, 448, SIDEWALK_Y),
+			uv(w, 180, 448, SIDEWALK_Y),
 		}
 		local streetLoop = {
-			uv(w, 98, 366, SIDEWALK_Y),
-			uv(w, 264, 366, SIDEWALK_Y),
-			uv(w, 264, 470, SIDEWALK_Y),
-			uv(w, 98, 470, SIDEWALK_Y),
+			uv(w, 98, 360, SIDEWALK_Y),
+			uv(w, 268, 360, SIDEWALK_Y),
+			uv(w, 268, 482, SIDEWALK_Y),
+			uv(w, 98, 482, SIDEWALK_Y),
 		}
 		return { outerPlazaLoop, streetLoop }
 	end
@@ -479,9 +557,20 @@ function UrbanNPCController.Start(): ()
 		local spec = TurfConfig.Blocks[blockId]
 		if spec then
 			local routes = getBlockWalkRoutes(spec)
-			for localSlot = 1, 3 do
+			local citizenCount = if spec.IsMiniOutpost then 2 else 3
+			for localSlot = 1, citizenCount do
 				globalIdx += 1
-				local route = routes[((localSlot - 1) % #routes) + 1]
+				local baseRoute = routes[((localSlot - 1) % #routes) + 1]
+				-- Reverse direction for citizens sharing a loop so pedestrians stroll both ways naturally
+				local route: { Vector3 }
+				if localSlot > #routes then
+					route = {}
+					for idx = #baseRoute, 1, -1 do
+						table.insert(route, baseRoute[idx])
+					end
+				else
+					route = baseRoute
+				end
 				local startIdx = ((localSlot - 1) % #route) + 1
 				local c = buildCitizen(folder, blockId, spec.PlazaPos, globalIdx, rng, route, startIdx)
 				updateCitizenPose(c, "Idle", initNow)

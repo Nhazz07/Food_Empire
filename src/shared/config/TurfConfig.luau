@@ -150,8 +150,11 @@ local function uvToWorld(wedge: string, u: number, v: number, y: number?): Vecto
 		return Vector3.new(-u, py, v)
 	elseif wedge == "SSE" then
 		return Vector3.new(u, py, v)
-	else -- ESE
+	elseif wedge == "ESE" then
 		return Vector3.new(v, py, u)
+	else
+		warn(string.format("[TurfConfig] UVToWorld called with unrecognized wedge '%s'", tostring(wedge)))
+		return Vector3.new(0, py, 0)
 	end
 end
 
@@ -160,28 +163,28 @@ TurfConfig.UVToWorld = uvToWorld
 local function makeInnerPatrol(wedge: string, isBlackMarketWedge: boolean): { Vector3 }
 	if isBlackMarketWedge then
 		return {
-			uvToWorld(wedge, 216, 304, 4),
+			uvToWorld(wedge, 216, 294, 4),
 			uvToWorld(wedge, 192, 276, 4),
-			uvToWorld(wedge, 238, 326, 4),
+			uvToWorld(wedge, 242, 330, 4),
 			uvToWorld(wedge, 196, 336, 4),
-			uvToWorld(wedge, 174, 290, 4),
+			uvToWorld(wedge, 184, 290, 4),
 		}
 	end
 	return {
-		uvToWorld(wedge, 158, 282, 4),
-		uvToWorld(wedge, 118, 258, 4),
-		uvToWorld(wedge, 196, 280, 4),
-		uvToWorld(wedge, 196, 332, 4),
-		uvToWorld(wedge, 118, 314, 4),
+		uvToWorld(wedge, 158, 274, 4),
+		uvToWorld(wedge, 124, 256, 4),
+		uvToWorld(wedge, 194, 280, 4),
+		uvToWorld(wedge, 194, 332, 4),
+		uvToWorld(wedge, 124, 312, 4),
 	}
 end
 
 local function makeOuterPatrol(wedge: string): { Vector3 }
 	return {
-		uvToWorld(wedge, 216, 420, 4),
-		uvToWorld(wedge, 176, 398, 4),
+		uvToWorld(wedge, 216, 410, 4),
+		uvToWorld(wedge, 176, 396, 4),
 		uvToWorld(wedge, 268, 418, 4),
-		uvToWorld(wedge, 260, 452, 4),
+		uvToWorld(wedge, 266, 448, 4),
 		uvToWorld(wedge, 176, 444, 4),
 	}
 end
@@ -189,11 +192,11 @@ end
 local function makeCornerPatrol(plazaPos: Vector3): { Vector3 }
 	local x, z = plazaPos.X, plazaPos.Z
 	return {
-		Vector3.new(x, 4, z),
-		Vector3.new(x - 30, 4, z - 30),
-		Vector3.new(x + 30, 4, z - 30),
-		Vector3.new(x + 30, 4, z + 30),
-		Vector3.new(x - 30, 4, z + 30),
+		Vector3.new(x, 4, z - 8),
+		Vector3.new(x - 28, 4, z - 28),
+		Vector3.new(x + 28, 4, z - 28),
+		Vector3.new(x + 28, 4, z + 28),
+		Vector3.new(x - 28, 4, z + 28),
 	}
 end
 
@@ -202,7 +205,7 @@ local function makeOutpostPatrol(sitePos: Vector3, faceDir: Vector3): { Vector3 
 	local r = Vector3.new(-f.Z, 0, f.X)
 	local base = Vector3.new(sitePos.X, 4, sitePos.Z)
 	return {
-		base + f * 6,
+		base + f * 13,
 		base + f * 13 + r * 11,
 		base + f * 13 - r * 11,
 		base + f * 1 + r * 14,

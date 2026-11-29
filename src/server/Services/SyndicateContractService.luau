@@ -146,10 +146,10 @@ local CONTRACT_TEMPLATES: { ContractTemplate } = {
 }
 
 local CONVOY_START_POINTS = {
-	{ Name = "Fishing Port Docks", Category = "Fish" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(260, 4.5, 260) },
-	{ Name = "Highland Meat Ranch", Category = "Meat" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(260, 4.5, -260) },
-	{ Name = "Emerald Veg Farm", Category = "Vegetable" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(-260, 4.5, -260) },
-	{ Name = "Sunset Fruit Orchard", Category = "Fruit" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(-260, 4.5, 260) },
+	{ Name = "Fishing Port Docks", Category = "Fish" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(260, 4.5, 260), AmbushPos = Vector3.new(142, 4.5, 132) },
+	{ Name = "Highland Meat Ranch", Category = "Meat" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(260, 4.5, -260), AmbushPos = Vector3.new(120, 4.5, -120) },
+	{ Name = "Emerald Veg Farm", Category = "Vegetable" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(-260, 4.5, -260), AmbushPos = Vector3.new(-120, 4.5, -120) },
+	{ Name = "Sunset Fruit Orchard", Category = "Fruit" :: WarehouseConfig.WarehouseCategory, Pos = Vector3.new(-260, 4.5, 260), AmbushPos = Vector3.new(-120, 4.5, 120) },
 }
 
 local CONVOY_DEST = Vector3.new(0, 4.5, -24)
@@ -430,7 +430,7 @@ function SyndicateContractService.StartSmugglerConvoy(player: Player): (boolean,
 	activeConvoys[player] = convoy
 
 	-- Spawn 1 Highway Ambusher mid-route to challenge the convoy escort
-	local midPoint = route.Pos:Lerp(CONVOY_DEST, 0.55) + Vector3.new(14, 0, -12)
+	local midPoint = route.AmbushPos
 	local ambRig = MafiaVisualBuilder.BuildRivalRig(
 		"ConvoyAmbusher",
 		"HarborHookCartel",

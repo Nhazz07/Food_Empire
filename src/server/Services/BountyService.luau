@@ -27,9 +27,9 @@ type ActiveHitTarget = {
 local BountyService = {}
 
 local HIT_TARGETS = {
-	{ Name = "Vito 'Iron Jaw' Moretti", Kind = "ApexWarlord" :: "ApexWarlord", HP = 880, Gold = 460, Rep = 65, Pos = Vector3.new(178, 4.2, -162) },
-	{ Name = "Kenji 'Ghost Blade' Sato", Kind = "ApexAssassin" :: "ApexAssassin", HP = 820, Gold = 520, Rep = 75, Pos = Vector3.new(-178, 4.2, 162) },
-	{ Name = "Marco 'The Butcher' Bellini", Kind = "ApexWarlord" :: "ApexWarlord", HP = 960, Gold = 620, Rep = 90, Pos = Vector3.new(182, 4.2, 166) },
+	{ Name = "Vito 'Iron Jaw' Moretti", Kind = "ApexWarlord" :: "ApexWarlord", HP = 880, Gold = 460, Rep = 65, Pos = Vector3.new(146, 4.2, -138) },
+	{ Name = "Kenji 'Ghost Blade' Sato", Kind = "ApexAssassin" :: "ApexAssassin", HP = 820, Gold = 520, Rep = 75, Pos = Vector3.new(-126, 4.2, 130) },
+	{ Name = "Marco 'The Butcher' Bellini", Kind = "ApexWarlord" :: "ApexWarlord", HP = 960, Gold = 620, Rep = 90, Pos = Vector3.new(136, 4.2, 146) },
 }
 
 local playerBounties: { [Player]: number } = {}
