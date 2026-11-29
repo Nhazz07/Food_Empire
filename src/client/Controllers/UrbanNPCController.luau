@@ -16,20 +16,10 @@ local TurfConfig = require(
 local MafiaVisualBuilder = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("MafiaVisualBuilder")
 )
+local NPCAnimationEngine = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("NPCAnimationEngine")
+)
 local AudioController = require("./AudioController")
-
-type JointCache = {
-	Waist: Motor6D?,
-	Neck: Motor6D?,
-	LeftShoulder: Motor6D?,
-	RightShoulder: Motor6D?,
-	LeftElbow: Motor6D?,
-	RightElbow: Motor6D?,
-	LeftHip: Motor6D?,
-	RightHip: Motor6D?,
-	LeftKnee: Motor6D?,
-	RightKnee: Motor6D?,
-}
 
 type UrbanCitizen = {
 	BlockId: string,
@@ -37,7 +27,6 @@ type UrbanCitizen = {
 	Model: Model,
 	RootPart: BasePart,
 	Head: BasePart,
-	Joints: JointCache,
 	FootOffset: number,
 	ChatGui: BillboardGui,
 	ChatLabel: TextLabel,
@@ -50,6 +39,7 @@ type UrbanCitizen = {
 	WalkPhase: number,
 	PauseTimer: number,
 	ChatTimer: number,
+	PanicStartAt: number,
 	PanicUntil: number,
 	NervousUntil: number,
 	ThreatPos: Vector3,
@@ -63,12 +53,13 @@ local UrbanNPCController = {}
 local SIDEWALK_Y = 1.55
 local PANIC_TRIGGER_RADIUS = 115
 local PANIC_SAFE_DIST = 105
-local heartbeatConn: RBXScriptConnection? = nil
+local steppedConn: RBXScriptConnection? = nil
 local npcFolder: Folder? = nil
 local citizens: { UrbanCitizen } = {}
 local blockStatesCache: { [string]: { Owner: string, Status: string, UnderAttack: boolean, OwnerName: string } } = {}
 local threatWired = false
 local globalRng = Random.new(20261123)
+local frameCounter = 0
 
 local MAFIA_CHAT_LINES = {
 	"Keep your head down, Mafia runs this block...",
@@ -112,25 +103,6 @@ local C_PANIC_STROKE = Color3.fromRGB(168, 36, 44)
 local C_PANIC_TEXT = Color3.fromRGB(248, 178, 174)
 local C_NERVOUS_STROKE = Color3.fromRGB(172, 142, 76)
 local C_NERVOUS_TEXT = Color3.fromRGB(236, 218, 174)
-
-local function cacheR15Joints(model: Model): JointCache
-	local function getMotor(name: string): Motor6D?
-		local m = model:FindFirstChild(name, true)
-		return if m and m:IsA("Motor6D") then m else nil
-	end
-	return {
-		Waist = getMotor("Waist"),
-		Neck = getMotor("Neck"),
-		LeftShoulder = getMotor("LeftShoulder"),
-		RightShoulder = getMotor("RightShoulder"),
-		LeftElbow = getMotor("LeftElbow"),
-		RightElbow = getMotor("RightElbow"),
-		LeftHip = getMotor("LeftHip"),
-		RightHip = getMotor("RightHip"),
-		LeftKnee = getMotor("LeftKnee"),
-		RightKnee = getMotor("RightKnee"),
-	}
-end
 
 local function buildCitizen(parent: Instance, blockId: string, homeCenter: Vector3, index: number, rng: Random, waypoints: { Vector3 }, startIdx: number): UrbanCitizen
 	local startPos = waypoints[startIdx]
@@ -197,7 +169,6 @@ local function buildCitizen(parent: Instance, blockId: string, homeCenter: Vecto
 		Model = m,
 		RootPart = root,
 		Head = head,
-		Joints = cacheR15Joints(m),
 		FootOffset = footOffset,
 		ChatGui = bb,
 		ChatLabel = lbl,
@@ -210,6 +181,7 @@ local function buildCitizen(parent: Instance, blockId: string, homeCenter: Vecto
 		WalkPhase = rng:NextNumber(0, math.pi * 2),
 		PauseTimer = rng:NextNumber(0, 1.6),
 		ChatTimer = 0,
+		PanicStartAt = -99,
 		PanicUntil = 0,
 		NervousUntil = 0,
 		ThreatPos = Vector3.zero,
@@ -219,87 +191,24 @@ local function buildCitizen(parent: Instance, blockId: string, homeCenter: Vecto
 	}
 end
 
-local function updateCitizenPose(c: UrbanCitizen, mode: "Walk" | "Idle" | "Panic" | "Nervous", now: number): ()
-	local j = c.Joints
-	local phase = c.WalkPhase
-	local bob = 0
-
-	if mode == "Panic" then
-		bob = math.abs(math.sin(phase)) * 0.28
-		local legSwing = math.sin(phase) * math.rad(56)
-		local kneeL = -math.max(0, -math.cos(phase)) * math.rad(68)
-		local kneeR = -math.max(0, math.cos(phase)) * math.rad(68)
-		if j.LeftHip then j.LeftHip.Transform = CFrame.Angles(-legSwing, 0, 0) end
-		if j.RightHip then j.RightHip.Transform = CFrame.Angles(legSwing, 0, 0) end
-		if j.LeftKnee then j.LeftKnee.Transform = CFrame.Angles(kneeL, 0, 0) end
-		if j.RightKnee then j.RightKnee.Transform = CFrame.Angles(kneeR, 0, 0) end
-
-		local wave = math.sin(now * 14 + c.WeaveSeed)
-		if c.PanicStyle == 1 then
-			if j.LeftShoulder then
-				j.LeftShoulder.Transform = CFrame.Angles(math.rad(152 + wave * 16), 0, math.rad(-24 + wave * 10))
-			end
-			if j.RightShoulder then
-				j.RightShoulder.Transform = CFrame.Angles(math.rad(152 - wave * 16), 0, math.rad(24 + wave * 10))
-			end
-			if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(math.rad(36 + math.abs(wave) * 22), 0, 0) end
-			if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(math.rad(36 + math.abs(wave) * 22), 0, 0) end
-		else
-			if j.LeftShoulder then
-				j.LeftShoulder.Transform = CFrame.Angles(math.rad(128 + wave * 8), 0, math.rad(-14))
-			end
-			if j.RightShoulder then
-				j.RightShoulder.Transform = CFrame.Angles(math.rad(128 - wave * 8), 0, math.rad(14))
-			end
-			if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(math.rad(82), 0, math.rad(18)) end
-			if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(math.rad(82), 0, math.rad(-18)) end
-		end
-
-		local shoulderGlance = math.sin(now * 6.5 + c.WeaveSeed) * math.rad(42)
-		if j.Waist then j.Waist.Transform = CFrame.Angles(math.rad(-14), math.sin(phase) * math.rad(9), 0) end
-		if j.Neck then j.Neck.Transform = CFrame.Angles(math.rad(8), shoulderGlance, 0) end
-	elseif mode == "Nervous" then
-		local shiver = math.sin(now * 18 + c.WeaveSeed) * math.rad(2.5)
-		local scanYaw = math.sin(now * 4.4 + c.WeaveSeed) * math.rad(46)
-		if j.LeftHip then j.LeftHip.Transform = CFrame.Angles(math.rad(6), 0, 0) end
-		if j.RightHip then j.RightHip.Transform = CFrame.Angles(math.rad(-6), 0, 0) end
-		if j.LeftKnee then j.LeftKnee.Transform = CFrame.Angles(math.rad(-10), 0, 0) end
-		if j.RightKnee then j.RightKnee.Transform = CFrame.Angles(math.rad(-10), 0, 0) end
-		if j.LeftShoulder then j.LeftShoulder.Transform = CFrame.Angles(math.rad(64) + shiver, 0, math.rad(-12)) end
-		if j.RightShoulder then j.RightShoulder.Transform = CFrame.Angles(math.rad(64) - shiver, 0, math.rad(12)) end
-		if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(math.rad(72), 0, 0) end
-		if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(math.rad(72), 0, 0) end
-		if j.Waist then j.Waist.Transform = CFrame.Angles(math.rad(-10), shiver * 1.4, 0) end
-		if j.Neck then j.Neck.Transform = CFrame.Angles(math.rad(4), scanYaw, 0) end
-	elseif mode == "Walk" then
-		bob = math.abs(math.sin(phase)) * 0.16
-		local swing = math.sin(phase) * math.rad(34)
-		local kneeL = -math.max(0, -math.cos(phase)) * math.rad(38)
-		local kneeR = -math.max(0, math.cos(phase)) * math.rad(38)
-		if j.LeftHip then j.LeftHip.Transform = CFrame.Angles(-swing, 0, 0) end
-		if j.RightHip then j.RightHip.Transform = CFrame.Angles(swing, 0, 0) end
-		if j.LeftKnee then j.LeftKnee.Transform = CFrame.Angles(kneeL, 0, 0) end
-		if j.RightKnee then j.RightKnee.Transform = CFrame.Angles(kneeR, 0, 0) end
-		if j.LeftShoulder then j.LeftShoulder.Transform = CFrame.Angles(swing * 0.78, 0, math.rad(-4)) end
-		if j.RightShoulder then j.RightShoulder.Transform = CFrame.Angles(-swing * 0.78, 0, math.rad(4)) end
-		if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(math.rad(18) + math.max(0, swing) * 0.45, 0, 0) end
-		if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(math.rad(18) + math.max(0, -swing) * 0.45, 0, 0) end
-		if j.Waist then j.Waist.Transform = CFrame.Angles(math.rad(-3), math.sin(phase) * math.rad(5), 0) end
-		if j.Neck then j.Neck.Transform = CFrame.Angles(math.rad(2), -math.sin(phase) * math.rad(3), 0) end
-	else
-		local breath = math.sin(now * 2.1 + c.WeaveSeed)
-		if j.LeftHip then j.LeftHip.Transform = CFrame.identity end
-		if j.RightHip then j.RightHip.Transform = CFrame.identity end
-		if j.LeftKnee then j.LeftKnee.Transform = CFrame.identity end
-		if j.RightKnee then j.RightKnee.Transform = CFrame.identity end
-		if j.LeftShoulder then j.LeftShoulder.Transform = CFrame.Angles(math.rad(4), 0, math.rad(-3 - breath * 1.4)) end
-		if j.RightShoulder then j.RightShoulder.Transform = CFrame.Angles(math.rad(4), 0, math.rad(3 + breath * 1.4)) end
-		if j.LeftElbow then j.LeftElbow.Transform = CFrame.Angles(math.rad(12), 0, 0) end
-		if j.RightElbow then j.RightElbow.Transform = CFrame.Angles(math.rad(12), 0, 0) end
-		if j.Waist then j.Waist.Transform = CFrame.Angles(math.rad(breath * 1.6), 0, 0) end
-		if j.Neck then j.Neck.Transform = CFrame.Angles(0, math.sin(now * 0.8 + c.WeaveSeed) * math.rad(10), 0) end
-	end
-
+local function updateCitizenPose(
+	c: UrbanCitizen,
+	mode: "Walk" | "Idle" | "Panic" | "Nervous",
+	now: number,
+	dt: number,
+	camPos: Vector3
+): ()
+	local bob = NPCAnimationEngine.StepCitizen(
+		c.Model,
+		mode,
+		c.WalkPhase,
+		c.PanicStartAt,
+		c.WeaveSeed,
+		now,
+		dt,
+		camPos,
+		frameCounter
+	)
 	c.RootPart.CFrame = CFrame.new(c.CurrentPos.X, SIDEWALK_Y + c.FootOffset + bob, c.CurrentPos.Z)
 		* CFrame.Angles(0, c.FacingYaw, 0)
 end
@@ -313,6 +222,9 @@ local function triggerUrbanPanicNear(threatPos: Vector3): ()
 		local d = (Vector3.new(c.CurrentPos.X - threatPos.X, 0, c.CurrentPos.Z - threatPos.Z)).Magnitude
 		if d <= PANIC_TRIGGER_RADIUS then
 			local newlyScared = c.PanicUntil <= now
+			if newlyScared then
+				c.PanicStartAt = now
+			end
 			c.ThreatPos = threatPos
 			local dur = globalRng:NextNumber(7.5, 10.5)
 			c.PanicUntil = math.max(c.PanicUntil, now + dur)
@@ -529,7 +441,7 @@ function UrbanNPCController.Update(state: { [string]: any }): ()
 end
 
 function UrbanNPCController.Start(): ()
-	if heartbeatConn then
+	if steppedConn then
 		return
 	end
 
@@ -573,15 +485,19 @@ function UrbanNPCController.Start(): ()
 				end
 				local startIdx = ((localSlot - 1) % #route) + 1
 				local c = buildCitizen(folder, blockId, spec.PlazaPos, globalIdx, rng, route, startIdx)
-				updateCitizenPose(c, "Idle", initNow)
+				updateCitizenPose(c, "Idle", initNow, 0.016, Vector3.zero)
 				table.insert(citizens, c)
 			end
 		end
 	end
 
-	heartbeatConn = RunService.Heartbeat:Connect(function(dt: number)
+	steppedConn = RunService.Stepped:Connect(function(_time: number, dt: number)
 		local clampedDt = math.min(dt, 0.05)
 		local now = os.clock()
+		frameCounter += 1
+		local cam = Workspace.CurrentCamera
+		local camPos = if cam then cam.CFrame.Position else Vector3.zero
+
 		for _, c in ipairs(citizens) do
 			if c.ChatTimer > 0 then
 				c.ChatTimer -= clampedDt
@@ -596,6 +512,7 @@ function UrbanNPCController.Start(): ()
 
 			-- If their block enters an active turf conflict, automatically flee from the plaza!
 			if isConflict and now >= c.PanicUntil then
+				c.PanicStartAt = now
 				c.ThreatPos = c.HomeCenter
 				c.PanicUntil = now + 4.0
 				c.NervousUntil = now + 7.2
@@ -619,14 +536,17 @@ function UrbanNPCController.Start(): ()
 					c.ChatStroke.Color = C_NERVOUS_STROKE
 					c.ChatGui.Enabled = true
 					c.ChatTimer = 3.0
-					updateCitizenPose(c, "Nervous", now)
+					updateCitizenPose(c, "Nervous", now, clampedDt, camPos)
 					continue
 				end
 
 				local baseDir = if distFromThreat > 0.2 then (away / distFromThreat) else Vector3.new(math.cos(c.WeaveSeed), 0, math.sin(c.WeaveSeed))
 				local perp = Vector3.new(-baseDir.Z, 0, baseDir.X)
 				local fleeDir = (baseDir + perp * (math.sin(now * 2.2 + c.WeaveSeed) * 0.26)).Unit
-				local fleeSpeed = math.clamp(c.BaseWalkSpeed * 2.1, 19.0, 23.8)
+				-- Brief crouch-flinch beat (0.28s) before bolting at full sprint speed!
+				local panicElapsed = now - c.PanicStartAt
+				local startleMult = if panicElapsed < 0.28 then 0.14 elseif panicElapsed < 0.56 then 0.62 else 1.0
+				local fleeSpeed = math.clamp(c.BaseWalkSpeed * 2.1, 19.0, 23.8) * startleMult
 				local nextPos = c.CurrentPos + fleeDir * (fleeSpeed * clampedDt)
 
 				-- Keep within safe neighborhood leash radius (125 studs of their block) & dry land
@@ -644,8 +564,8 @@ function UrbanNPCController.Start(): ()
 				local diff = (desiredYaw - c.FacingYaw + math.pi) % (math.pi * 2) - math.pi
 				c.FacingYaw += diff * math.min(1, clampedDt * 13)
 
-				c.WalkPhase += clampedDt * (fleeSpeed * 1.05)
-				updateCitizenPose(c, "Panic", now)
+				c.WalkPhase += clampedDt * (fleeSpeed * 0.78)
+				updateCitizenPose(c, "Panic", now, clampedDt, camPos)
 				continue
 			elseif isNervous then
 				if c.WasPanicking then
@@ -659,7 +579,7 @@ function UrbanNPCController.Start(): ()
 						c.ChatTimer = 2.8
 					end
 				end
-				updateCitizenPose(c, "Nervous", now)
+				updateCitizenPose(c, "Nervous", now, clampedDt, camPos)
 				continue
 			elseif c.Model:GetAttribute("IsPanicking") == true then
 				c.WasPanicking = false
@@ -670,7 +590,7 @@ function UrbanNPCController.Start(): ()
 
 			if c.PauseTimer > 0 then
 				c.PauseTimer -= clampedDt
-				updateCitizenPose(c, "Idle", now)
+				updateCitizenPose(c, "Idle", now, clampedDt, camPos)
 				continue
 			end
 
@@ -692,6 +612,7 @@ function UrbanNPCController.Start(): ()
 					c.ChatGui.Enabled = true
 					c.ChatTimer = 3.0
 				end
+				updateCitizenPose(c, "Idle", now, clampedDt, camPos)
 			else
 				local step = math.min(dist, speed * clampedDt)
 				local dir = delta / dist
@@ -701,17 +622,17 @@ function UrbanNPCController.Start(): ()
 				local diff = (desiredYaw - c.FacingYaw + math.pi) % (math.pi * 2) - math.pi
 				c.FacingYaw += diff * math.min(1, clampedDt * 8)
 
-				c.WalkPhase += clampedDt * (speed * 0.92)
-				updateCitizenPose(c, "Walk", now)
+				c.WalkPhase += clampedDt * (speed * 0.84)
+				updateCitizenPose(c, "Walk", now, clampedDt, camPos)
 			end
 		end
 	end)
 end
 
 function UrbanNPCController.Stop(): ()
-	if heartbeatConn then
-		heartbeatConn:Disconnect()
-		heartbeatConn = nil
+	if steppedConn then
+		steppedConn:Disconnect()
+		steppedConn = nil
 	end
 	if npcFolder then
 		npcFolder:Destroy()

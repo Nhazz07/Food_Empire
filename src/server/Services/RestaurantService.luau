@@ -1904,18 +1904,10 @@ local function spawnWarehouseFetchChef(
 	local lookCF = CFrame.lookAt(startPos, endPos)
 	local rig = MafiaVisualBuilder.BuildChefRig("WarehouseFetchChef", spec.AccentColor, 1.0, lookCF, false)
 	local runner = rig.Model
-	-- Pose arms forward carrying the Warehouse ingredient crate cleanly
-	local laj = rig.Root:FindFirstChild("LeftArmJoint")
-	local raj = rig.Root:FindFirstChild("RightArmJoint")
-	if laj and laj:IsA("Motor6D") then
-		laj.C0 = CFrame.new(-1.38, 0.85, -0.1) * CFrame.Angles(math.rad(68), 0, 0)
-	end
-	if raj and raj:IsA("Motor6D") then
-		raj.C0 = CFrame.new(1.38, 0.85, -0.1) * CFrame.Angles(math.rad(68), 0, 0)
-	end
+	runner:SetAttribute("WaiterState", "CarryingCrate")
 
 	-- Carried Ingredient Supply Crate from Warehouse!
-	rig.AddPart(rig.Root, "CarriedCrate", Vector3.new(1.95, 1.35, 1.55), CFrame.new(0, 0.32, -1.65), spec.AccentColor, Enum.Material.WoodPlanks, nil)
+	rig.AddPart(rig.Torso, "CarriedCrate", Vector3.new(1.85, 1.25, 1.45), CFrame.new(0, -0.08, -1.55), spec.AccentColor, Enum.Material.WoodPlanks, nil)
 
 	for _, desc in ipairs(runner:GetDescendants()) do
 		if desc:IsA("BasePart") then
@@ -1951,19 +1943,19 @@ local function spawnWarehouseFetchChef(
 	st.Parent = lbl
 
 	runner.PrimaryPart = rig.Root
+	CollectionService:AddTag(runner, "AnimatedCustomerLimbs")
 	runner.Parent = hq
 
 	task.spawn(function()
-		local steps = 22
+		local steps = 32
 		for i = 1, steps do
 			if not runner.Parent then
 				return
 			end
 			local alpha = i / steps
 			local p = startPos:Lerp(endPos, alpha)
-			local bob = math.abs(math.sin(alpha * math.pi * 6)) * 0.42
-			runner:PivotTo(CFrame.lookAt(p + Vector3.new(0, bob, 0), endPos + Vector3.new(0, bob, 0)))
-			task.wait(0.055)
+			runner:PivotTo(CFrame.lookAt(p, endPos))
+			task.wait(0.038)
 		end
 		task.wait(0.25)
 		if runner.Parent then

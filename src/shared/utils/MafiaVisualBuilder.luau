@@ -1763,7 +1763,8 @@ local function dropNPCWeaponOnDeath(model: Model, hitDir: Vector3, sideSign: num
 	for _, wp in ipairs(weaponParts) do
 		local clone = wp:Clone()
 		clone.Anchored = false
-		clone.CanCollide = (primary == nil)
+		-- Keep every major weapon part collidable so rifles & katanas settle flat on their side instead of wedging!
+		clone.CanCollide = true
 		clone.CanTouch = false
 		clone.CanQuery = false
 		clone.Massless = (primary ~= nil)
@@ -1788,14 +1789,95 @@ local function dropNPCWeaponOnDeath(model: Model, hitDir: Vector3, sideSign: num
 		dropModel.PrimaryPart = primary
 		dropModel.Parent = Workspace
 		local sideVec = Vector3.new(-hitDir.Z, 0, hitDir.X) * sideSign
-		primary.AssemblyLinearVelocity = hitDir * 7.5 + sideVec * 4.5 + Vector3.new(0, 6.0, 0)
-		primary.AssemblyAngularVelocity = Vector3.new(math.random(-7, 7), math.random(-7, 7), math.random(-7, 7))
-		task.delay(2.75, function()
+		-- Gentle roll onto side + flat horizontal spin so the weapon clatters and lies flat on concrete
+		primary.AssemblyLinearVelocity = hitDir * 5.4 + sideVec * 4.2 + Vector3.new(0, 4.4, 0)
+		primary.AssemblyAngularVelocity = Vector3.new(math.random(-2, 2) * 0.8, sideSign * math.random(3, 6), sideSign * 4.5)
+		task.delay(2.85, function()
 			if dropModel.Parent then
 				dropModel:Destroy()
 			end
 		end)
 	end
+end
+
+local HAT_NAME_PATTERNS = {
+	"Fedora", "Kasa", "ClanCrest", "TacCap", "TacBrim", "DockCap", "KnitBeanie", "BeanieCuff", "RiotHelm", "ChefHat", "Toque",
+}
+
+local function isProceduralHatPart(part: BasePart): boolean
+	local n = part.Name
+	for _, pat in ipairs(HAT_NAME_PATTERNS) do
+		if string.find(n, pat, 1, true) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+local function popNPCHatOnDeath(model: Model, hitDir: Vector3, sideSign: number, delaySec: number): ()
+	task.delay(delaySec, function()
+		if not model.Parent then
+			return
+		end
+		local hatParts: { BasePart } = {}
+		for _, desc in ipairs(model:GetDescendants()) do
+			if desc:IsA("BasePart") and desc.Transparency < 0.95 then
+				if isProceduralHatPart(desc) then
+					table.insert(hatParts, desc)
+				elseif desc.Name == "Handle" then
+					local acc = desc.Parent
+					if acc and acc:IsA("Accessory") then
+						if acc.AccessoryType == Enum.AccessoryType.Hat or desc:FindFirstChild("HatAttachment") ~= nil then
+							table.insert(hatParts, desc)
+						end
+					end
+				end
+			end
+		end
+		if #hatParts == 0 then
+			return
+		end
+
+		local hatModel = Instance.new("Model")
+		hatModel.Name = "DroppedNPCHat"
+		local primary: BasePart? = nil
+		for _, hp in ipairs(hatParts) do
+			local clone = hp:Clone()
+			clone.Anchored = false
+			clone.CanCollide = true
+			clone.CanTouch = false
+			clone.CanQuery = false
+			clone.Massless = (primary ~= nil)
+			for _, ch in ipairs(clone:GetChildren()) do
+				if ch:IsA("WeldConstraint") or ch:IsA("Weld") or ch:IsA("Motor6D") or ch:IsA("RigidConstraint") then
+					ch:Destroy()
+				end
+			end
+			clone.Parent = hatModel
+			if not primary then
+				primary = clone
+			else
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = primary
+				w.Part1 = clone
+				w.Parent = clone
+			end
+			hp.Transparency = 1
+		end
+
+		if primary then
+			hatModel.PrimaryPart = primary
+			hatModel.Parent = Workspace
+			local sideVec = Vector3.new(-hitDir.Z, 0, hitDir.X) * sideSign
+			primary.AssemblyLinearVelocity = hitDir * 4.6 + sideVec * 1.6 + Vector3.new(0, 4.8, 0)
+			primary.AssemblyAngularVelocity = Vector3.new(sideSign * 5.2, sideSign * 3.8, -sideSign * 4.0)
+			task.delay(2.55, function()
+				if hatModel.Parent then
+					hatModel:Destroy()
+				end
+			end)
+		end
+	end)
 end
 
 function MafiaVisualBuilder.PlayDeathSequence(
@@ -1846,6 +1928,8 @@ function MafiaVisualBuilder.PlayDeathSequence(
 	local sideSign = if math.random() < 0.5 then -1 else 1
 
 	dropNPCWeaponOnDeath(model, flatHit, sideSign)
+	local hatPopDelay = if style == 2 then 0.56 elseif style == 3 then 0.36 else 0.52
+	popNPCHatOnDeath(model, flatHit, sideSign, hatPopDelay)
 
 	for _, desc in ipairs(model:GetDescendants()) do
 		if desc:IsA("BasePart") then
@@ -1868,7 +1952,7 @@ function MafiaVisualBuilder.PlayDeathSequence(
 	CollectionService:AddTag(model, "DyingNPCUnit")
 
 	if onGroundImpact then
-		local impactDelay = if style == 2 then 0.80 else 0.50
+		local impactDelay = if style == 2 then 0.84 elseif style == 3 then 0.62 else 0.82
 		local impactPos = Vector3.new(root.Position.X, floorY, root.Position.Z)
 		task.delay(impactDelay, function()
 			if model.Parent then
