@@ -71,6 +71,10 @@ export type RigState = {
 	ChefBasePivot: CFrame?,
 	ChefHustlePhase: number,
 	CitizenStartleAt: number,
+	SmoothTurnBank: number,
+	SmoothSpeedFrac: number,
+	PhoneParts: { BasePart }?,
+	PhoneVisible: boolean,
 	CleanupConn: RBXScriptConnection?,
 }
 
@@ -352,6 +356,10 @@ function NPCAnimationEngine.GetOrCacheRig(model: Model): RigState?
 		ChefBasePivot = nil,
 		ChefHustlePhase = seed,
 		CitizenStartleAt = -99,
+		SmoothTurnBank = 0,
+		SmoothSpeedFrac = 0,
+		PhoneParts = nil,
+		PhoneVisible = true,
 		CleanupConn = nil,
 	}
 
@@ -481,6 +489,87 @@ local function computeLookAtLocalPlayer(st: RigState, maxRange: number, dt: numb
 	st.AimYaw = lerpNum(st.AimYaw, targetYaw, a)
 	st.AimPitch = lerpNum(st.AimPitch, targetPitch, a)
 	return st.AimYaw, st.AimPitch
+end
+
+-- ============================================================================
+-- 4-PHASE BIOMECHANICAL HUMAN WALK HELPERS (Heel-Strike -> Weight-Catch ->
+-- Mid-Stance Vault -> Heel-Up Toe-Off -> Crisp High-Clearance Swing!)
+-- ============================================================================
+local function sample4PhaseLeg(p01: number, strideScale: number, blend: number): (number, number, number)
+	local p = p01 % 1
+	local hipDeg: number
+	local kneeDeg: number
+	local ankleDeg: number
+
+	if p < 0.14 then
+		-- Phase 1: Heel strike & immediate loading knee weight-catch!
+		local u = easeInOutCubic(p / 0.14)
+		hipDeg = lerpNum(31, 23, u)
+		kneeDeg = lerpNum(-7, -20, u)
+		ankleDeg = lerpNum(20, -1, u)
+	elseif p < 0.42 then
+		-- Phase 2: Mid-stance vault (knee straightens lifting pelvis cleanly over planted foot)
+		local u = easeInOutCubic((p - 0.14) / 0.28)
+		hipDeg = lerpNum(23, -16, u)
+		kneeDeg = lerpNum(-20, -6, u)
+		ankleDeg = lerpNum(-1, 8, u)
+	elseif p < 0.58 then
+		-- Phase 3: Heel-up toe-off push (crisp plantarflexion as heel peels off pavement!)
+		local u = easeInOutCubic((p - 0.42) / 0.16)
+		hipDeg = lerpNum(-16, -25, u)
+		kneeDeg = lerpNum(-6, -34, u)
+		ankleDeg = lerpNum(8, -26, u)
+	elseif p < 0.76 then
+		-- Phase 4a: High-clearance early swing (clears toes smoothly above ground)
+		local u = easeInOutCubic((p - 0.58) / 0.18)
+		hipDeg = lerpNum(-25, 8, u)
+		kneeDeg = lerpNum(-34, -56, u)
+		ankleDeg = lerpNum(-26, -4, u)
+	else
+		-- Phase 4b: Forward shin whip into next crisp heel-strike
+		local u = easeInOutCubic((p - 0.76) / 0.24)
+		hipDeg = lerpNum(8, 31, u)
+		kneeDeg = lerpNum(-56, -7, u)
+		ankleDeg = lerpNum(-4, 20, u)
+	end
+
+	local b = math.clamp(blend, 0, 1)
+	return hipDeg * strideScale * b,
+		lerpNum(-7, kneeDeg, b),
+		lerpNum(3, ankleDeg, b)
+end
+
+local function setCitizenPhoneVisible(st: RigState, visible: boolean): ()
+	if st.PhoneVisible == visible then
+		return
+	end
+	if st.PhoneParts == nil then
+		local found: { BasePart } = {}
+		for _, ch in ipairs(st.Model:GetChildren()) do
+			if ch:IsA("BasePart") and string.sub(ch.Name, 1, 12) == "CitizenPhone" then
+				table.insert(found, ch)
+			end
+		end
+		local rHand = st.Model:FindFirstChild("RightHand")
+		if rHand then
+			for _, d in ipairs(rHand:GetDescendants()) do
+				if d:IsA("BasePart") and string.sub(d.Name, 1, 12) == "CitizenPhone" then
+					table.insert(found, d)
+				end
+			end
+		end
+		st.PhoneParts = found
+	end
+	st.PhoneVisible = visible
+	local parts = st.PhoneParts
+	if parts then
+		local targetT = if visible then 0 else 1
+		for _, p in ipairs(parts) do
+			if p.Parent then
+				p.Transparency = targetT
+			end
+		end
+	end
 end
 
 -- ============================================================================
@@ -1101,16 +1190,68 @@ function NPCAnimationEngine.StepUnit(
 			targetPoseScratch.Neck = CFrame.Angles(math.rad(6), sSin * math.rad(6) + aimYaw * 0.45, 0)
 
 		else
-			-- Natural phase-lagged contra-lateral FK arm walk for customers & unarmed staff
-			applyDirectionalLegs(0, 0, elapsed)
-			local lElbLag = 14 + math.max(0, sSin - 0.25 * sCos) * 20
-			local rElbLag = 14 + math.max(0, -sSin + 0.25 * sCos) * 20
-			targetPoseScratch.LeftShoulder = CFrame.Angles(armSwing * 0.85, 0, math.rad(-6))
-			targetPoseScratch.RightShoulder = CFrame.Angles(-armSwing * 0.85, 0, math.rad(6))
-			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lElbLag), 0, 0)
-			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(rElbLag), 0, 0)
-			targetPoseScratch.Waist = CFrame.Angles(math.rad(-4 * moveBlend), -sSin * math.rad(7), math.rad(sSin * 2.5))
-			targetPoseScratch.Neck = CFrame.Angles(math.rad(2) + aimPitch * 0.3, sSin * math.rad(4) + aimYaw * 0.6, 0)
+			-- Upgraded 4-Phase Biomechanical Urban Stride for restaurant customers & unarmed staff!
+			local p01 = (st.StridePhase / (math.pi * 2)) % 1
+			local w = p01 * math.pi * 2
+			local spdBlend = math.clamp((st.SmoothSpeed - 0.4) / 6.5, 0, 1)
+			local lHipD, lKneeD, lAnkD = sample4PhaseLeg(p01, 0.96, spdBlend)
+			local rHipD, rKneeD, rAnkD = sample4PhaseLeg(p01 + 0.5, 0.96, spdBlend)
+
+			local hipRise = (-math.cos(2 * (w - 0.58)) * 0.075 + 0.015) * spdBlend * st.Scale
+			local latShift = -math.sin(w - 0.12) * 0.12 * spdBlend * st.Scale
+			local hipRollD = -math.sin(w - 0.18) * 4.4 * spdBlend
+			local hipYawD = -math.cos(w) * 9.0 * spdBlend
+
+			local lSwing = -math.cos(w)
+			local rSwing = math.cos(w)
+			local lElbWave = -math.cos(w - 0.78)
+			local rElbWave = math.cos(w - 0.78)
+			local lWriWave = -math.cos(w - 1.22)
+			local rWriWave = math.cos(w - 1.22)
+
+			targetPoseScratch.Root = CFrame.new(latShift, hipRise, 0)
+				* CFrame.Angles(math.rad(-2.4 * spdBlend), math.rad(hipYawD), math.rad(hipRollD))
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(lHipD), 0, math.rad(-2.5))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(rHipD), 0, math.rad(2.5))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(lKneeD), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(rKneeD), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(lAnkD), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(rAnkD), 0, 0)
+
+			local lShX = (if lSwing > 0 then lSwing * 33 else lSwing * 25) * spdBlend
+			local rShX = (if rSwing > 0 then rSwing * 33 else rSwing * 25) * spdBlend
+			targetPoseScratch.LeftShoulder = CFrame.Angles(
+				math.rad(lShX),
+				math.rad((if lSwing > 0 then -lSwing * 7 else 2) * spdBlend),
+				math.rad(-6.5 - math.max(0, -lSwing) * 3.5 * spdBlend)
+			)
+			targetPoseScratch.RightShoulder = CFrame.Angles(
+				math.rad(rShX),
+				math.rad((if rSwing > 0 then rSwing * 7 else -2) * spdBlend),
+				math.rad(6.5 + math.max(0, -rSwing) * 3.5 * spdBlend)
+			)
+			targetPoseScratch.LeftElbow = CFrame.Angles(
+				math.rad(lerpNum(14, lerpNum(8, 42, (lElbWave + 1) * 0.5), spdBlend)),
+				math.rad((if lSwing > 0 then -lSwing * 6 else 0) * spdBlend),
+				0
+			)
+			targetPoseScratch.RightElbow = CFrame.Angles(
+				math.rad(lerpNum(14, lerpNum(8, 42, (rElbWave + 1) * 0.5), spdBlend)),
+				math.rad((if rSwing > 0 then rSwing * 6 else 0) * spdBlend),
+				0
+			)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(lerpNum(-13, 11, (lWriWave + 1) * 0.5) * spdBlend), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(lerpNum(-13, 11, (rWriWave + 1) * 0.5) * spdBlend), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(
+				math.rad(-4.0 * spdBlend),
+				math.rad(-hipYawD * 1.15) + aimYaw * 0.22,
+				math.rad(-hipRollD * 0.82)
+			)
+			targetPoseScratch.Neck = CFrame.Angles(
+				math.rad(1.5 * spdBlend) + aimPitch * 0.35,
+				math.rad(hipYawD * 0.32) + aimYaw * 0.65,
+				math.rad(-hipRollD * 0.25)
+			)
 		end
 
 	-- ------------------------------------------------------------------------
@@ -1178,14 +1319,24 @@ function NPCAnimationEngine.StepUnit(
 				CFrame.Angles(math.rad(52), 0, 0)
 			)
 		else
-			-- Relaxed living idle breathing & subtle stance sway
-			targetPoseScratch.Root = CFrame.new(0, breath * 0.025 * st.Scale, 0)
-			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(4), 0, math.rad(-5 - breath * 1.5))
-			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(8), 0, math.rad(5 + breath * 1.5))
-			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(14), 0, 0)
+			-- Relaxed contrapposto weight-shift idle breathing & subtle stance sway
+			local sw = math.sin(elapsed * 1.45 + st.PhaseSeed)
+			targetPoseScratch.Root = CFrame.new((0.04 + sw * 0.04) * st.Scale, breath * 0.024 * st.Scale, 0)
+				* CFrame.Angles(0, math.rad(6 - sw * 2.5), math.rad(-2.2 + sw * 2.0))
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(5), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(-4), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-8), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-6), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(4), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(4), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(4), 0, math.rad(-6 - breath * 1.5))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(6), 0, math.rad(6 + breath * 1.5))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(16), 0, 0)
 			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(18), 0, 0)
-			targetPoseScratch.Waist = CFrame.Angles(math.rad(breath * 1.6), 0, 0)
-			targetPoseScratch.Neck = CFrame.Angles(aimPitch * 0.35, aimYaw * 0.55 + scan * math.rad(8), 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-4), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-4), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-1.5 + breath * 1.6), math.rad(-5 + sw * 2) + aimYaw * 0.2, math.rad(1.8 - sw * 1.6))
+			targetPoseScratch.Neck = CFrame.Angles(aimPitch * 0.35, aimYaw * 0.55 + scan * math.rad(9), 0)
 		end
 	end
 
@@ -1193,8 +1344,9 @@ function NPCAnimationEngine.StepUnit(
 end
 
 -- ============================================================================
--- 2. CROWD CITIZENS (Urban & Central Plaza — Approved Phase-Lagged Stroll,
---    Watch-Check Idle, 2-Stage Gunshot Flinch Duck & Athletic Pumping Panic Sprint!)
+-- 2. CROWD CITIZENS (Urban & Central Plaza — 4-Phase Biomechanical Gait,
+--    4 Urban Personalities, Corner Look-Ahead Banking, Cushioned Stop-Go,
+--    2-Stage Gunshot Flinch Duck & Athletic Pumping Panic Sprint!)
 -- ============================================================================
 function NPCAnimationEngine.StepCitizen(
 	model: Model,
@@ -1205,7 +1357,10 @@ function NPCAnimationEngine.StepCitizen(
 	now: number,
 	dt: number,
 	camPos: Vector3,
-	frameCounter: number
+	frameCounter: number,
+	personality: string?,
+	turnBank: number?,
+	speedFrac: number?
 ): number
 	local st = NPCAnimationEngine.GetOrCacheRig(model)
 	if not st or not st.IsR15 then
@@ -1217,6 +1372,25 @@ function NPCAnimationEngine.StepCitizen(
 		return 0
 	end
 
+	local style = personality
+	if not style or style == "" then
+		local attr = model:GetAttribute("WalkPersonality")
+		style = if typeof(attr) == "string" and attr ~= "" then attr else "UrbanStride"
+	end
+
+	-- Hide handheld smartphone during panic/nervous states, show cleanly during calm walk/idle
+	setCitizenPhoneVisible(st, style == "PhoneStroll" and (mode == "Walk" or mode == "Idle"))
+
+	local bankAlpha = 1 - math.exp(-10 * dt)
+	local targetBank = if mode == "Walk" then math.clamp(turnBank or 0, -1, 1) else 0
+	st.SmoothTurnBank = lerpNum(st.SmoothTurnBank, targetBank, bankAlpha)
+
+	local targetSpd = if speedFrac ~= nil
+		then math.clamp(speedFrac, 0, 1.2)
+		elseif mode == "Walk" then 1
+		else 0
+	st.SmoothSpeedFrac = lerpNum(st.SmoothSpeedFrac, targetSpd, 1 - math.exp(-12 * dt))
+
 	resetScratch()
 	local m = st.Motors
 	local aimYaw, aimPitch = 0, 0
@@ -1224,7 +1398,7 @@ function NPCAnimationEngine.StepCitizen(
 		aimYaw, aimPitch = computeLookAtLocalPlayer(st, 28, dt)
 	end
 
-	local dampRate = 13
+	local dampRate = 14
 	local rootBobY = 0
 
 	if mode == "Panic" then
@@ -1320,53 +1494,233 @@ function NPCAnimationEngine.StepCitizen(
 		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(78), math.rad(20), 0)
 
 	elseif mode == "Walk" then
-		-- Relaxed urban stroll: double-bounce at passing stance + phase-lagged contra-lateral FK arms!
-		dampRate = 13
-		local cs = math.cos(walkPhase)
-		local sn = math.sin(walkPhase)
-		rootBobY = math.abs(sn) * 0.11 * st.Scale
-		local legSwing = cs * math.rad(34)
+		-- Upgraded 4-Phase Biomechanical Walk with 4 Street Personalities,
+		-- Contrapposto Hip Weight Transfer, Lagged Wrists & Look-Ahead Corner Banking!
+		local spdF = math.clamp(st.SmoothSpeedFrac, 0.12, 1.15)
+		local gaitBlend = math.clamp(spdF, 0, 1)
+		local bank = st.SmoothTurnBank * gaitBlend
+		local p01 = (walkPhase / (math.pi * 2)) % 1
+		local w = p01 * math.pi * 2
 
-		targetPoseScratch.Root = CFrame.Angles(math.rad(-3.5), math.rad(-cs * 7), math.rad(cs * 3))
-		targetPoseScratch.LeftHip = CFrame.Angles(legSwing, 0, math.rad(-2))
-		targetPoseScratch.RightHip = CFrame.Angles(-legSwing, 0, math.rad(2))
-		targetPoseScratch.LeftKnee = CFrame.Angles(-math.rad(8 + math.max(0, sn) * 38), 0, 0)
-		targetPoseScratch.RightKnee = CFrame.Angles(-math.rad(8 + math.max(0, -sn) * 38), 0, 0)
-		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(math.max(0, cs) * 16 - math.max(0, sn) * 14), 0, 0)
-		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(math.max(0, -cs) * 16 - math.max(0, -sn) * 14), 0, 0)
+		local isPockets = (style == "CasualPockets")
+		local isPhone = (style == "PhoneStroll")
+		local isBrisk = (style == "BriskCommuter")
 
-		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-cs * 24 - 2), 0, math.rad(-6 - math.max(0, cs) * 3))
-		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(cs * 24 - 2), 0, math.rad(6 + math.max(0, -cs) * 3))
-		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(14 + math.max(0, -cs + 0.28 * sn) * 18), 0, 0)
-		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(14 + math.max(0, cs - 0.28 * sn) * 18), 0, 0)
-		targetPoseScratch.Waist = CFrame.Angles(math.rad(-4), math.rad(cs * 9) + aimYaw * 0.22, math.rad(-cs * 2.5))
-		targetPoseScratch.Neck = CFrame.Angles(math.rad(2) + aimPitch * 0.4, math.rad(-cs * 3.5) + aimYaw * 0.72, 0)
+		local strideScale = if isBrisk then 1.08 elseif isPockets or isPhone then 0.90 else 0.98
+		local lateralSway = if isPockets then 0.155 elseif isPhone then 0.115 elseif isBrisk then 0.115 else 0.135
+		local hipDropDeg = if isPockets then 5.4 elseif isPhone then 4.2 elseif isBrisk then 4.8 else 4.6
+		local torsoLeanDeg = if isBrisk then 7.6 elseif isPockets then -1.2 elseif isPhone then 4.4 else 5.0
+		-- Subtle forward-lean step-off launch boost while accelerating from a stop!
+		local launchImpulse = math.clamp(spdF * (1 - math.min(spdF, 1)) * 4, 0, 1)
+		local totalLean = torsoLeanDeg * gaitBlend + 4.5 * launchImpulse
+
+		dampRate = if isBrisk then 16 else 14
+
+		-- 4-Phase Biomechanical Legs (Heel-Strike -> Weight-Catch -> Mid-Stance Vault -> Toe-Off -> Swing)
+		local lHipD, lKneeD, lAnkD = sample4PhaseLeg(p01, strideScale, gaitBlend)
+		local rHipD, rKneeD, rAnkD = sample4PhaseLeg(p01 + 0.5, strideScale, gaitBlend)
+
+		-- Two-harmonic vertical pelvis curve (lowest right after heel-strike catch, highest at mid-stance vault!)
+		rootBobY = ((-math.cos(2 * (w - 0.58)) * 0.082 + 0.015) * gaitBlend - 0.045 * launchImpulse) * st.Scale
+		-- Contrapposto lateral hip shift over stance foot + unsupported swinging hip dip!
+		local latShift = -math.sin(w - 0.12) * lateralSway * gaitBlend * st.Scale
+		local hipRollDeg = -math.sin(w - 0.18) * hipDropDeg * gaitBlend
+		local hipYawDeg = -math.cos(w) * 9.5 * strideScale * gaitBlend
+
+		targetPoseScratch.Root = CFrame.new(latShift, 0, -0.08 * launchImpulse * st.Scale)
+			* CFrame.Angles(math.rad(-totalLean * 0.45), math.rad(hipYawDeg + bank * 10), math.rad(hipRollDeg + bank * 5.2))
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(lHipD), math.rad(bank * 6), math.rad(-2.5))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(rHipD), math.rad(bank * 6), math.rad(2.5))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(lKneeD), 0, 0)
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(rKneeD), 0, 0)
+		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(lAnkD), 0, 0)
+		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(rAnkD), 0, 0)
+
+		-- Contra-lateral shoulder/elbow/wrist phase waves (45° forearm lag, 70° wrist lag!)
+		local lSwing = -math.cos(w)
+		local rSwing = math.cos(w)
+		local lElbWave = -math.cos(w - 0.78)
+		local rElbWave = math.cos(w - 0.78)
+		local lWriWave = -math.cos(w - 1.22)
+		local rWriWave = math.cos(w - 1.22)
+
+		if isPockets then
+			-- Personality 2: Casual Hands-in-Pockets Swagger + Window-Shopping Glances!
+			local stepJostle = math.sin(2 * w) * 2.8 * gaitBlend
+			local shopLook = math.sin(now * 0.72 + weaveSeed) * math.rad(22)
+			local useShop = if math.abs(aimYaw) < 0.05 then shopLook else 0
+
+			targetPoseScratch.Waist = CFrame.Angles(
+				math.rad(-1.0 * gaitBlend),
+				math.rad(-hipYawDeg * 0.95 + bank * 12) + aimYaw * 0.22 + useShop * 0.25,
+				math.rad(-hipRollDeg * 0.78 + bank * 6.0)
+			)
+			targetPoseScratch.Neck = CFrame.Angles(
+				math.rad(2.0) + aimPitch * 0.40,
+				math.rad(hipYawDeg * 0.25 + bank * 28) + aimYaw * 0.72 + useShop * 0.75,
+				math.rad(-hipRollDeg * 0.25 - bank * 3.8)
+			)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-14 - stepJostle * 0.6), 0, math.rad(-8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(54 + stepJostle * 0.8), math.rad(-14), math.rad(38))
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-10), 0, math.rad(10))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(-14 + stepJostle * 0.6), 0, math.rad(8))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(54 - stepJostle * 0.8), math.rad(14), math.rad(-38))
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-10), 0, math.rad(-10))
+
+		elseif isPhone then
+			-- Personality 3: Stabilized Phone-in-Hand Stroll (glances between glowing screen & street ahead!)
+			local gazeCyc = (now + weaveSeed * 1.1) % 4.6
+			local lookPhone = if gazeCyc < 2.8
+				then 1
+				elseif gazeCyc < 3.2 then 1 - easeInOutCubic((gazeCyc - 2.8) / 0.4)
+				elseif gazeCyc > 4.2 then easeInOutCubic((gazeCyc - 4.2) / 0.4)
+				else 0
+			-- Active stride counter-stabilization keeps smartphone steady in hand!
+			local stab = math.cos(2 * (w - 0.58)) * 3.5 * gaitBlend
+
+			targetPoseScratch.Waist = CFrame.Angles(
+				math.rad(-(4.5 + 3.2 * lookPhone) * gaitBlend),
+				math.rad(-hipYawDeg * 0.85 + 5 + bank * 11) + aimYaw * 0.16,
+				math.rad(-hipRollDeg * 0.82 + bank * 5.8)
+			)
+			targetPoseScratch.Neck = CFrame.Angles(
+				lerpNum(math.rad(2.5) + aimPitch * 0.35, math.rad(-20), lookPhone),
+				lerpNum(math.rad(bank * 26) + aimYaw * 0.68, math.rad(-10), lookPhone),
+				math.rad(-hipRollDeg * 0.2 + 3 * lookPhone - bank * 3.5)
+			)
+			-- Left arm swings free with 45° elbow lag & 70° wrist whip
+			local lShX = (if lSwing > 0 then lSwing * 30 else lSwing * 24) * gaitBlend
+			targetPoseScratch.LeftShoulder = CFrame.Angles(
+				math.rad(lShX),
+				math.rad((if lSwing > 0 then -lSwing * 7 else 2) * gaitBlend),
+				math.rad(-7 - math.max(0, -lSwing) * 4 * gaitBlend)
+			)
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lerpNum(14, lerpNum(10, 40, (lElbWave + 1) * 0.5), gaitBlend)), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(lerpNum(-12, 10, (lWriWave + 1) * 0.5) * gaitBlend), 0, 0)
+			-- Right arm holds phone steadily in front of chest
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(32 - stab), math.rad(20), math.rad(-6))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(82 + stab * 1.1), math.rad(40), 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-14), math.rad(10), math.rad(-12))
+
+		elseif isBrisk then
+			-- Personality 4: Brisk Commuter Stride (energetic bent-arm pump & forward lean!)
+			targetPoseScratch.Waist = CFrame.Angles(
+				math.rad(-(7.0 * gaitBlend + 3.5 * launchImpulse)),
+				math.rad(-hipYawDeg * 1.25 + bank * 13) + aimYaw * 0.18,
+				math.rad(-hipRollDeg * 0.85 + bank * 6.8)
+			)
+			targetPoseScratch.Neck = CFrame.Angles(
+				math.rad(4.5 * gaitBlend) + aimPitch * 0.35,
+				math.rad(hipYawDeg * 0.35 + bank * 30) + aimYaw * 0.68,
+				math.rad(-hipRollDeg * 0.22 - bank * 4.2)
+			)
+			local lShX = (if lSwing > 0 then lSwing * 42 else lSwing * 30) * gaitBlend
+			local rShX = (if rSwing > 0 then rSwing * 42 else rSwing * 30) * gaitBlend
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(lShX), math.rad((if lSwing > 0 then -lSwing * 8 else 0) * gaitBlend), math.rad(-9))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(rShX), math.rad((if rSwing > 0 then rSwing * 8 else 0) * gaitBlend), math.rad(9))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lerpNum(22, lerpNum(38, 68, (lElbWave + 1) * 0.5), gaitBlend)), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(22, lerpNum(38, 68, (rElbWave + 1) * 0.5), gaitBlend)), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(lerpNum(-8, 10, (lElbWave + 1) * 0.5) * gaitBlend), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(lerpNum(-8, 10, (rElbWave + 1) * 0.5) * gaitBlend), 0, 0)
+
+		else
+			-- Personality 1: Signature Urban Stride (full 45° elbow lag & 70° wrist whip + organic glances!)
+			local streetGlance = math.sin(now * 0.85 + weaveSeed) * math.rad(13)
+			local useGlance = if math.abs(aimYaw) < 0.05 then streetGlance else 0
+
+			targetPoseScratch.Waist = CFrame.Angles(
+				math.rad(-(4.2 * gaitBlend + 3.0 * launchImpulse)),
+				math.rad(-hipYawDeg * 1.18 + bank * 13) + aimYaw * 0.22,
+				math.rad(-hipRollDeg * 0.82 + bank * 6.5)
+			)
+			targetPoseScratch.Neck = CFrame.Angles(
+				math.rad(1.8 * gaitBlend) + aimPitch * 0.40,
+				math.rad(hipYawDeg * 0.32 + bank * 28) + aimYaw * 0.72 + useGlance,
+				math.rad(-hipRollDeg * 0.25 - bank * 4.0)
+			)
+			local lShX = (if lSwing > 0 then lSwing * 34 else lSwing * 26) * gaitBlend
+			local rShX = (if rSwing > 0 then rSwing * 34 else rSwing * 26) * gaitBlend
+			targetPoseScratch.LeftShoulder = CFrame.Angles(
+				math.rad(lShX),
+				math.rad((if lSwing > 0 then -lSwing * 8 else 2) * gaitBlend),
+				math.rad(-7 - math.max(0, -lSwing) * 4 * gaitBlend)
+			)
+			targetPoseScratch.RightShoulder = CFrame.Angles(
+				math.rad(rShX),
+				math.rad((if rSwing > 0 then rSwing * 8 else -2) * gaitBlend),
+				math.rad(7 + math.max(0, -rSwing) * 4 * gaitBlend)
+			)
+			targetPoseScratch.LeftElbow = CFrame.Angles(
+				math.rad(lerpNum(14, lerpNum(8, 42, (lElbWave + 1) * 0.5), gaitBlend)),
+				math.rad((if lSwing > 0 then -lSwing * 7 else 0) * gaitBlend),
+				0
+			)
+			targetPoseScratch.RightElbow = CFrame.Angles(
+				math.rad(lerpNum(14, lerpNum(8, 42, (rElbWave + 1) * 0.5), gaitBlend)),
+				math.rad((if rSwing > 0 then rSwing * 7 else 0) * gaitBlend),
+				0
+			)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(lerpNum(-14, 12, (lWriWave + 1) * 0.5) * gaitBlend), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(lerpNum(-14, 12, (rWriWave + 1) * 0.5) * gaitBlend), 0, 0)
+		end
 
 	else
-		-- Weight-shift idle with periodic casual wristwatch check!
-		dampRate = 10
-		local sw = math.sin(now * 1.7 + weaveSeed)
+		-- Cushioned Contrapposto Weight-Shift Idle (personality-aware: Pockets, Phone, or Watch Check!)
+		dampRate = 8.5
+		local sw = math.sin(now * 1.65 + weaveSeed)
 		local br = math.sin(now * 2.4 + weaveSeed)
-		local watchCycle = (now + weaveSeed * 1.4) % 5.2
-		local watchK = if watchCycle >= 1.2 and watchCycle < 3.4
-			then math.sin(((watchCycle - 1.2) / 2.2) * math.pi)
-			else 0
+		local isPockets = (style == "CasualPockets")
+		local isPhone = (style == "PhoneStroll")
 
 		rootBobY = br * 0.025 * st.Scale
-		targetPoseScratch.Root = CFrame.new((0.04 + sw * 0.04) * st.Scale, 0, 0) * CFrame.Angles(0, math.rad(8 - sw * 3), math.rad(2 + sw * 2.2))
-		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(5), 0, math.rad(-4))
-		targetPoseScratch.RightHip = CFrame.Angles(math.rad(-4), 0, math.rad(4))
+		targetPoseScratch.Root = CFrame.new((-0.055 + sw * 0.05) * st.Scale, 0, 0)
+			* CFrame.Angles(0, math.rad(8 - sw * 3), math.rad(-3.0 + sw * 2.4))
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(6), 0, math.rad(-4.5))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(-4), 0, math.rad(4.5))
 		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-8), 0, 0)
 		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-6), 0, 0)
 		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(4), 0, 0)
 		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(4), 0, 0)
 
-		targetPoseScratch.Waist = CFrame.Angles(math.rad(-2 - br * 1.8), math.rad(-6 + sw * 2) + aimYaw * 0.20, math.rad(-sw * 1.8))
-		targetPoseScratch.Neck = CFrame.Angles(math.rad(-12 * watchK) + aimPitch * 0.4, math.rad(-14 * watchK) + aimYaw * 0.55 + math.sin(now * 1.1 + weaveSeed) * math.rad(10 * (1 - watchK)), math.rad(4 * watchK))
-		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(4), 0, math.rad(-7))
-		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(16), 0, 0)
-		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(lerpNum(5, 36, watchK)), math.rad(12 * watchK), math.rad(lerpNum(7, 16, watchK)))
-		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(16, 86, watchK)), math.rad(38 * watchK), 0)
+		if isPockets then
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-1.0 - br * 1.4), math.rad(-6 + sw * 2.5) + aimYaw * 0.22, math.rad(2.4 - sw * 2.0))
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(2) + aimPitch * 0.4, aimYaw * 0.65 + math.sin(now * 0.95 + weaveSeed) * math.rad(18), 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-14), 0, math.rad(-8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(54), math.rad(-14), math.rad(38))
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-10), 0, math.rad(10))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(-14), 0, math.rad(8))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(54), math.rad(14), math.rad(-38))
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-10), 0, math.rad(-10))
+		elseif isPhone then
+			local gazeCyc = (now + weaveSeed * 1.1) % 4.6
+			local lookPhone = if gazeCyc < 3.1 then 1 elseif gazeCyc < 3.5 then 1 - easeInOutCubic((gazeCyc - 3.1) / 0.4) elseif gazeCyc > 4.2 then easeInOutCubic((gazeCyc - 4.2) / 0.4) else 0
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-3.5 - 3.0 * lookPhone - br * 1.4), math.rad(-4 + sw * 2) + aimYaw * 0.18, math.rad(2.2 - sw * 1.8))
+			targetPoseScratch.Neck = CFrame.Angles(
+				lerpNum(aimPitch * 0.35, math.rad(-19), lookPhone),
+				lerpNum(aimYaw * 0.60 + math.sin(now * 1.1 + weaveSeed) * math.rad(12), math.rad(-10), lookPhone),
+				math.rad(3 * lookPhone)
+			)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(4), 0, math.rad(-7))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(18), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-4), 0, 0)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(32 + br * 1.5), math.rad(20), math.rad(-6))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(82 - br * 1.5), math.rad(40), 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-14), math.rad(10), math.rad(-12))
+		else
+			local watchCycle = (now + weaveSeed * 1.4) % 5.2
+			local watchK = if watchCycle >= 1.2 and watchCycle < 3.4
+				then math.sin(((watchCycle - 1.2) / 2.2) * math.pi)
+				else 0
+
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-2 - br * 1.8), math.rad(-6 + sw * 2) + aimYaw * 0.20, math.rad(2.4 - sw * 2.0))
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(-12 * watchK) + aimPitch * 0.4, math.rad(-14 * watchK) + aimYaw * 0.55 + math.sin(now * 1.1 + weaveSeed) * math.rad(12 * (1 - watchK)), math.rad(4 * watchK))
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(4), 0, math.rad(-7))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(18), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-4), 0, 0)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(lerpNum(5, 34, watchK)), math.rad(12 * watchK), math.rad(lerpNum(7, 15, watchK)))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(18, 86, watchK)), math.rad(36 * watchK), 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-8 * watchK), 0, 0)
+		end
 	end
 
 	local alpha = 1 - math.exp(-dampRate * dt)

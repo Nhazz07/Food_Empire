@@ -2138,4 +2138,41 @@ function MafiaVisualBuilder.BuildSyndicateSpecialistRig(
 	return rig
 end
 
+-- Attaches a sleek welded smartphone prop to an R15 citizen's RightHand for the PhoneStroll walk personality.
+-- Screen faces RightHand local -Z (directly toward the citizen's eyes in the stabilized holding pose).
+function MafiaVisualBuilder.AttachCitizenPhone(rig: RigHandle): ()
+	local phoneCF = CFrame.new(0, -0.22, -0.10) * CFrame.Angles(math.rad(26), 0, 0)
+	local body = rig.AddPart(
+		rig.RightHand,
+		"CitizenPhoneBody",
+		Vector3.new(0.26, 0.46, 0.055),
+		phoneCF,
+		Color3.fromRGB(22, 24, 30),
+		Enum.Material.SmoothPlastic,
+		nil
+	)
+	body.CastShadow = false
+	local screen = rig.AddPart(
+		rig.RightHand,
+		"CitizenPhoneScreen",
+		Vector3.new(0.22, 0.38, 0.015),
+		phoneCF * CFrame.new(0, 0, -0.028),
+		Color3.fromRGB(108, 174, 245),
+		Enum.Material.Glass,
+		nil
+	)
+	screen.Reflectance = 0.25
+	screen.CastShadow = false
+	local camBump = rig.AddPart(
+		rig.RightHand,
+		"CitizenPhoneCam",
+		Vector3.new(0.08, 0.11, 0.02),
+		phoneCF * CFrame.new(0.05, 0.12, 0.032),
+		Color3.fromRGB(14, 16, 20),
+		Enum.Material.Metal,
+		nil
+	)
+	camBump.CastShadow = false
+end
+
 return MafiaVisualBuilder

@@ -31,7 +31,11 @@ type CitizenRig = {
 	CurrentPos: Vector3,
 	FacingYaw: number,
 	WalkSpeed: number,
+	CurrentSpeed: number,
 	WalkPhase: number,
+	WalkPersonality: string,
+	TurnBank: number,
+	WillPauseNext: boolean,
 	PauseTimer: number,
 	ChatTimer: number,
 	PanicStartAt: number,
@@ -103,8 +107,24 @@ local CHEF_APRONS = {
 	Color3.fromRGB(98, 74, 46),
 }
 
+local function pickWalkPersonality(index: number, isChef: boolean): string
+	if isChef then
+		return if index % 3 == 0 then "BriskCommuter" else "UrbanStride"
+	end
+	local slot = index % 10
+	if slot == 2 or slot == 6 or slot == 9 then
+		return "CasualPockets"
+	elseif slot == 3 or slot == 7 then
+		return "PhoneStroll"
+	elseif slot == 5 then
+		return "BriskCommuter"
+	end
+	return "UrbanStride"
+end
+
 local function buildNPCModel(parent: Instance, index: number, rng: Random, startPos: Vector3, waypoints: { Vector3 }, startIdx: number): CitizenRig
 	local isChef = (index % 4 == 0)
+	local personality = pickWalkPersonality(index, isChef)
 	local spawnCF = CFrame.new(startPos.X, PLATFORM_Y + 3.0, startPos.Z)
 	local scale = rng:NextNumber(0.95, 1.05)
 
@@ -114,6 +134,10 @@ local function buildNPCModel(parent: Instance, index: number, rng: Random, start
 		rigHandle = MafiaVisualBuilder.BuildChefRig("PlazaCitizen_" .. tostring(index), apronCol, scale, spawnCF, false)
 	else
 		rigHandle = MafiaVisualBuilder.BuildCustomerRig("PlazaCitizen_" .. tostring(index), index, scale, spawnCF)
+	end
+
+	if personality == "PhoneStroll" then
+		MafiaVisualBuilder.AttachCitizenPhone(rigHandle)
 	end
 
 	local m = rigHandle.Model
@@ -140,6 +164,7 @@ local function buildNPCModel(parent: Instance, index: number, rng: Random, start
 
 	m:SetAttribute("IsPanicking", false)
 	m:SetAttribute("PanicState", "Calm")
+	m:SetAttribute("WalkPersonality", personality)
 
 	-- Dark-noir refined citizen speech bubble
 	local bb = Instance.new("BillboardGui")
@@ -172,6 +197,12 @@ local function buildNPCModel(parent: Instance, index: number, rng: Random, start
 
 	m.Parent = parent
 
+	local baseSpeed = if personality == "BriskCommuter"
+		then rng:NextNumber(9.4, 11.2)
+		elseif personality == "CasualPockets" then rng:NextNumber(6.5, 7.9)
+		elseif personality == "PhoneStroll" then rng:NextNumber(6.0, 7.4)
+		else rng:NextNumber(7.5, 9.2)
+
 	return {
 		Model = m,
 		RootPart = root,
@@ -184,8 +215,12 @@ local function buildNPCModel(parent: Instance, index: number, rng: Random, start
 		TargetIndex = startIdx,
 		CurrentPos = startPos,
 		FacingYaw = 0,
-		WalkSpeed = rng:NextNumber(8.0, 11.2),
+		WalkSpeed = baseSpeed,
+		CurrentSpeed = 0,
 		WalkPhase = rng:NextNumber(0, math.pi * 2),
+		WalkPersonality = personality,
+		TurnBank = 0,
+		WillPauseNext = rng:NextNumber(0, 1) < 0.35,
 		PauseTimer = rng:NextNumber(0, 1.5),
 		ChatTimer = 0,
 		PanicStartAt = -99,
@@ -205,6 +240,9 @@ local function updateRigPose(
 	dt: number,
 	camPos: Vector3
 ): ()
+	local spdFrac = if mode == "Walk"
+		then math.clamp(rig.CurrentSpeed / math.max(rig.WalkSpeed, 1), 0, 1.15)
+		else 0
 	local bob = NPCAnimationEngine.StepCitizen(
 		rig.Model,
 		mode,
@@ -214,7 +252,10 @@ local function updateRigPose(
 		now,
 		dt,
 		camPos,
-		frameCounter
+		frameCounter,
+		rig.WalkPersonality,
+		rig.TurnBank,
+		spdFrac
 	)
 	rig.RootPart.CFrame = CFrame.new(rig.CurrentPos.X, PLATFORM_Y + rig.FootOffset + bob, rig.CurrentPos.Z)
 		* CFrame.Angles(0, rig.FacingYaw, 0)
@@ -492,6 +533,8 @@ function CentralNPCController.Start(): ()
 				continue
 			elseif rig.Model:GetAttribute("IsPanicking") == true then
 				rig.WasPanicking = false
+				rig.CurrentSpeed = 0
+				rig.TurnBank = 0
 				rig.Model:SetAttribute("IsPanicking", false)
 				rig.Model:SetAttribute("PanicState", "Calm")
 				rig.TargetIndex = findNearestWaypointIdx(rig.CurrentPos, rig.Waypoints)
@@ -499,6 +542,8 @@ function CentralNPCController.Start(): ()
 
 			if rig.PauseTimer > 0 then
 				rig.PauseTimer -= clampedDt
+				rig.CurrentSpeed = 0
+				rig.TurnBank *= math.max(0, 1 - clampedDt * 8)
 				updateRigPose(rig, "Idle", now, clampedDt, camPos)
 				continue
 			end
@@ -506,11 +551,16 @@ function CentralNPCController.Start(): ()
 			local target = rig.Waypoints[rig.TargetIndex]
 			local delta = Vector3.new(target.X - rig.CurrentPos.X, 0, target.Z - rig.CurrentPos.Z)
 			local dist = delta.Magnitude
+			local arriveThreshold = if rig.WillPauseNext then 1.25 else 2.2
 
-			if dist < 1.3 then
+			if dist < arriveThreshold then
+				local shouldPause = rig.WillPauseNext
 				rig.TargetIndex = (rig.TargetIndex % #rig.Waypoints) + 1
-				if rng:NextNumber(0, 1) < 0.35 then
+				rig.WillPauseNext = rng:NextNumber(0, 1) < 0.35
+				if shouldPause then
 					rig.PauseTimer = rng:NextNumber(1.8, 3.6)
+					rig.CurrentSpeed = 0
+					rig.TurnBank = 0
 					if rng:NextNumber(0, 1) < 0.45 then
 						rig.ChatLabel.Text = CHAT_LINES[rng:NextInteger(1, #CHAT_LINES)]
 						rig.ChatLabel.TextColor3 = C_CALM_TEXT
@@ -518,18 +568,48 @@ function CentralNPCController.Start(): ()
 						rig.ChatGui.Enabled = true
 						rig.ChatTimer = 3.2
 					end
+					updateRigPose(rig, "Idle", now, clampedDt, camPos)
+				else
+					updateRigPose(rig, "Walk", now, clampedDt, camPos)
 				end
-				updateRigPose(rig, "Idle", now, clampedDt, camPos)
 			else
-				local step = math.min(dist, rig.WalkSpeed * clampedDt)
+				-- Smooth step-off acceleration & cushioned plant-step deceleration before stopping!
+				local targetSpeed = rig.WalkSpeed
+				if rig.WillPauseNext and dist < 4.8 then
+					targetSpeed = rig.WalkSpeed * math.clamp(dist / 4.8, 0.24, 1.0)
+				end
+				local accelRate = if targetSpeed < rig.CurrentSpeed then 7.5 else 5.2
+				rig.CurrentSpeed += (targetSpeed - rig.CurrentSpeed) * math.min(1, clampedDt * accelRate)
+
+				local step = math.min(dist, math.max(0.2, rig.CurrentSpeed) * clampedDt)
 				local dir = delta / dist
 				rig.CurrentPos += dir * step
 
 				local desiredYaw = math.atan2(-dir.X, -dir.Z)
 				local diff = (desiredYaw - rig.FacingYaw + math.pi) % (math.pi * 2) - math.pi
-				rig.FacingYaw += diff * math.min(1, clampedDt * 8)
+				local prevYaw = rig.FacingYaw
+				rig.FacingYaw += diff * math.min(1, clampedDt * 7.5)
+				local yawRate = ((rig.FacingYaw - prevYaw + math.pi) % (math.pi * 2) - math.pi) / math.max(clampedDt, 0.001)
 
-				rig.WalkPhase += clampedDt * (rig.WalkSpeed * 0.84)
+				-- Anticipatory look-ahead corner bank when gliding toward a non-pausing turn!
+				local lookAheadBank = 0
+				if not rig.WillPauseNext and dist < 9.5 and #rig.Waypoints >= 2 then
+					local nextIdx = (rig.TargetIndex % #rig.Waypoints) + 1
+					local nextWp = rig.Waypoints[nextIdx]
+					local nextDelta = Vector3.new(nextWp.X - target.X, 0, nextWp.Z - target.Z)
+					if nextDelta.Magnitude > 0.5 then
+						local nextDir = nextDelta.Unit
+						local nextYaw = math.atan2(-nextDir.X, -nextDir.Z)
+						local turnAng = (nextYaw - desiredYaw + math.pi) % (math.pi * 2) - math.pi
+						local prox = 1 - math.clamp((dist - 2.0) / 7.5, 0, 1)
+						lookAheadBank = math.clamp(turnAng / math.rad(55), -1, 1) * prox * 0.72
+					end
+				end
+				local rawBank = math.clamp(yawRate / 1.9 + lookAheadBank, -1, 1)
+				rig.TurnBank += (rawBank - rig.TurnBank) * math.min(1, clampedDt * 8)
+
+				local phaseGain = if rig.WalkPersonality == "BriskCommuter" then 0.96 else 1.02
+				rig.WalkPhase += clampedDt * (rig.CurrentSpeed * phaseGain)
 				updateRigPose(rig, "Walk", now, clampedDt, camPos)
 			end
 		end
