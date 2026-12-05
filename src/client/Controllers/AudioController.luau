@@ -17,17 +17,33 @@ local HIT_URL = "rbxasset://sounds/hit.wav"
 local SNAP_URL = "rbxasset://sounds/snap.wav"
 local EXPLOSION_URL = "rbxasset://sounds/impact_explosion_03.mp3"
 
--- Upgraded Verified Creator Store Realistic Firearms Audio (distinct per weapon class!)
-local PISTOL_SFX_URL = "rbxassetid://17599184153"      -- P226 9mm Outdoor crisp handgun report
-local SUPPRESSED_SFX_URL = "rbxassetid://800000918"    -- PB Suppressed tactical muffled report
-local RIFLE_SFX_URL = "rbxassetid://77193661877789"    -- AK-74 urban outdoor rifle crack with reverb
-local SMG_SFX_URL = "rbxassetid://102442472539680"     -- 9A-91 rapid automatic tactical burst
-local SHOTGUN_SFX_URL = "rbxassetid://133201577670746" -- Remington 870 heavy shotgun blast
-local SNIPER_SFX_URL = "rbxassetid://5682471970"       -- High-caliber sniper rifle thunder
+-- Upgraded Verified Creator Store Combat Arena Firearms Audio (distinct punch per weapon class!)
+local PISTOL_SFX_URL = "rbxassetid://17599184153"       -- P226 9mm Outdoor crisp handgun report
+local DEAGLE_SFX_URL = "rbxassetid://132076521503918"   -- Heavy Desert Eagle / Emperor Pistol punch
+local SUPPRESSED_SFX_URL = "rbxassetid://116410975224593" -- BO6 Tactical Suppressed thwip
+local RIFLE_SFX_URL = "rbxassetid://136984740307266"    -- MW BAS-B crisp modern 5.56 AR crack
+local DRAGON_AR_SFX_URL = "rbxassetid://80084982787807" -- Aggressive custom AR urban echo roar
+local SMG_SFX_URL = "rbxassetid://3096150128"           -- Crisp CS:GO UMP45 punchy SMG burst
+local SHOTGUN_SFX_URL = "rbxassetid://122726576944172"  -- BO6 Marine SP thunderous tactical shotgun
+local SNIPER_SFX_URL = "rbxassetid://5682471970"        -- High-caliber sniper rifle thunder
 
--- Melee, Reload & Shell Mechanics
-local PUNCH_SFX_URL = "rbxassetid://87384287237291"
+-- Verified 3-Stage Tactical Reload, Equip & Armor Audio Suite!
+local PUNCH_SFX_URL = HIT_URL
 local RELOAD_MAG_URL = "rbxassetid://117963160131194"
+local MAG_OUT_RIFLE_URL = "rbxassetid://76567571821567"   -- M4 Mag Out
+local MAG_OUT_SMG_URL = "rbxassetid://135839844556152"    -- MP5/Pistol Mag Out
+local MAG_IN_URL = "rbxassetid://119135275284846"         -- Tactile metallic Mag In lock
+local SLIDE_RELEASE_URL = "rbxassetid://76227060766066"   -- Crisp Pistol Slide Release
+local BOLT_RACK_AR_URL = "rbxassetid://103965660605477"   -- Metallic AR/AK Bolt Rack
+local BOLT_SLAP_SMG_URL = "rbxassetid://122355649549749"  -- Iconic MP5 Bolt Slap
+local RIFLE_EQUIP_URL = "rbxassetid://88464328082868"     -- Tactical Rifle Equip Draw
+local SHOTGUN_EQUIP_URL = "rbxassetid://127439513566800"  -- Benelli Shotgun Draw
+local ARMOR_EQUIP_URL = "rbxassetid://73469074692385"     -- BMBS Kevlar Armor Equip
+local AMMO_RESTOCK_URL = "rbxassetid://98287826880087"    -- Tactical Ammo / Gear Pickup
+local ARMOR_CLANK_URL = "rbxassetid://9113157481"         -- ProSoundEffects: Ceramic/Metal Armor Clank
+local ARMOR_CRACK_URL = "rbxassetid://86693923170549"     -- Kevlar Plate Impact Crack
+local ARMOR_SHATTER_URL = "rbxassetid://9114617899"       -- ProSoundEffects: Armor Plate Shatter
+local ARMOR_BREAK_METAL_URL = "rbxassetid://113899322216292" -- Metallic Armor Destruction
 local SHOTGUN_SHELL_URL = "rbxassetid://113268851418553"
 local SHOTGUN_PUMP_URL = "rbxassetid://139827026287805"
 
@@ -49,6 +65,17 @@ local PETAL_WHOOSH_URL = "rbxassetid://81471688425359"     -- Long Petal Woosh S
 local NINJA_WHOOSH_URL = "rbxassetid://80454497832356"     -- Fast Kunai / Smoke Whoosh
 local LEGENDARY_CHIME_URL = "rbxassetid://73774648241042"  -- RatingExcellent Jackpot Chime
 local MYSTERY_STING_URL = "rbxassetid://9042321434"        -- APMOfficial: Dramatic Reveal Sting
+
+-- Verified Approved Combat Arena Knife, Samurai Katana, Hitmarker & Movement Audio Suite!
+local MURASAMA_DRAW_URL = "rbxassetid://90615095006322"    -- Crisp Samurai Katana Unsheathe Shing!
+local SWORD_FAST_SWING_URL = "rbxassetid://87270439466820" -- Razor-Fast Combat Arena Blade Swing
+local SWORD_IMPACT_URL = "rbxassetid://108257794693139"    -- Visceral Blade / Katana Impact
+local METAL_BLADE_URL = "rbxassetid://101250227095999"     -- Ringing Steel Katana Clash
+local KNIFE_SHEATH_URL = "rbxassetid://9116197251"         -- ProSoundEffects: Knife Out of Sheath / Slice
+local KNIFE_WHOOSH_URL = "rbxassetid://9113158923"         -- ProSoundEffects: Crisp Airy Blade Whoosh
+local KNIFE_RIP_URL = "rbxassetid://9113832225"            -- ProSoundEffects: Sharp Stab / Slice Rip
+local KILL_DING_URL = "rbxassetid://8462659577"            -- Combat Arena Crisp Kill Confirmation Ding
+local SLIDE_GRAVEL_URL = "rbxassetid://136296905927842"    -- Gritty Asphalt/Gravel Knee-Slide Skid
 
 type PoolSpec = {
 	SoundId: string,
@@ -76,51 +103,74 @@ local POOL_SPECS: { [string]: PoolSpec } = {
 	PistolShot = {
 		SoundId = PISTOL_SFX_URL,
 		PoolSize = 6,
-		BaseVolume = 0.86,
-		BaseSpeed = 1.02,
+		BaseVolume = 0.88,
+		BaseSpeed = 1.03,
 		StartOffset = 0.01,
 		PitchJitter = 0.035,
 		LowGain = 3.5,
+		MidGain = 1.8,
+	},
+	DeagleShot = {
+		SoundId = DEAGLE_SFX_URL,
+		PoolSize = 6,
+		BaseVolume = 0.94,
+		BaseSpeed = 1.00,
+		StartOffset = 0.01,
+		PitchJitter = 0.03,
+		LowGain = 5.0,
 		MidGain = 1.5,
 	},
 	SuppressedShot = {
 		SoundId = SUPPRESSED_SFX_URL,
-		PoolSize = 5,
-		BaseVolume = 0.72,
+		PoolSize = 6,
+		BaseVolume = 0.78,
 		BaseSpeed = 1.06,
 		StartOffset = 0.01,
-		PitchJitter = 0.04,
+		PitchJitter = 0.035,
 		LowGain = 2.0,
-		HighGain = -3.0,
+		HighGain = -2.0,
 	},
 	RifleShot = {
 		SoundId = RIFLE_SFX_URL,
 		PoolSize = 8,
-		BaseVolume = 0.84,
+		BaseVolume = 0.90,
 		BaseSpeed = 1.02,
 		StartOffset = 0.01,
 		PitchJitter = 0.035,
-		LowGain = 4.0,
-		MidGain = 1.2,
+		LowGain = 4.2,
+		MidGain = 1.6,
+		HighGain = 1.2,
+	},
+	DragonARShot = {
+		SoundId = DRAGON_AR_SFX_URL,
+		PoolSize = 8,
+		BaseVolume = 0.90,
+		BaseSpeed = 1.00,
+		StartOffset = 0.01,
+		PitchJitter = 0.035,
+		LowGain = 4.5,
+		MidGain = 1.5,
+		HighGain = 1.4,
 	},
 	SMGShot = {
 		SoundId = SMG_SFX_URL,
 		PoolSize = 8,
-		BaseVolume = 0.76,
-		BaseSpeed = 1.08,
+		BaseVolume = 0.82,
+		BaseSpeed = 1.06,
 		StartOffset = 0.01,
 		PitchJitter = 0.04,
-		LowGain = 2.5,
+		LowGain = 3.0,
+		MidGain = 1.5,
 	},
 	ShotgunBlast = {
 		SoundId = SHOTGUN_SFX_URL,
 		PoolSize = 4,
-		BaseVolume = 0.94,
-		BaseSpeed = 0.94,
+		BaseVolume = 0.96,
+		BaseSpeed = 0.98,
 		StartOffset = 0.01,
 		PitchJitter = 0.025,
-		LowGain = 5.5,
-		MidGain = 1.5,
+		LowGain = 6.0,
+		MidGain = 1.8,
 	},
 	ShotgunBoomTail = {
 		SoundId = EXPLOSION_URL,
@@ -367,6 +417,219 @@ local POOL_SPECS: { [string]: PoolSpec } = {
 		StartOffset = 0,
 		PitchJitter = 0.02,
 	},
+	-- Combat Arena Knife, Samurai Katana, Kill Ding & Tactical Slide Audio Pools
+	MurasamaDraw = {
+		SoundId = MURASAMA_DRAW_URL,
+		PoolSize = 2,
+		BaseVolume = 0.78,
+		BaseSpeed = 1.06,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 3.0,
+	},
+	SwordFastSwing = {
+		SoundId = SWORD_FAST_SWING_URL,
+		PoolSize = 4,
+		BaseVolume = 0.80,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.06,
+		HighGain = 2.0,
+	},
+	SwordImpact = {
+		SoundId = SWORD_IMPACT_URL,
+		PoolSize = 4,
+		BaseVolume = 0.84,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.05,
+		LowGain = 2.5,
+		HighGain = 2.0,
+	},
+	MetalBlade = {
+		SoundId = METAL_BLADE_URL,
+		PoolSize = 3,
+		BaseVolume = 0.64,
+		BaseSpeed = 1.12,
+		StartOffset = 0,
+		PitchJitter = 0.05,
+		HighGain = 3.5,
+	},
+	KnifeSheath = {
+		SoundId = KNIFE_SHEATH_URL,
+		PoolSize = 3,
+		BaseVolume = 0.74,
+		BaseSpeed = 1.18,
+		StartOffset = 0,
+		PitchJitter = 0.04,
+		HighGain = 2.5,
+	},
+	KnifeWhoosh = {
+		SoundId = KNIFE_WHOOSH_URL,
+		PoolSize = 4,
+		BaseVolume = 0.78,
+		BaseSpeed = 1.14,
+		StartOffset = 0,
+		PitchJitter = 0.07,
+		HighGain = 1.5,
+	},
+	KnifeRip = {
+		SoundId = KNIFE_RIP_URL,
+		PoolSize = 4,
+		BaseVolume = 0.84,
+		BaseSpeed = 1.06,
+		StartOffset = 0,
+		PitchJitter = 0.05,
+		MidGain = 2.0,
+	},
+	KillDing = {
+		SoundId = KILL_DING_URL,
+		PoolSize = 3,
+		BaseVolume = 0.70,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.02,
+		HighGain = 2.5,
+	},
+	SlideGravel = {
+		SoundId = SLIDE_GRAVEL_URL,
+		PoolSize = 3,
+		BaseVolume = 0.56,
+		BaseSpeed = 1.12,
+		StartOffset = 0.04,
+		PitchJitter = 0.06,
+		LowGain = 1.5,
+		HighGain = 1.0,
+	},
+	-- 3-Stage Tactical Reload, Equip & Kevlar Armor Foley Pools
+	MagOutRifle = {
+		SoundId = MAG_OUT_RIFLE_URL,
+		PoolSize = 2,
+		BaseVolume = 0.88,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 2.0,
+	},
+	MagOutSMG = {
+		SoundId = MAG_OUT_SMG_URL,
+		PoolSize = 2,
+		BaseVolume = 0.88,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 2.0,
+	},
+	MagIn = {
+		SoundId = MAG_IN_URL,
+		PoolSize = 3,
+		BaseVolume = 0.92,
+		BaseSpeed = 1.05,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		MidGain = 2.0,
+		HighGain = 2.5,
+	},
+	SlideRelease = {
+		SoundId = SLIDE_RELEASE_URL,
+		PoolSize = 3,
+		BaseVolume = 0.90,
+		BaseSpeed = 1.02,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 2.5,
+	},
+	BoltRackAR = {
+		SoundId = BOLT_RACK_AR_URL,
+		PoolSize = 3,
+		BaseVolume = 0.92,
+		BaseSpeed = 1.00,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		MidGain = 1.5,
+		HighGain = 2.5,
+	},
+	BoltSlapSMG = {
+		SoundId = BOLT_SLAP_SMG_URL,
+		PoolSize = 3,
+		BaseVolume = 0.90,
+		BaseSpeed = 1.02,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 2.0,
+	},
+	RifleEquip = {
+		SoundId = RIFLE_EQUIP_URL,
+		PoolSize = 2,
+		BaseVolume = 0.72,
+		BaseSpeed = 1.12,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+	},
+	ShotgunEquip = {
+		SoundId = SHOTGUN_EQUIP_URL,
+		PoolSize = 2,
+		BaseVolume = 0.78,
+		BaseSpeed = 1.08,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+	},
+	ArmorEquip = {
+		SoundId = ARMOR_EQUIP_URL,
+		PoolSize = 2,
+		BaseVolume = 0.92,
+		BaseSpeed = 1.02,
+		StartOffset = 0,
+		PitchJitter = 0.02,
+		LowGain = 2.0,
+		HighGain = 1.5,
+	},
+	AmmoRestock = {
+		SoundId = AMMO_RESTOCK_URL,
+		PoolSize = 2,
+		BaseVolume = 0.88,
+		BaseSpeed = 1.04,
+		StartOffset = 0,
+		PitchJitter = 0.03,
+		HighGain = 2.0,
+	},
+	ArmorClank = {
+		SoundId = ARMOR_CLANK_URL,
+		PoolSize = 3,
+		BaseVolume = 0.48,
+		BaseSpeed = 1.24,
+		StartOffset = 0.02,
+		PitchJitter = 0.06,
+		MidGain = 2.0,
+	},
+	ArmorCrack = {
+		SoundId = ARMOR_CRACK_URL,
+		PoolSize = 4,
+		BaseVolume = 0.86,
+		BaseSpeed = 1.08,
+		StartOffset = 0,
+		PitchJitter = 0.06,
+		HighGain = 2.5,
+	},
+	ArmorShatter = {
+		SoundId = ARMOR_SHATTER_URL,
+		PoolSize = 3,
+		BaseVolume = 0.96,
+		BaseSpeed = 1.12,
+		StartOffset = 0,
+		PitchJitter = 0.04,
+		MidGain = 2.0,
+		HighGain = 3.0,
+	},
+	ArmorBreakMetal = {
+		SoundId = ARMOR_BREAK_METAL_URL,
+		PoolSize = 2,
+		BaseVolume = 0.76,
+		BaseSpeed = 1.10,
+		StartOffset = 0,
+		PitchJitter = 0.04,
+		LowGain = 2.5,
+	},
 }
 
 local audioPoolFolder: Folder? = nil
@@ -460,7 +723,20 @@ local function ensurePoolInitialized(): ()
 	end
 end
 
+local masterVolumeScale = 1.0
+
+function AudioController.SetMasterVolume(scale: number): ()
+	masterVolumeScale = math.clamp(scale, 0, 1.5)
+end
+
+function AudioController.GetMasterVolume(): number
+	return masterVolumeScale
+end
+
 local function playPooled(key: string, volScale: number?, speedScale: number?): ()
+	if masterVolumeScale <= 0.001 then
+		return
+	end
 	ensurePoolInitialized()
 	local entry = pools[key]
 	if not entry or #entry.Sounds == 0 then
@@ -469,7 +745,7 @@ local function playPooled(key: string, volScale: number?, speedScale: number?): 
 	local s = entry.Sounds[entry.Cursor]
 	entry.Cursor = (entry.Cursor % #entry.Sounds) + 1
 
-	local v = volScale or 1
+	local v = (volScale or 1) * masterVolumeScale
 	local sp = speedScale or 1
 	local jitter = if entry.PitchJitter > 0 then (1 + (math.random() * 2 - 1) * entry.PitchJitter) else 1
 
@@ -483,10 +759,14 @@ local function playPooled(key: string, volScale: number?, speedScale: number?): 
 end
 
 local function playTone(soundId: string, volume: number, speed: number, delaySec: number?, distort: number?): ()
+	if masterVolumeScale <= 0.001 then
+		return
+	end
+	local scaledVol = volume * masterVolumeScale
 	local function fire()
 		local s = Instance.new("Sound")
 		s.SoundId = soundId
-		s.Volume = volume
+		s.Volume = scaledVol
 		s.PlaybackSpeed = speed
 		if distort and distort > 0 then
 			local d = Instance.new("DistortionSoundEffect")
@@ -592,7 +872,7 @@ function AudioController.PlayWeaponFire(weaponId: string, volScale: number?, isS
 	local suppressed = (isSuppressed == true) or (spec ~= nil and spec.AlwaysSuppressed == true)
 
 	if suppressed then
-		playPooled("SuppressedShot", v * 1.15, if weaponId == "PhantomAssassinRifle" then 0.88 else 1.02)
+		playPooled("SuppressedShot", v * 1.10, if weaponId == "PhantomAssassinRifle" then 0.90 else 1.04)
 		return
 	end
 
@@ -600,13 +880,16 @@ function AudioController.PlayWeaponFire(weaponId: string, volScale: number?, isS
 		AudioController.PlaySniperShot(v)
 		return
 	elseif weaponId == "SilencedDeagle" then
-		AudioController.PlaySuppressedShot(v * 1.1)
+		AudioController.PlaySuppressedShot(v * 1.08)
 		return
-	elseif weaponId == "SyndicateCarbine" or weaponId == "CrimsonDragonAR" then
-		playPooled("RifleShot", v, if weaponId == "CrimsonDragonAR" then 0.94 else 1.02)
+	elseif weaponId == "CrimsonDragonAR" then
+		playPooled("DragonARShot", v, 1.00)
+		return
+	elseif weaponId == "SyndicateCarbine" then
+		playPooled("RifleShot", v, 1.02)
 		return
 	elseif weaponId == "GoldenEmperorPistol" then
-		playPooled("PistolShot", v * 1.05, 0.92)
+		playPooled("DeagleShot", v * 1.04, 1.00)
 		return
 	end
 
@@ -660,21 +943,52 @@ function AudioController.PlayCivilianPanicScream(volScale: number?): ()
 	playPooled(if civilianPanicFlip then "CivilianPanicA" else "CivilianPanicB", volScale or 1, 1)
 end
 
--- Reload, Shell Insert, Pump Action & Dry-Fire SFX
+-- 3-Stage Synchronized Tactical Reload, Slide Release, Bolt Rack, Shell Insert & Dry-Fire SFX
+local magReloadToken = 0
+
+function AudioController.CancelMagReload(): ()
+	magReloadToken += 1
+end
+
 function AudioController.PlayDryFire(): ()
 	playPooled("DryFireClick", 1, 1)
 	playPooled("DryFireSnap", 0.85, 1.05)
 end
 
 function AudioController.PlayMagReload(weaponId: string): ()
+	magReloadToken += 1
+	local token = magReloadToken
 	local spec = WeaponConfig.WEAPONS[weaponId]
 	local dur = if spec then spec.ReloadTime else 1.45
-	local speed = math.clamp(1.50 / math.max(0.8, dur), 0.68, 1.28)
-	playPooled("ReloadMag", 1, speed)
+	local isCompact = (
+		weaponId == "StreetPistol"
+		or weaponId == "SilencedDeagle"
+		or weaponId == "GoldenEmperorPistol"
+		or weaponId == "TacticalSMG"
+		or weaponId == "SyndicateTommyDrum"
+	)
+
+	-- Stage 1 (0.00s): Crisp Magazine Release / Mag Out!
+	playPooled(if isCompact then "MagOutSMG" else "MagOutRifle", 1.0, 1.04)
+
+	-- Stage 2 (~48%): Tactile Metallic Fresh Magazine Lock-In!
+	task.delay(math.max(0.32, dur * 0.48), function()
+		if magReloadToken ~= token then
+			return
+		end
+		playPooled("MagIn", 1.0, if isCompact then 1.08 else 0.98)
+	end)
 end
 
-function AudioController.PlayMagLatch(): ()
-	playPooled("DryFireSnap", 0.95, 1.15)
+function AudioController.PlayMagLatch(weaponId: string?): ()
+	-- Stage 3 (Reload Finish): Weapon-Class Slide Release / HK Bolt Slap / AR Charging Rack!
+	if weaponId == "StreetPistol" or weaponId == "SilencedDeagle" or weaponId == "GoldenEmperorPistol" then
+		playPooled("SlideRelease", 1.0, 1.02)
+	elseif weaponId == "TacticalSMG" or weaponId == "SyndicateTommyDrum" then
+		playPooled("BoltSlapSMG", 1.0, 1.04)
+	else
+		playPooled("BoltRackAR", 1.0, 1.02)
+	end
 end
 
 function AudioController.PlayShotgunShellInsert(): ()
@@ -830,18 +1144,28 @@ function AudioController.PlayBodyguardArrivalSFX(): ()
 	playTone(PING_URL, 0.52, 2.00, 0.58)
 end
 
--- Crisp AAA Character Movement SFX (Dash, Knee-Slide, Double-Jump, Vault & Weighted Land)
+-- Crisp AAA Character Movement SFX (Combat Arena Dash, Gritty Asphalt Slide, Footsteps, Double-Jump, Vault & Weighted Land)
 function AudioController.PlayMovementDash(): ()
-	playPooled("NinjaWhoosh", 0.42, 1.24)
+	playPooled("NinjaWhoosh", 0.46, 1.28)
+	playPooled("KnifeWhoosh", 0.24, 1.42)
 end
 
 function AudioController.PlayMovementSlide(): ()
-	playPooled("PetalWhoosh", 0.36, 0.74)
-	playTone(SNAP_URL, 0.14, 0.68, 0)
+	playPooled("SlideGravel", 0.78, 1.04)
+	playPooled("PetalWhoosh", 0.28, 0.82)
+end
+
+function AudioController.PlayMovementFootstep(isSprint: boolean): ()
+	if isSprint then
+		playTone(HIT_URL, 0.09, 1.48 + (math.random() - 0.5) * 0.14, 0)
+		playTone(SNAP_URL, 0.05, 0.92 + (math.random() - 0.5) * 0.10, 0)
+	else
+		playTone(HIT_URL, 0.05, 1.28 + (math.random() - 0.5) * 0.12, 0)
+	end
 end
 
 function AudioController.PlayMovementDoubleJump(): ()
-	playPooled("NinjaWhoosh", 0.32, 1.48)
+	playPooled("NinjaWhoosh", 0.34, 1.48)
 	playTone(SWING_URL, 0.20, 1.38, 0)
 end
 
@@ -852,7 +1176,131 @@ end
 
 function AudioController.PlayMovementLand(impactNorm: number): ()
 	local s = math.clamp(impactNorm, 0.15, 1.0)
-	playTone(HIT_URL, 0.14 + 0.24 * s, 0.74 - 0.18 * s, 0)
+	playTone(HIT_URL, 0.15 + 0.25 * s, 0.74 - 0.18 * s, 0)
+end
+
+-- =========================================================================
+-- COMBAT ARENA KNIFE, SAMURAI KATANA, GUN EQUIP & HITMARKER AUDIO SUITE
+-- =========================================================================
+function AudioController.PlayKnifeEquip(): ()
+	playPooled("KnifeSheath", 0.86, 1.14)
+	task.delay(0.05, function()
+		playPooled("KnifeWhoosh", 0.44, 1.36)
+	end)
+end
+
+function AudioController.PlayKnifeSlash(comboStep: number?): ()
+	local step = comboStep or 1
+	if step == 3 then
+		-- Finisher rapid lunge stab: razor zip + piercing whoosh!
+		playPooled("KnifeWhoosh", 0.94, 1.26)
+		playPooled("SwordFastSwing", 0.62, 1.38)
+	elseif step == 2 then
+		playPooled("KnifeWhoosh", 0.86, 1.12)
+		playPooled("NinjaWhoosh", 0.38, 1.36)
+	else
+		playPooled("KnifeWhoosh", 0.84, 0.98)
+		playPooled("SwordFastSwing", 0.44, 1.28)
+	end
+end
+
+function AudioController.PlayKnifeHit(volScale: number?): ()
+	local v = volScale or 1
+	playPooled("KnifeRip", v * 0.96, 1.08)
+	playPooled("SwordImpact", v * 0.64, 1.22)
+end
+
+function AudioController.PlayKatanaEquip(): ()
+	playPooled("MurasamaDraw", 0.92, 1.05)
+	task.delay(0.06, function()
+		playPooled("KatanaDraw", 0.46, 1.12)
+	end)
+end
+
+function AudioController.PlayKatanaSlash(comboStep: number?): ()
+	local step = comboStep or 1
+	if step == 3 then
+		-- Heavy Kabuto-Wari overhead cleave: deep metallic swing + roaring blade wind!
+		playPooled("SwordFastSwing", 0.96, 0.90)
+		playPooled("KatanaSlashWind", 0.76, 0.94)
+		playPooled("MetalBlade", 0.38, 1.26)
+	elseif step == 2 then
+		-- Rising Gyaku-Kesa slash
+		playPooled("SwordFastSwing", 0.90, 1.10)
+		playPooled("KatanaSlashWind", 0.64, 1.12)
+	else
+		-- Crisp Kesa-Giri diagonal slash
+		playPooled("SwordFastSwing", 0.88, 1.00)
+		playPooled("KatanaSlashWind", 0.62, 1.02)
+	end
+end
+
+function AudioController.PlayKatanaHit(volScale: number?): ()
+	local v = volScale or 1
+	playPooled("SwordImpact", v * 0.96, 1.00)
+	playPooled("MetalBlade", v * 0.68, 1.14)
+end
+
+function AudioController.PlayGunEquip(weaponId: string?): ()
+	if weaponId == "PepperShotgun" or weaponId == "AutoCombatShotgun" then
+		playPooled("ShotgunEquip", 0.92, 1.06)
+	elseif weaponId == "StreetPistol" or weaponId == "SilencedDeagle" or weaponId == "GoldenEmperorPistol" then
+		playPooled("SlideRelease", 0.82, 1.08)
+	else
+		playPooled("RifleEquip", 0.90, 1.10)
+	end
+end
+
+-- Kevlar Armor Plate Equip, Impact Crack, Ceramic Shatter & Ammo Box Restock SFX!
+function AudioController.PlayArmorEquip(): ()
+	playPooled("ArmorEquip", 1.0, 1.02)
+	task.delay(0.16, function()
+		playPooled("ArmorClank", 0.52, 1.28)
+	end)
+end
+
+function AudioController.PlayArmorHit(volScale: number?): ()
+	local v = volScale or 1
+	playPooled("ArmorCrack", v * 0.88, 1.12)
+	playPooled("ArmorClank", v * 0.45, 1.32)
+end
+
+function AudioController.PlayArmorBreak(volScale: number?): ()
+	local v = volScale or 1
+	playPooled("ArmorShatter", v * 1.0, 1.08)
+	playPooled("ArmorBreakMetal", v * 0.78, 1.04)
+end
+
+function AudioController.PlayAmmoRestock(): ()
+	playPooled("AmmoRestock", 0.96, 1.04)
+	task.delay(0.10, function()
+		playPooled("MagIn", 0.72, 1.14)
+	end)
+end
+
+function AudioController.PlaySpatulaEquip(): ()
+	playPooled("KnifeWhoosh", 0.56, 0.94)
+	playTone(SNAP_URL, 0.24, 1.18, 0.04)
+end
+
+function AudioController.PlaySpatulaSwing(): ()
+	playPooled("KnifeWhoosh", 0.72, 0.84)
+	playPooled("MeleeSwing", 0.55, 1.10)
+end
+
+function AudioController.PlayHitmarker(isHeadshot: boolean, isKill: boolean): ()
+	if isKill then
+		-- Iconic Combat Arena kill confirmation tick + resonant bell ding!
+		playTone(SNAP_URL, 0.48, 2.05, 0)
+		playPooled("KillDing", 0.86, if isHeadshot then 1.12 else 1.00)
+	elseif isHeadshot then
+		-- Sharp crisp Combat Arena headshot crunch/tick!
+		playTone(SNAP_URL, 0.46, 2.25, 0)
+		playTone(PING_URL, 0.28, 2.40, 0.02)
+	else
+		-- Ultra-clean tactile Combat Arena body hitmarker tick!
+		playTone(SNAP_URL, 0.36, 1.75, 0)
+	end
 end
 
 function AudioController.PlayCombatSFX(kind: string, volScale: number?): ()
@@ -872,6 +1320,20 @@ function AudioController.PlayCombatSFX(kind: string, volScale: number?): ()
 		AudioController.PlayMeleeHit(volScale)
 	elseif kind == "MeleeSwing" then
 		AudioController.PlayMeleeSwing(volScale)
+	elseif kind == "KnifeSlash" then
+		AudioController.PlayKnifeSlash(1)
+	elseif kind == "KnifeHit" then
+		AudioController.PlayKnifeHit(volScale)
+	elseif kind == "KatanaSlash" then
+		AudioController.PlayKatanaSlash(1)
+	elseif kind == "KatanaHit" then
+		AudioController.PlayKatanaHit(volScale)
+	elseif kind == "ArmorEquip" then
+		AudioController.PlayArmorEquip()
+	elseif kind == "ArmorHit" then
+		AudioController.PlayArmorHit(volScale)
+	elseif kind == "ArmorBreak" then
+		AudioController.PlayArmorBreak(volScale)
 	elseif kind == "ShotgunPump" then
 		AudioController.PlayShotgunPump()
 	elseif kind == "BodyDrop" then

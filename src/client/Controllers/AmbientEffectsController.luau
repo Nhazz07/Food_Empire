@@ -7,6 +7,7 @@
 -- via the unified Option 3 Hybrid 15-Joint IK/FK NPCAnimationEngine!
 
 local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,10 +40,56 @@ function AmbientEffectsController.Start(): ()
 	local cachedBlades: Model? = nil
 	local cachedBoats: { BobbingBoat } = {}
 	local cachedClouds: { DriftingCloud } = {}
+	local cachedBurners: { BasePart } = {}
+	local cachedKitchenEmitters: { ParticleEmitter } = {}
 	local cachedSailboats = false
 	local searchCooldown = 0
+	local kitchenScanCooldown = 0.5
 	local elapsed = 0
 	local frameCounter = 0
+
+	local function attachKitchenVFX(part: BasePart, kind: "Steam" | "Sizzle"): ()
+		if part:FindFirstChild("KitchenAmbientFX") then
+			return
+		end
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "KitchenAmbientFX"
+		if kind == "Steam" then
+			pe.Color = ColorSequence.new(Color3.fromRGB(252, 248, 240))
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.88),
+				NumberSequenceKeypoint.new(0.35, 0.72),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.45),
+				NumberSequenceKeypoint.new(1, 1.85),
+			})
+			pe.Lifetime = NumberRange.new(1.4, 2.2)
+			pe.Rate = 4
+			pe.Speed = NumberRange.new(1.2, 2.2)
+			pe.SpreadAngle = Vector2.new(14, 14)
+			pe.EmissionDirection = Enum.NormalId.Top
+		else
+			pe.Color = ColorSequence.new(Color3.fromRGB(255, 214, 92), Color3.fromRGB(255, 118, 36))
+			pe.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.25),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.16),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.Lifetime = NumberRange.new(0.45, 0.85)
+			pe.Rate = 3
+			pe.Speed = NumberRange.new(1.8, 3.2)
+			pe.SpreadAngle = Vector2.new(32, 32)
+			pe.LightEmission = 0.9
+			pe.EmissionDirection = Enum.NormalId.Top
+		end
+		pe.Parent = part
+		table.insert(cachedKitchenEmitters, pe)
+	end
 
 	-- ------------------------------------------------------------------------
 	-- 1. WORLD AMBIENT PROPS (Heartbeat: Windmill, Boats, Clouds, Wheels)
@@ -174,6 +221,51 @@ function AmbientEffectsController.Start(): ()
 		for _, wheelPart in ipairs(CollectionService:GetTagged("SpinningMarketWheel")) do
 			if wheelPart:IsA("BasePart") then
 				wheelPart.CFrame = wheelPart.CFrame * CFrame.Angles(0, 0, clampedDt * 0.65)
+			end
+		end
+
+		-- Living Restaurant Kitchen Stove Steam, Sizzle Embers & Warm Flame Flicker (respects Low-GFX FPS Boost!)
+		kitchenScanCooldown -= clampedDt
+		if kitchenScanCooldown <= 0 then
+			kitchenScanCooldown = 4.5
+			table.clear(cachedBurners)
+			local map = Workspace:FindFirstChild("FoodEmpireMap")
+			local bases = if map then (map:FindFirstChild("PlayerBases") or map:FindFirstChild("Bases")) else nil
+			if bases then
+				for _, desc in ipairs(bases:GetDescendants()) do
+					if desc:IsA("BasePart") then
+						if desc.Name == "BurnerFlame" then
+							table.insert(cachedBurners, desc)
+						elseif desc.Name == "StockPotSauce" then
+							attachKitchenVFX(desc, "Steam")
+						elseif desc.Name == "SauteSkillet" or desc.Name == "TeppanyakiPlancha" then
+							attachKitchenVFX(desc, "Sizzle")
+						end
+					end
+				end
+			end
+		end
+
+		local fxEnabled = Lighting.GlobalShadows ~= false
+		for i = #cachedKitchenEmitters, 1, -1 do
+			local em = cachedKitchenEmitters[i]
+			if not em.Parent then
+				table.remove(cachedKitchenEmitters, i)
+			elseif em.Enabled ~= fxEnabled then
+				em.Enabled = fxEnabled
+			end
+		end
+
+		if #cachedBurners > 0 then
+			local pulse = 0.5 + 0.5 * math.sin(elapsed * 9.5)
+			local flameCol = Color3.fromRGB(255, math.floor(132 + 46 * pulse), math.floor(28 + 26 * pulse))
+			for i = #cachedBurners, 1, -1 do
+				local b = cachedBurners[i]
+				if not b.Parent then
+					table.remove(cachedBurners, i)
+				else
+					b.Color = flameCol
+				end
 			end
 		end
 	end)

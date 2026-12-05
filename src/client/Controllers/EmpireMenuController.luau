@@ -1033,8 +1033,8 @@ local function renderKitchen(state: { [string]: any }): ()
 	local recipeGrid = makeGridContainer(scrollFrame, 2, 224, 10)
 	recipeGrid.Name = "KitchenDishGrid"
 
-	-- Sort recipes smartly: 1. Ready to cook -> 2. Unlocked (needs stock) -> 3. Warehouse-locked -> 4. HQ/Rep locked
-	local sortedRecipes: { { Id: string, Tier: number, Reward: number } } = {}
+	-- Sort recipes smartly: 1. Ready to cook -> 2. Starter/Normal Unlocked -> 3. Rare-Catch Unlocked -> 4. Warehouse-locked -> 5. HQ/Rep locked
+	local sortedRecipes: { { Id: string, Tier: number, Reward: number, CookTime: number } } = {}
 	for _, recipeId in ipairs(RecipeConfig.Order) do
 		local recipe = RecipeConfig.Recipes[recipeId]
 		if recipe then
@@ -1049,23 +1049,30 @@ local function renderKitchen(state: { [string]: any }): ()
 			local repLocked = (recipe.RequiredRep ~= nil and playerRep < recipe.RequiredRep)
 			local hqLocked = (restLevel < recipe.RequiredRestaurantLevel)
 			local hasStock = true
+			local needsRareCatch = false
 			for ing, need in pairs(recipe.Ingredients) do
+				if ing == "golden_tuna" or ing == "king_crab" then
+					needsRareCatch = true
+				end
 				if (stock[ing] or 0) < need then
 					hasStock = false
-					break
 				end
 			end
 			local tier = if (not whLocked and not repLocked and not hqLocked and hasStock)
 				then 1
-				elseif (not whLocked and not repLocked and not hqLocked) then 2
-				elseif whLocked then 3
-				else 4
-			table.insert(sortedRecipes, { Id = recipeId, Tier = tier, Reward = recipe.CoinsReward })
+				elseif (not whLocked and not repLocked and not hqLocked and not needsRareCatch) then 2
+				elseif (not whLocked and not repLocked and not hqLocked) then 3
+				elseif whLocked then 4
+				else 5
+			table.insert(sortedRecipes, { Id = recipeId, Tier = tier, Reward = recipe.CoinsReward, CookTime = recipe.CookTime })
 		end
 	end
 	table.sort(sortedRecipes, function(a, b)
 		if a.Tier ~= b.Tier then
 			return a.Tier < b.Tier
+		end
+		if a.Tier == 2 then
+			return a.CookTime < b.CookTime
 		end
 		return a.Reward > b.Reward
 	end)
@@ -2257,15 +2264,27 @@ local function renderUpgrades(state: { [string]: any }): ()
 	local weather = state.Weather
 	if typeof(weather) == "table" then
 		local blackoutLive = weather.BlackoutTruckActive == true
+		local cycleCd = tonumber(weather.CycleCooldown) or 0
+		local truckGold = tonumber(weather.TruckRewardGold) or 380
+		local btnLabel = if blackoutLive
+			then string.format("RAID TRUCK +%dG", truckGold)
+			elseif cycleCd > 0 then string.format("WAIT %ds", cycleCd)
+			else "SHIFT WEATHER"
+		local btnCol = if blackoutLive then C_OXBLOOD elseif cycleCd > 0 then C_DISABLED else C_STEEL
 		addUpgradeRow(
 			"WTH",
 			string.format("CITY WEATHER: %s", tostring(weather.Title or "CLEAR NOIR")),
 			tostring(weather.BonusDesc or "Dynamic Noir Rainstorm, Harbor Fog & Midnight Blackout events."),
-			if blackoutLive then "RAID TRUCK +480G" else "SHIFT WEATHER",
-			if blackoutLive then C_OXBLOOD else C_STEEL,
+			btnLabel,
+			btnCol,
 			function()
 				if dispatchAction then
-					dispatchAction(if blackoutLive then "RaidBlackoutTruck" else "CycleWeather", nil)
+					if blackoutLive then
+						EmpireMenuController.Close()
+						dispatchAction("RaidBlackoutTruck", nil)
+					elseif cycleCd <= 0 then
+						dispatchAction("CycleWeather", nil)
+					end
 				end
 			end
 		)
@@ -2277,8 +2296,8 @@ local function renderUpgrades(state: { [string]: any }): ()
 	local heistCd = if typeof(heist) == "table" and typeof(heist.Cooldown) == "number" then heist.Cooldown else 0
 	addUpgradeRow(
 		"HST",
-		if heistStage > 0 then string.format("CRIMSON DON PENTHOUSE HEIST  |  STAGE %d / 3 LIVE", heistStage) else "THE CRIMSON DON'S PENTHOUSE HEIST  |  3-STAGE RAID",
-		"Breach the fortified Syndicate Penthouse Compound, crack the Gold Vault & defeat the Armored Crimson Don (+1,200G, +180 Rep & Trophy)!",
+		if heistStage > 0 then string.format("CRIMSON DON PENTHOUSE HEIST  |  STAGE %d / 3 LIVE", heistStage) else "PENTHOUSE HEIST [REC: LV.4+ & GUN]  |  3-STAGE RAID",
+		"Endgame Boss Raid: Breach the Syndicate Penthouse Compound, defeat 3 armored waves & the Crimson Don (+1,200G, +180 Rep & Trophy)! Bring a Black Market firearm.",
 		if heistStage > 0 then "WARP TO RAID" elseif heistCd > 0 then string.format("LOCKED %ds", heistCd) else "LAUNCH HEIST",
 		if heistStage > 0 or heistCd <= 0 then C_OXBLOOD else C_DISABLED,
 		function()
@@ -2303,7 +2322,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 	bLbl.TextXAlignment = Enum.TextXAlignment.Left
 	bLbl.TextSize = 13
 	bLbl.TextColor3 = C_TEXT_PRIMARY
-	bLbl.Text = if hitLive then string.format("ACTIVE HIT CONTRACT: %s", string.upper(tostring(bnt.HitTargetName or "TARGET"))) else "SYNDICATE BOUNTY BOARD & HIT CONTRACTS"
+	bLbl.Text = if hitLive then string.format("ACTIVE HIT CONTRACT: %s", string.upper(tostring(bnt.HitTargetName or "TARGET"))) else "BOUNTY BOARD & HIT CONTRACTS [REC: LV.3+ & GUN]"
 	bLbl.Parent = bntCard
 	local bDesc = Instance.new("TextLabel")
 	bDesc.Position = UDim2.new(0, 78, 0, 32)

@@ -23,45 +23,46 @@ local AudioController = require(script.Parent:WaitForChild("AudioController"))
 local MovementController = {}
 
 local CFG = {
-	WALK_SPEED = 16.5,
-	SPRINT_SPEED = 27.5,
-	CROUCH_SPEED = 10.5,
-	ACCEL_RATE = 10.5,
-	DECEL_RATE = 15.0,
+	WALK_SPEED = 17.5,
+	SPRINT_SPEED = 28.5,
+	CROUCH_SPEED = 11.0,
+	ACCEL_RATE = 13.5,
+	DECEL_RATE = 18.0,
 
 	-- Agility Charges (used by Dash & Slide; Sprint is always unlimited for smooth city flow!)
 	MAX_CHARGES = 2,
-	CHARGE_RECHARGE_SEC = 1.55,
+	CHARGE_RECHARGE_SEC = 1.35,
 
-	-- Knee-Slide Tuning
-	SLIDE_MIN_SPEED = 19.5,
-	SLIDE_START_SPEED = 42.0,
-	SLIDE_END_SPEED = 17.5,
-	SLIDE_BASE_DURATION = 0.58,
-	SLIDE_MAX_SLOPE_BONUS = 0.34,
-	SLIDE_COOLDOWN = 0.42,
-	SLIDE_JUMP_FWD = 37.0,
-	SLIDE_JUMP_UP = 57.0,
+	-- Combat Arena Knee-Slide & Slide-Jump B-Hop Tuning
+	SLIDE_MIN_SPEED = 18.5,
+	SLIDE_START_SPEED = 46.0,
+	SLIDE_END_SPEED = 20.0,
+	SLIDE_BASE_DURATION = 0.62,
+	SLIDE_MAX_SLOPE_BONUS = 0.36,
+	SLIDE_COOLDOWN = 0.34,
+	SLIDE_JUMP_FWD = 42.0,
+	SLIDE_JUMP_UP = 58.0,
 
-	-- 8-Way Combat Dash Tuning
-	DASH_START_SPEED = 54.0,
-	DASH_END_SPEED = 20.0,
+	-- 8-Way Combat Arena Dash Tuning
+	DASH_START_SPEED = 56.0,
+	DASH_END_SPEED = 22.0,
 	DASH_DURATION = 0.22,
-	DASH_COOLDOWN = 0.36,
+	DASH_COOLDOWN = 0.32,
 
 	-- Parkour Jumping Tuning
 	COYOTE_TIME = 0.14,
 	JUMP_BUFFER_TIME = 0.14,
-	DOUBLE_JUMP_UP = 55.0,
-	DOUBLE_JUMP_STEER = 25.0,
+	DOUBLE_JUMP_UP = 56.0,
+	DOUBLE_JUMP_STEER = 27.0,
 	VAULT_UP = 48.0,
-	VAULT_FWD = 22.0,
-	VAULT_COOLDOWN = 0.48,
+	VAULT_FWD = 23.0,
+	VAULT_COOLDOWN = 0.44,
 }
 
 local STATE = {
 	initialized = false,
 	isShiftHeld = false,
+	autoSprint = false,
 	isCrouching = false,
 	isSliding = false,
 	isDashing = false,
@@ -104,6 +105,7 @@ local STATE = {
 	lastStepCycle = 0,
 	fovBonus = 0.0,
 	camOffsetY = 0.0,
+	camRollRad = 0.0,
 
 	activeLinearVel = nil :: LinearVelocity?,
 	activeChar = nil :: Model?,
@@ -943,14 +945,17 @@ local function stepRender(dt: number): ()
 	end
 
 	-- 3. Smooth Zero-Latency Momentum WalkSpeed (when unarmed & not in Medkit 28 adrenaline boost!)
-	local wantSprint = STATE.isShiftHeld and moveMag > 0.14 and not STATE.isSliding and not STATE.isDashing
-	if wantSprint and STATE.isCrouching then
+	local wantSprint = (STATE.isShiftHeld or STATE.autoSprint) and moveMag > 0.14 and not STATE.isSliding and not STATE.isDashing
+	if STATE.isShiftHeld and STATE.isCrouching then
 		STATE.isCrouching = false
+	end
+	if STATE.isCrouching then
+		wantSprint = false
 	end
 
 	if not holdingGun and not STATE.isSliding and not STATE.isDashing then
-		-- Respect Medkit 28 speed burst cleanly without overriding it!
-		if hum.WalkSpeed < 27.9 then
+		-- Smoothly ramp momentum WalkSpeed up to 28.5 & back down cleanly (respects >29.5 speed buffs!)
+		if hum.WalkSpeed <= 29.2 then
 			local targetSpd = if STATE.isCrouching
 				then CFG.CROUCH_SPEED
 				elseif wantSprint then CFG.SPRINT_SPEED
@@ -983,16 +988,17 @@ local function stepRender(dt: number): ()
 		else 0
 	STATE.forwardLean += (targetFwdLean - STATE.forwardLean) * (1 - math.exp(-10 * clampedDt))
 
-	-- Stride distance & sprint footstep boot dust puffs
+	-- Stride distance & sprint footstep boot dust puffs + subtle Combat Arena sprint footfalls!
 	if grounded and horizSpeed > 1.5 and not STATE.isSliding and not STATE.isDashing then
 		STATE.locomotionDist += horizSpeed * clampedDt
-		if STATE.sprintBlend > 0.55 then
-			local stepCycle = math.floor(STATE.locomotionDist / (5.8 * scale))
+		if STATE.sprintBlend > 0.50 then
+			local stepCycle = math.floor(STATE.locomotionDist / (5.6 * scale))
 			if stepCycle ~= STATE.lastStepCycle then
 				STATE.lastStepCycle = stepCycle
 				local side = if (stepCycle % 2) == 0 then 0.55 else -0.55
 				local bootPos = (root.CFrame * CFrame.new(side * scale, -(hum.HipHeight + 0.72 * scale), 0.35 * scale)).Position
 				spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 0.38, 1.25, 0.22)
+				AudioController.PlayMovementFootstep(true)
 			end
 		end
 	end
@@ -1161,6 +1167,49 @@ function MovementController.IsSlidingOrDashing(): boolean
 	return STATE.isSliding or STATE.isDashing
 end
 
+function MovementController.SetAutoSprint(enabled: boolean): ()
+	STATE.autoSprint = enabled
+	Players.LocalPlayer:SetAttribute("AutoSprintEnabled", enabled)
+end
+
+function MovementController.IsAutoSprint(): boolean
+	return STATE.autoSprint
+end
+
+function MovementController.TriggerSlideOrCrouch(): ()
+	local char, hum = getLocalCharParts()
+	if not char or not hum or isRidingVehicle(char, hum) then
+		return
+	end
+	if STATE.isSliding then
+		cancelManeuvers(false)
+		STATE.slideEndAt = os.clock()
+		STATE.lastAgilityActivityAt = os.clock()
+		return
+	end
+	if not tryStartSlide() then
+		STATE.isCrouching = not STATE.isCrouching
+		STATE.lastAgilityActivityAt = os.clock()
+	end
+end
+
+function MovementController.TriggerDash(): ()
+	tryStartDash()
+end
+
+function MovementController.ToggleTouchSprint(): boolean
+	STATE.autoSprint = not STATE.autoSprint
+	Players.LocalPlayer:SetAttribute("AutoSprintEnabled", STATE.autoSprint)
+	if STATE.autoSprint then
+		STATE.isCrouching = false
+	end
+	return STATE.autoSprint
+end
+
+function MovementController.IsSprinting(): boolean
+	return STATE.isShiftHeld or STATE.autoSprint
+end
+
 function MovementController.Init(hudGui: ScreenGui): ()
 	if STATE.initialized then
 		return
@@ -1188,6 +1237,13 @@ function MovementController.Init(hudGui: ScreenGui): ()
 		elseif input.KeyCode == Enum.KeyCode.LeftControl then
 			local char, hum = getLocalCharParts()
 			if not char or not hum or isRidingVehicle(char, hum) then
+				return
+			end
+			-- Combat Arena Slide-Cancel: tapping [Ctrl] again mid-slide snaps right back into agile sprint!
+			if STATE.isSliding then
+				cancelManeuvers(false)
+				STATE.slideEndAt = os.clock()
+				STATE.lastAgilityActivityAt = os.clock()
 				return
 			end
 			-- Sprinting -> Tactical Knee-Slide! Otherwise -> Toggle Smooth Universal Crouch!
@@ -1233,6 +1289,39 @@ function MovementController.Init(hudGui: ScreenGui): ()
 	-- RenderStepped runs smooth physics velocity curves, momentum WalkSpeed & FOV/Camera offsets!
 	RunService.RenderStepped:Connect(function(dt: number)
 		stepRender(dt)
+	end)
+
+	-- Combat Arena Signature Camera Dutch-Tilt / Roll (Runs at Camera + 1, strictly BEFORE FPS Viewmodel at Camera + 2!)
+	RunService:BindToRenderStep("CombatArenaCameraTilt", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+		local cam = Workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local clampedDt = math.min(dt, 0.05)
+		local targetRoll = 0
+		local lp = Players.LocalPlayer
+		local char, hum, root = getLocalCharParts()
+		local isScoped = lp:GetAttribute("WeaponIsScoped") == true
+
+		if char and hum and root and not isScoped and not isRidingVehicle(char, hum) then
+			local rightDot = cam.CFrame.RightVector:Dot(hum.MoveDirection)
+			local is1P = lp:GetAttribute("CombatArena1PActive") == true
+			local strafeMaxDeg = if is1P then 2.4 else 1.4
+			targetRoll = -rightDot * math.rad(strafeMaxDeg)
+
+			if STATE.isSliding then
+				-- Signature aggressive Combat Arena knee-slide camera cant!
+				targetRoll += math.rad(-5.2) * STATE.slideBlend
+			elseif STATE.isDashing then
+				local dashRight = cam.CFrame.RightVector:Dot(STATE.dashDir)
+				targetRoll += -dashRight * math.rad(4.2) * STATE.dashBlend
+			end
+		end
+
+		STATE.camRollRad += (targetRoll - STATE.camRollRad) * (1 - math.exp(-14 * clampedDt))
+		if math.abs(STATE.camRollRad) > 0.0004 then
+			cam.CFrame = cam.CFrame * CFrame.Angles(0, 0, STATE.camRollRad)
+		end
 	end)
 end
 

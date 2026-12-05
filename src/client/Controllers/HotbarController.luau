@@ -409,6 +409,10 @@ local function bindInventoryListeners(): ()
 	end))
 end
 
+function HotbarController.HasToolInSlot(slotIndex: number): boolean
+	return orderedTools[slotIndex] ~= nil
+end
+
 function HotbarController.Init(): ()
 	-- Hide Roblox's bare text-only default Backpack bar cleanly so our numbered 3D-thumbnail bar replaces it
 	task.spawn(function()

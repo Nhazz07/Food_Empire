@@ -27,6 +27,11 @@ local SpinWheelController = require(controllersFolder:WaitForChild("SpinWheelCon
 local ScoreboardController = require(controllersFolder:WaitForChild("ScoreboardController"))
 local SyndicateFamilyController = require(controllersFolder:WaitForChild("SyndicateFamilyController"))
 local MovementController = require(controllersFolder:WaitForChild("MovementController"))
+local SettingsController = require(controllersFolder:WaitForChild("SettingsController"))
+local CombatViewmodelController = require(controllersFolder:WaitForChild("CombatViewmodelController"))
+local MobileControlsController = require(controllersFolder:WaitForChild("MobileControlsController"))
+local BossEncounterController = require(controllersFolder:WaitForChild("BossEncounterController"))
+local RetentionController = require(controllersFolder:WaitForChild("RetentionController"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateSync = remotes:WaitForChild("StateSync") :: RemoteEvent
@@ -50,6 +55,7 @@ local function applyState(state: { [string]: any }): ()
 	SpinWheelController.Update(state)
 	RaidWarningController.Update(state)
 	SyndicateFamilyController.Update(state)
+	RetentionController.Update(state)
 end
 
 local function sendAction(action: string, arg: any?): ()
@@ -72,10 +78,19 @@ local function sendAction(action: string, arg: any?): ()
 	end
 	if typeof(response.Message) == "string" and response.Message ~= "OK" then
 		HUDController.ShowToast(response.Message, not response.Success)
+		if action == "RedeemPromoCode" or action == "ClaimPlaytimeReward" or action == "ClaimDailyVault" then
+			RetentionController.ShowFeedback(response.Success == true, response.Message)
+		end
 	end
 	if not response.Success then
 		AudioController.PlayError()
-	elseif action == "ServeFood" or action == "BuyAmmo" then
+	elseif action == "BuyAmmo" then
+		AudioController.PlayAmmoRestock()
+	elseif action == "BuyBlackMarketItem" and (arg == "KevlarArmor" or (typeof(arg) == "table" and (arg :: any).ItemId == "KevlarArmor")) then
+		AudioController.PlayArmorEquip()
+	elseif action == "ClaimPlaytimeReward" or action == "RedeemPromoCode" then
+		AudioController.PlayFanfare()
+	elseif action == "ServeFood" then
 		AudioController.PlayCoins()
 	elseif action == "CookRecipe" or action == "ServeCustomerOrder" or action == "SearBoostCook" then
 		AudioController.PlayCook()
@@ -96,6 +111,8 @@ end
 local hudGui = HUDController.Init(function(tab)
 	ScoreboardController.Close()
 	SyndicateFamilyController.Close()
+	SettingsController.Close()
+	RetentionController.Close()
 	WeaponController.ExitScope()
 	AudioController.PlayClick()
 	EmpireMenuController.ToggleTab(tab)
@@ -133,12 +150,29 @@ end)
 RaidWarningController.Init(hudGui)
 ScoreboardController.Init(hudGui, function()
 	SyndicateFamilyController.Close()
+	SettingsController.Close()
+	EmpireMenuController.Close()
 	AudioController.PlayClick()
 end)
 SyndicateFamilyController.Init(hudGui, sendAction, function()
 	AudioController.PlayClick()
 end, function()
 	ScoreboardController.Close()
+	SettingsController.Close()
+	EmpireMenuController.Close()
+	WeaponController.ExitScope()
+end)
+SettingsController.Init(hudGui, function()
+	ScoreboardController.Close()
+	SyndicateFamilyController.Close()
+	RetentionController.Close()
+	EmpireMenuController.Close()
+	WeaponController.ExitScope()
+end)
+RetentionController.Init(hudGui, sendAction, function()
+	ScoreboardController.Close()
+	SyndicateFamilyController.Close()
+	SettingsController.Close()
 	EmpireMenuController.Close()
 	WeaponController.ExitScope()
 end)
@@ -148,23 +182,44 @@ CentralNPCController.Start()
 UrbanNPCController.Start()
 MotorbikeController.Start()
 MovementController.Init(hudGui)
+CombatViewmodelController.Init()
 WeaponController.Start(function()
 	EmpireMenuController.ToggleTab("BlackMarket")
 end)
+MobileControlsController.Init()
+BossEncounterController.Init(hudGui)
 HotbarController.Init()
 
 -- Keyboard shortcuts (Tab = Scoreboard, O = Syndicate Family, C = Kitchen, B = Warehouses, U = Upgrades, H = Base, G = Guide Arrow, LeftShift = Sprint)
 UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 	if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
+		EmpireMenuController.Close()
 		ScoreboardController.Toggle()
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.O and not UserInputService:GetFocusedTextBox() then
+		SettingsController.Close()
+		RetentionController.Close()
 		SyndicateFamilyController.Toggle()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.I and not UserInputService:GetFocusedTextBox() then
+		SettingsController.Close()
+		SyndicateFamilyController.Close()
+		RetentionController.Toggle()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Escape then
+		if RetentionController.IsOpen() then
+			RetentionController.Close()
+			return
+		end
+		if SettingsController.IsOpen() then
+			SettingsController.Close()
+			return
+		end
 		if SyndicateFamilyController.IsOpen() then
 			SyndicateFamilyController.Close()
 			return
@@ -179,26 +234,31 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	end
 	if input.KeyCode == Enum.KeyCode.C then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Kitchen")
 	elseif input.KeyCode == Enum.KeyCode.B then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Warehouses")
 	elseif input.KeyCode == Enum.KeyCode.U then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Upgrades")
 	elseif input.KeyCode == Enum.KeyCode.P then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Shop")
 	elseif input.KeyCode == Enum.KeyCode.M then
 		SyndicateFamilyController.Close()
+		SettingsController.Close()
 		openMarket()
 	elseif input.KeyCode == Enum.KeyCode.N then
 		sendAction("SkipDayNight", nil)
@@ -217,18 +277,32 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	elseif input.KeyCode == Enum.KeyCode.Y then
 		sendAction("CommandAllAttack", nil)
 	elseif input.KeyCode == Enum.KeyCode.Z then
-		sendAction("CommandAllRecall", nil)
+		-- Respect Sniper Scope Zoom on [Z] so zooming never accidentally recalls your whole squad!
+		if not WeaponController.IsScoped() then
+			sendAction("CommandAllRecall", nil)
+		end
 	elseif input.KeyCode == Enum.KeyCode.T then
 		sendAction("ThrowSmokeGrenade", nil)
 	elseif input.KeyCode == Enum.KeyCode.Six then
-		sendAction("ThrowFlashbang", nil)
+		-- Only fire tactical gadget on [6] when Hotbar Slot 6 has no weapon (prevents weapon-switch misfire!)
+		if not HotbarController.HasToolInSlot(6) then
+			sendAction("ThrowFlashbang", nil)
+		end
 	elseif input.KeyCode == Enum.KeyCode.Seven then
-		sendAction("DeployC4Charge", nil)
+		if not HotbarController.HasToolInSlot(7) then
+			sendAction("DeployC4Charge", nil)
+		end
 	elseif input.KeyCode == Enum.KeyCode.Eight then
-		sendAction("TriggerShadowDash", nil)
+		if not HotbarController.HasToolInSlot(8) then
+			sendAction("TriggerShadowDash", nil)
+		end
 	elseif input.KeyCode == Enum.KeyCode.G then
 		local on = WaypointController.Toggle()
 		HUDController.ShowToast(if on then "Objective Guide Arrow: ON" else "Objective Guide Arrow: OFF", false)
+	elseif input.KeyCode == Enum.KeyCode.Zero then
+		local fpOn = CombatViewmodelController.ToggleFirstPerson()
+		AudioController.PlayClick()
+		HUDController.ShowToast(if fpOn then "Combat Arena View: 1ST PERSON (AUTO)" else "Combat Arena View: 3RD PERSON", false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		-- Client MovementController drives zero-latency on-foot momentum Sprint;
 		-- only send SetSprint to server when riding a vehicle to trigger Vehicle Turbo!
@@ -258,6 +332,10 @@ task.spawn(function()
 		milestoneEv.OnClientEvent:Connect(function(msg: string)
 			AudioController.PlayFanfare()
 			HUDController.ShowToast(msg, false)
+			local up = string.upper(msg)
+			if string.find(up, "PENTHOUSE") or string.find(up, "VAULT") or string.find(up, "CAPTURED") or string.find(up, "BULLION") then
+				FeedbackController.ShowRaidLootBanner("SYNDICATE OPERATION", msg, Color3.fromRGB(246, 200, 82))
+			end
 		end)
 	end
 end)

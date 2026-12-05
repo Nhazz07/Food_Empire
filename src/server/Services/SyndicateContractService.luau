@@ -222,10 +222,14 @@ end
 local function applyRankHealthBonus(player: Player, rankSpec: RankSpec): ()
 	local char = player.Character
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-	if not hum or hum.Health <= 0 then
+	if not char or not hum or hum.Health <= 0 then
 		return
 	end
-	local targetMax = 100 + rankSpec.BonusMaxHP
+	local armorAttr = char:GetAttribute("Armor")
+	local curArmor = if typeof(armorAttr) == "number" then math.clamp(math.floor(armorAttr), 0, 100) else 0
+	local targetBase = 100 + rankSpec.BonusMaxHP
+	char:SetAttribute("BaseMaxHealth", targetBase)
+	local targetMax = targetBase + curArmor
 	if hum.MaxHealth < targetMax then
 		local diff = targetMax - hum.MaxHealth
 		hum.MaxHealth = targetMax

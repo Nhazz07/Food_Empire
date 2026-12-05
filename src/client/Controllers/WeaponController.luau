@@ -12,6 +12,8 @@ local WeaponConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("WeaponConfig")
 )
 local AudioController = require("./AudioController")
+local CombatViewmodelController = require("./CombatViewmodelController")
+local FeedbackController = require("./FeedbackController")
 
 local WeaponController = {}
 
@@ -283,6 +285,23 @@ local hitmarkerHideAt = 0
 local killFeedHolder: Frame? = nil
 local gunCameraBlend = 0
 
+type DamagePing = {
+	WorldPos: Vector3,
+	CreatedAt: number,
+}
+type DamageArrowSlot = {
+	Holder: Frame,
+	Bar: Frame,
+	Tip: Frame,
+}
+local MAX_DAMAGE_ARROWS = 4
+local DAMAGE_ARROW_DURATION = 1.05
+local damagePings: { DamagePing } = {}
+local damageArrowSlots: { DamageArrowSlot } = {}
+local hurtEdgeBars: { Frame } = {}
+local hurtEdgeAlpha = 0
+local lastExactDamagePingAt = 0
+
 local function isScopeRifle(wid: string?): boolean
 	return wid == "ShadowSniper" or wid == "PhantomAssassinRifle"
 end
@@ -352,7 +371,7 @@ local function getCleanAimWorldPoint(char: Model, root: BasePart): (Vector3, num
 	end
 
 	local unitRay: Ray
-	if isScoped then
+	if isScoped or Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true then
 		local vp = camera.ViewportSize
 		unitRay = camera:ViewportPointToRay(vp.X * 0.5, vp.Y * 0.5)
 	else
@@ -410,6 +429,7 @@ local function exitSniperScope(): ()
 		return
 	end
 	isScoped = false
+	Players.LocalPlayer:SetAttribute("WeaponIsScoped", false)
 	scopeRecoilKick = 0
 
 	if scopeOverlay then
@@ -427,14 +447,16 @@ local function exitSniperScope(): ()
 	table.clear(savedHudEnabled)
 
 	-- Restore normal camera, sensitivity & character visibility smoothly
-	Players.LocalPlayer.CameraMode = savedCameraMode
+	if not CombatViewmodelController.IsFirstPersonEnabled() then
+		Players.LocalPlayer.CameraMode = savedCameraMode
+	end
 	UserInputService.MouseDeltaSensitivity = 1.0
 	setLocalCharacterHiddenForScope(false)
 end
 
 local function enterSniperScope(): ()
 	local tool, wid = getEquippedToolAndId()
-	if not tool or wid ~= "ShadowSniper" then
+	if not tool or not isScopeRifle(wid) then
 		return
 	end
 	if reloadState and reloadState.WeaponId == wid then
@@ -450,6 +472,7 @@ local function enterSniperScope(): ()
 	end
 
 	isScoped = true
+	Players.LocalPlayer:SetAttribute("WeaponIsScoped", true)
 	isAimingADS = false
 	adsBlend = 0
 	sprintBlend = 0
@@ -540,6 +563,9 @@ local function playMuzzleFlash(tool: Tool, wid: string): ()
 end
 
 local function ejectShellCasing(tool: Tool, wid: string): ()
+	if Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true then
+		return
+	end
 	local handle = tool:FindFirstChild("Handle")
 	if handle and handle:IsA("BasePart") then
 		local shell = Instance.new("Part")
@@ -562,6 +588,40 @@ local function ejectShellCasing(tool: Tool, wid: string): ()
 			if shell.Parent then shell:Destroy() end
 		end)
 	end
+end
+
+local function spawnBulletImpactSparks(hitPos: Vector3): ()
+	local anchor = Instance.new("Part")
+	anchor.Name = "BulletImpactSparks"
+	anchor.Size = Vector3.new(0.24, 0.24, 0.24)
+	anchor.CFrame = CFrame.new(hitPos)
+	anchor.Color = Color3.fromRGB(255, 224, 118)
+	anchor.Material = Enum.Material.Neon
+	anchor.Transparency = 0.25
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanTouch = false
+	anchor.CanQuery = false
+	anchor.CastShadow = false
+	anchor.Parent = Workspace
+
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(Color3.fromRGB(255, 236, 152), Color3.fromRGB(255, 128, 36))
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.24), NumberSequenceKeypoint.new(1, 0) })
+	pe.Lifetime = NumberRange.new(0.10, 0.22)
+	pe.Speed = NumberRange.new(12, 24)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Drag = 6
+	pe.LightEmission = 0.9
+	pe.Parent = anchor
+	pe:Emit(9)
+
+	task.delay(0.05, function()
+		if anchor.Parent then anchor.Transparency = 1 end
+	end)
+	task.delay(0.32, function()
+		if anchor.Parent then anchor:Destroy() end
+	end)
 end
 
 -- Sets up Stabilized 3-Chain IK with Elbow Poles and Root-Anchored Dual Hand Targets (zero feedback wobble!)
@@ -829,7 +889,7 @@ local function computeReloadOffsets(
 			else
 				if not rs.LatchPlayed then
 					rs.LatchPlayed = true
-					AudioController.PlayMagLatch()
+					AudioController.PlayMagLatch(rs.WeaponId)
 				end
 				leftPos = rackFrontWorld:Lerp(rackBackWorld, smoothstep((u - 0.45) / 0.55))
 			end
@@ -960,7 +1020,8 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	local activelyShooting = isMouseDown or isMidSlash or (now < aimFaceHoldUntil)
 	local isReloadingNow = (reloadState ~= nil)
 	local wantADS = isAimingADS and (not isScopeRifle(wid)) and (not profile.IsMelee) and not isScoped and not isReloadingNow and not hum.Sit
-	local wantSprint = isShiftHeld and (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit
+	local autoSprintOn = Players.LocalPlayer:GetAttribute("AutoSprintEnabled") == true
+	local wantSprint = (isShiftHeld or (autoSprintOn and not isCrouching)) and (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit
 	-- Free-flow running carry activates smoothly whenever walking/running with W/A/S/D (even without Shift!)
 	local wantFreeRun = (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit and not isCrouching
 	local wantLowReady = (not profile.IsMelee) and (not activelyShooting) and (not wantADS) and (not isReloadingNow) and (not wantSprint) and (not isScoped)
@@ -1072,18 +1133,18 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	if math.abs(smoothedLocalFwd) < 0.005 then smoothedLocalFwd = 0 end
 	if math.abs(smoothedLocalRight) < 0.005 then smoothedLocalRight = 0 end
 
-	-- 7. Responsive Shooter WalkSpeed Curve (respects Medkit 28 adrenaline burst, motorbike, & MovementController Slide/Dash!)
-	if not hum.Sit and not isSlidingOrDashing and hum.WalkSpeed < 27.9 then
-		local baseCombatSpeed = if smoothedLocalFwd < -0.45 then 14.5 else 17.0
+	-- 7. Responsive Combat Arena Shooter WalkSpeed Curve (respects >29.2 speed buffs, motorbike, & MovementController Slide/Dash!)
+	if not hum.Sit and not isSlidingOrDashing and hum.WalkSpeed <= 29.2 then
+		local baseCombatSpeed = if smoothedLocalFwd < -0.45 then 15.8 else 18.2
 		local targetSpeed = baseCombatSpeed
 		if wantCrouch then
-			targetSpeed = 10.5
+			targetSpeed = 11.2
 		elseif wantADS or isReloadingNow then
-			targetSpeed = 12.2
+			targetSpeed = 13.4
 		elseif wantSprint then
-			targetSpeed = 24.8
+			targetSpeed = if profile.IsMelee then 27.4 else 26.2
 		end
-		hum.WalkSpeed = hum.WalkSpeed + (targetSpeed - hum.WalkSpeed) * (1 - math.exp(-14 * clampedDt))
+		hum.WalkSpeed = hum.WalkSpeed + (targetSpeed - hum.WalkSpeed) * (1 - math.exp(-16 * clampedDt))
 		gunWalkSpeedManaged = true
 	end
 
@@ -1160,7 +1221,8 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	local strafeSway = Vector3.new(-smoothedLocalRight * 0.05 * charScale, -math.abs(smoothedLocalRight) * 0.02 * charScale, 0)
 	local baseStancePos = profile.StancePos
 	if wid == "MafiaKnife" then
-		baseStancePos = Vector3.new(0.48, 0.10, -1.04)
+		-- Sleek Combat Arena low-chest assassin stance (never awkwardly raised up beside the ear!)
+		baseStancePos = Vector3.new(0.46, -0.18, -0.96)
 	end
 	local stanceWithRecoil = (baseStancePos * charScale) + adsShift + lowReadyShift + crouchShift + strafeSway + Vector3.new(swayX, swayY + recoilUp, recoilBack)
 	local handleWorldPos = (aimBasisCF * CFrame.new(stanceWithRecoil)).Position
@@ -1180,9 +1242,9 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 			baseHandleCF = CFrame.lookAt(handleWorldPos, lookPoint)
 				* CFrame.Angles(math.rad(-42 + aimInertiaPitch * 0.7), math.rad(14 + aimInertiaYaw * 0.8), math.rad(-14 + strafeRollDeg * 0.6))
 		else
-			-- Stiletto Mafia Knife forward combat guard
+			-- Stiletto Mafia Knife sleek low forward assassin guard
 			baseHandleCF = CFrame.lookAt(handleWorldPos, lookPoint)
-				* CFrame.Angles(math.rad(-52 + aimInertiaPitch * 0.6), math.rad(-10 + aimInertiaYaw * 0.8), math.rad(14 + strafeRollDeg * 0.6))
+				* CFrame.Angles(math.rad(-32 + aimInertiaPitch * 0.6), math.rad(-16 + aimInertiaYaw * 0.8), math.rad(22 + strafeRollDeg * 0.6))
 		end
 
 		-- Fluid 3-Hit Kenjutsu Samurai Katana & Street Knife Combo Animation with Whole-Body Torso Follow-Through!
@@ -1593,7 +1655,10 @@ end
 local function updateReticleBloom(): ()
 	local baseGap = 6 - 1.5 * adsBlend - 1.0 * crouchBlend + 4.5 * sprintBlend
 	local offset = math.max(3, math.floor(baseGap + recoilSpreadPx + 0.5))
-	local tickTrans = 0.45 * sprintBlend
+	local is1P = Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true
+	-- In Combat Arena 1P ADS, smoothly fade out the outer "+" ticks so the weapon's glowing Holographic Dot / Tritium Iron Sights stay crystal-clear!
+	local adsFade = if is1P then math.clamp((adsBlend - 0.30) / 0.45, 0, 1) else 0
+	local tickTrans = math.clamp(0.45 * sprintBlend + adsFade, 0, 1)
 	local top = reticleTicks.Top
 	local bot = reticleTicks.Bottom
 	local left = reticleTicks.Left
@@ -1602,6 +1667,16 @@ local function updateReticleBloom(): ()
 	if bot then bot.Position = UDim2.new(0.5, 0, 0.5, offset); bot.BackgroundTransparency = tickTrans end
 	if left then left.Position = UDim2.new(0.5, -offset, 0.5, 0); left.BackgroundTransparency = tickTrans end
 	if right then right.Position = UDim2.new(0.5, offset, 0.5, 0); right.BackgroundTransparency = tickTrans end
+	if reticleFrame then
+		-- Hide the 2D "+" overlay completely once fully zoomed into 1st-Person open holo/iron sights (no ghost stroke over the neon dot!)
+		if is1P and adsBlend > 0.72 then
+			reticleFrame.Visible = false
+		end
+		local dot = reticleFrame:FindFirstChild("CenterDot")
+		if dot and dot:IsA("Frame") then
+			dot.BackgroundTransparency = adsFade
+		end
+	end
 end
 
 local function updateAmmoHUD(tool: Tool?, wid: string?): ()
@@ -1842,6 +1917,10 @@ local function startReload(): ()
 			FirstShell = true,
 		}
 		AudioController.PlayMagReload(wid)
+		CombatViewmodelController.OnReloadStart(wid, profile.ReloadTime)
+	end
+	if profile.ReloadStyle == "ShellByShell" then
+		CombatViewmodelController.OnReloadStart(wid, profile.ShellStartTime + profile.ShellLoadTime * math.max(1, st.MaxMag - st.Mag))
 	end
 
 	reloadEv:FireServer(wid, "Start")
@@ -1867,7 +1946,7 @@ local function tryShoot(): ()
 	local mMultAttr = tool:GetAttribute("MasteryReloadMult")
 	local mMult = if typeof(mMultAttr) == "number" then math.clamp(mMultAttr, 0.72, 1.0) else 1.0
 
-	-- Melee Blade Swing Path (Knife & Samurai Katana: fluid 3-hit combo chain + whole-body follow-through!)
+	-- Melee Blade Swing Path (Combat Arena Knife & Samurai Katana: fluid 3-hit combo chain + authentic SFX!)
 	if profile.IsMelee then
 		if (now - lastClientFire) < (profile.Cooldown * mMult) then
 			return
@@ -1883,7 +1962,14 @@ local function tryShoot(): ()
 		aimFaceHoldUntil = now + 0.65
 		sprintBlend = 0
 		runCarryBlend = 0
-		AudioController.PlayMeleeSwing(if meleeComboStep == 3 then 0.85 else 0.98)
+		if wid == "SamuraiKatana" then
+			AudioController.PlayKatanaSlash(meleeComboStep)
+		elseif wid == "MafiaKnife" then
+			AudioController.PlayKnifeSlash(meleeComboStep)
+		else
+			AudioController.PlayMeleeSwing(if meleeComboStep == 3 then 0.85 else 0.98)
+		end
+		CombatViewmodelController.OnMeleeSlash(wid, meleeComboStep)
 		AudioController.NotifyCombatThreat(root.Position, "MeleeSwing")
 		local hitPos = getCleanAimWorldPoint(char, root)
 		fireEv:FireServer(wid, hitPos, 0)
@@ -1943,6 +2029,7 @@ local function tryShoot(): ()
 	shootTorsoRollDeg = math.clamp(shootTorsoRollDeg + 2.4 * stabilityMult, -5.0, 5.0)
 	recoilSpreadPx = math.min(18, recoilSpreadPx + profile.CrosshairBloom * stabilityMult)
 	aimFaceHoldUntil = now + 0.65
+	CombatViewmodelController.OnShoot(wid, profile.KickBack * stabilityMult, profile.KickPitchDeg * stabilityMult, profile.KickYawDeg * stabilityMult)
 
 	-- 4. Immediate Muzzle Flash + Shell Ejection (Shotguns pump & eject red shell on backstroke!)
 	playMuzzleFlash(tool, wid)
@@ -1954,6 +2041,7 @@ local function tryShoot(): ()
 			local curTool, curWid = getEquippedToolAndId()
 			if curTool == capturedTool and curWid == capturedWid and not reloadState then
 				AudioController.PlayShotgunPump()
+				CombatViewmodelController.EjectShell(capturedWid)
 				ejectShellCasing(capturedTool, capturedWid)
 			end
 		end)
@@ -1962,7 +2050,10 @@ local function tryShoot(): ()
 	end
 
 	-- 5. Fire authoritative shot to server using clean filtered aim target (exact crosshair center when scoped!)
-	local hitPos = getCleanAimWorldPoint(char, root)
+	local hitPos, hitDist = getCleanAimWorldPoint(char, root)
+	if hitDist and hitDist < 420 then
+		spawnBulletImpactSparks(hitPos)
+	end
 	if isScoped then
 		scopeRecoilKick = math.min(18, scopeRecoilKick + 10)
 		local cam = Workspace.CurrentCamera
@@ -2098,14 +2189,17 @@ local function handleAmmoSync(payload: any): ()
 	elseif eventType == "ReloadComplete" then
 		if reloadState and reloadState.WeaponId == wid then
 			if reloadState.Style == "Magazine" and not reloadState.LatchPlayed then
-				AudioController.PlayMagLatch()
+				AudioController.PlayMagLatch(wid)
 			end
 			reloadState = nil
 		end
+		CombatViewmodelController.OnReloadEnd()
 	elseif eventType == "ReloadCancel" then
 		if reloadState and reloadState.WeaponId == wid then
 			reloadState = nil
 		end
+		AudioController.CancelMagReload()
+		CombatViewmodelController.OnReloadEnd()
 	elseif eventType == "DryFire" then
 		st.Mag = 0
 		emptyFlashUntil = now + 0.45
@@ -2790,8 +2884,14 @@ local function updateSniperScopeFrame(dt: number, tool: Tool?, wid: string?): ()
 	local moveFovAttr = Players.LocalPlayer:GetAttribute("MovementFOVBonus")
 	local moveFovBonus = if typeof(moveFovAttr) == "number" then moveFovAttr else 0
 
+	local is1PNow = Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true
 	if hum then
-		if gunCameraBlend > 0.004 then
+		if is1PNow then
+			-- In Combat Arena First-Person View, keep eye camera strictly centered on X/Z with crisp vertical slide/crouch/land drop!
+			local cs = activeCharScale
+			local fpCamOff = Vector3.new(0, moveCamY - 1.05 * cs * crouchBlend, 0)
+			hum.CameraOffset = hum.CameraOffset:Lerp(fpCamOff, 1 - math.exp(-18 * clampedDt))
+		elseif gunCameraBlend > 0.004 then
 			local cs = activeCharScale
 			local hipOffset = Vector3.new(1.50 * cs, 0.28 * cs, 0)
 			local adsOffset = Vector3.new(1.68 * cs, 0.28 * cs, -1.55 * cs)
@@ -2817,8 +2917,8 @@ local function updateSniperScopeFrame(dt: number, tool: Tool?, wid: string?): ()
 		local zSpec = SNIPER_ZOOM_LEVELS[scopeZoomIndex] or SNIPER_ZOOM_LEVELS[2]
 		targetFOV = zSpec.FOV
 	elseif holdingGun then
-		targetFOV = DEFAULT_CAMERA_FOV - 15 * adsBlend + math.max(5 * sprintBlend, moveFovBonus * (1 - adsBlend))
-		UserInputService.MouseDeltaSensitivity = 1.0 - 0.26 * adsBlend
+		targetFOV = DEFAULT_CAMERA_FOV - 16 * adsBlend + math.max(5.5 * sprintBlend, moveFovBonus * (1 - adsBlend))
+		UserInputService.MouseDeltaSensitivity = 1.0 - 0.28 * adsBlend
 	elseif UserInputService.MouseDeltaSensitivity ~= 1.0 then
 		UserInputService.MouseDeltaSensitivity = 1.0
 	end
@@ -2833,11 +2933,11 @@ local function updateSniperScopeFrame(dt: number, tool: Tool?, wid: string?): ()
 		return
 	end
 
-	-- Safety exit if player died or swapped away from ShadowSniper
+	-- Safety exit if player died or swapped away from a scoped Sniper / Marksman rifle
 	local char = Players.LocalPlayer.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-	if not tool or wid ~= "ShadowSniper" or not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+	if not tool or not isScopeRifle(wid) or not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
 		exitSniperScope()
 		return
 	end
@@ -2973,6 +3073,180 @@ local function buildAimUI(): ()
 	kfl.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	kfl.Parent = kf
 	killFeedHolder = kf
+
+	-- 7. Combat Arena Subtle Crimson Hurt Edge Vignette + Directional Red Damage Indicator Arrows
+	table.clear(hurtEdgeBars)
+	table.clear(damageArrowSlots)
+
+	local edgeDefs = {
+		{ Name = "HurtEdgeTop", Anchor = Vector2.new(0, 0), Pos = UDim2.fromScale(0, 0), Size = UDim2.new(1, 0, 0, 68), Rot = 90 },
+		{ Name = "HurtEdgeBottom", Anchor = Vector2.new(0, 1), Pos = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 68), Rot = 270 },
+		{ Name = "HurtEdgeLeft", Anchor = Vector2.new(0, 0), Pos = UDim2.fromScale(0, 0), Size = UDim2.new(0, 68, 1, 0), Rot = 0 },
+		{ Name = "HurtEdgeRight", Anchor = Vector2.new(1, 0), Pos = UDim2.fromScale(1, 0), Size = UDim2.new(0, 68, 1, 0), Rot = 180 },
+	}
+	for _, ed in ipairs(edgeDefs) do
+		local bar = Instance.new("Frame")
+		bar.Name = ed.Name
+		bar.AnchorPoint = ed.Anchor
+		bar.Position = ed.Pos
+		bar.Size = ed.Size
+		bar.BackgroundColor3 = Color3.fromRGB(220, 28, 42)
+		bar.BackgroundTransparency = 1
+		bar.BorderSizePixel = 0
+		bar.Visible = false
+		bar.ZIndex = 41
+		bar.Parent = gui
+		local grad = Instance.new("UIGradient")
+		grad.Rotation = ed.Rot
+		grad.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.45, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		grad.Parent = bar
+		table.insert(hurtEdgeBars, bar)
+	end
+
+	for i = 1, MAX_DAMAGE_ARROWS do
+		local holder = Instance.new("Frame")
+		holder.Name = "DamageDirSlot_" .. tostring(i)
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = UDim2.fromScale(0.5, 0.5)
+		holder.Size = UDim2.fromOffset(244, 244)
+		holder.BackgroundTransparency = 1
+		holder.Visible = false
+		holder.ZIndex = 43
+		holder.Parent = gui
+
+		-- Wide crimson directional arc bar at top of ring (rotates cleanly around screen center!)
+		local arcBar = Instance.new("Frame")
+		arcBar.Name = "ArcBar"
+		arcBar.AnchorPoint = Vector2.new(0.5, 0.5)
+		arcBar.Position = UDim2.new(0.5, 0, 0, 12)
+		arcBar.Size = UDim2.fromOffset(58, 7)
+		arcBar.BackgroundColor3 = Color3.fromRGB(242, 46, 58)
+		arcBar.BackgroundTransparency = 0.1
+		arcBar.BorderSizePixel = 0
+		arcBar.ZIndex = 43
+		arcBar.Parent = holder
+		Instance.new("UICorner", arcBar).CornerRadius = UDim.new(1, 0)
+
+		-- Sharp crimson arrowhead tip pointing outward toward the attacker!
+		local tip = Instance.new("Frame")
+		tip.Name = "ArrowTip"
+		tip.AnchorPoint = Vector2.new(0.5, 0.5)
+		tip.Position = UDim2.new(0.5, 0, 0, 6)
+		tip.Size = UDim2.fromOffset(11, 11)
+		tip.Rotation = 45
+		tip.BackgroundColor3 = Color3.fromRGB(255, 86, 94)
+		tip.BackgroundTransparency = 0.05
+		tip.BorderSizePixel = 0
+		tip.ZIndex = 44
+		tip.Parent = holder
+		Instance.new("UICorner", tip).CornerRadius = UDim.new(0, 2)
+
+		table.insert(damageArrowSlots, {
+			Holder = holder,
+			Bar = arcBar,
+			Tip = tip,
+		})
+	end
+end
+
+local HOSTILE_DIRECTION_TAGS = {
+	"MafiaUnit",
+	"RivalAIUnit",
+	"ApexMafiaUnit",
+	"RivalSamuraiUnit",
+	"PenthouseBossUnit",
+	"TurfGuardUnit",
+}
+
+local function findNearestHostilePos(fromPos: Vector3): Vector3?
+	local bestPos: Vector3? = nil
+	local bestDist = 140
+	for _, tag in ipairs(HOSTILE_DIRECTION_TAGS) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+			if inst:IsA("Model") then
+				local hum = inst:FindFirstChildOfClass("Humanoid")
+				local r = inst:FindFirstChild("HumanoidRootPart") or inst.PrimaryPart
+				if hum and hum.Health > 0 and r and r:IsA("BasePart") then
+					local d = (r.Position - fromPos).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestPos = r.Position
+					end
+				end
+			end
+		end
+	end
+	return bestPos
+end
+
+local function pushDirectionalDamage(attackerPos: Vector3?, fromServerExact: boolean): ()
+	local now = os.clock()
+	hurtEdgeAlpha = 1.0
+	if fromServerExact then
+		lastExactDamagePingAt = now
+	end
+	local targetPos = attackerPos
+	if not targetPos then
+		local char = Players.LocalPlayer.Character
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			targetPos = findNearestHostilePos(root.Position)
+		end
+	end
+	if targetPos then
+		if #damagePings >= MAX_DAMAGE_ARROWS then
+			table.remove(damagePings, 1)
+		end
+		table.insert(damagePings, {
+			WorldPos = targetPos,
+			CreatedAt = now,
+		})
+	end
+end
+
+local function updateDamageIndicators(dt: number): ()
+	local now = os.clock()
+	if hurtEdgeAlpha > 0 then
+		hurtEdgeAlpha = math.max(0, hurtEdgeAlpha - dt * 2.5)
+	end
+	local showEdge = hurtEdgeAlpha > 0.01
+	local edgeTransp = 1 - (hurtEdgeAlpha * 0.44)
+	for _, bar in ipairs(hurtEdgeBars) do
+		bar.Visible = showEdge
+		if showEdge then
+			bar.BackgroundTransparency = edgeTransp
+		end
+	end
+
+	-- Prune expired directional pings
+	local i = 1
+	while i <= #damagePings do
+		if (now - damagePings[i].CreatedAt) >= DAMAGE_ARROW_DURATION then
+			table.remove(damagePings, i)
+		else
+			i += 1
+		end
+	end
+
+	local cam = Workspace.CurrentCamera
+	for idx, slot in ipairs(damageArrowSlots) do
+		local ping = damagePings[idx]
+		if ping and cam then
+			local localDir = cam.CFrame:VectorToObjectSpace(ping.WorldPos - cam.CFrame.Position)
+			local angleDeg = math.deg(math.atan2(localDir.X, -localDir.Z))
+			local remain = math.clamp(1 - ((now - ping.CreatedAt) / DAMAGE_ARROW_DURATION), 0, 1)
+			slot.Holder.Rotation = angleDeg
+			slot.Holder.Visible = true
+			slot.Bar.BackgroundTransparency = 1 - (remain * 0.88)
+			slot.Tip.BackgroundTransparency = 1 - (remain * 0.95)
+		else
+			slot.Holder.Visible = false
+		end
+	end
 end
 
 local function showFloatingDamageNumber(worldPos: Vector3, dmg: number, isHeadshot: boolean): ()
@@ -3058,6 +3332,9 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 				if r and r:IsA("BasePart") then
 					AudioController.NotifyCombatThreat(r.Position, "PlayerHit")
 				end
+				if (os.clock() - lastExactDamagePingAt) > 0.14 then
+					pushDirectionalDamage(nil, false)
+				end
 			elseif newHp <= 0 and prevHp > 0 then
 				AudioController.PlayEnemyDeathScream(0.95)
 			end
@@ -3126,18 +3403,24 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 				if payload.Kind == "Hit" then
 					local isHS = payload.IsHeadshot == true
 					local isKill = payload.IsKill == true
+					local isCenterMode = isScoped or (Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true)
 					if hitmarkerFrame then
-						local col = if isHS or isKill then Color3.fromRGB(214, 46, 54) else Color3.fromRGB(238, 236, 232)
+						local col = if isHS or isKill then Color3.fromRGB(238, 52, 62) else Color3.fromRGB(244, 242, 236)
 						for _, ch in ipairs(hitmarkerFrame:GetChildren()) do
 							if ch:IsA("Frame") then ch.BackgroundColor3 = col end
 						end
 						local mp = UserInputService:GetMouseLocation()
-						hitmarkerFrame.Position = if isScoped then UDim2.fromScale(0.5, 0.5) else UDim2.fromOffset(mp.X, mp.Y)
+						hitmarkerFrame.Position = if isCenterMode then UDim2.fromScale(0.5, 0.5) else UDim2.fromOffset(mp.X, mp.Y)
 						hitmarkerFrame.Visible = true
 						hitmarkerHideAt = os.clock() + (if isHS or isKill then 0.22 else 0.14)
 					end
-					if isHS then
-						AudioController.PlayCoins()
+					-- Crisp Combat Arena hitmarker / kill ding + blade flesh/steel impact SFX!
+					AudioController.PlayHitmarker(isHS, isKill)
+					local _, curHitWid = getEquippedToolAndId()
+					if curHitWid == "MafiaKnife" then
+						AudioController.PlayKnifeHit(0.92)
+					elseif curHitWid == "SamuraiKatana" then
+						AudioController.PlayKatanaHit(0.95)
 					end
 					if typeof(payload.HitPos) == "Vector3" and typeof(payload.Damage) == "number" then
 						showFloatingDamageNumber(payload.HitPos, payload.Damage, isHS)
@@ -3149,6 +3432,23 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 						tostring(payload.Weapon or "Weapon"),
 						payload.IsHeadshot == true
 					)
+				elseif payload.Kind == "Damaged" then
+					local atkPos = if typeof(payload.AttackerPos) == "Vector3" then payload.AttackerPos else nil
+					pushDirectionalDamage(atkPos, true)
+				elseif payload.Kind == "KillStreak" then
+					local streak = if typeof(payload.Streak) == "number" then math.floor(payload.Streak) else 2
+					local bonus = if typeof(payload.BonusGold) == "number" then math.floor(payload.BonusGold) else 40
+					local title = if typeof(payload.Title) == "string" then payload.Title else "DOUBLE KILL!"
+					local accent = if streak >= 5
+						then Color3.fromRGB(255, 204, 62)
+						elseif streak >= 4 then Color3.fromRGB(255, 118, 52)
+						else Color3.fromRGB(255, 76, 86)
+					FeedbackController.ShowRaidLootBanner(
+						title,
+						string.format("%dX COMBAT STREAK  •  +%dG BONUS!", streak, bonus),
+						accent
+					)
+					AudioController.PlayHitmarker(true, true)
 				end
 			end)
 		end
@@ -3262,6 +3562,7 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		if hitmarkerFrame and hitmarkerFrame.Visible and os.clock() > hitmarkerHideAt then
 			hitmarkerFrame.Visible = false
 		end
+		updateDamageIndicators(dt)
 
 		for _, m in ipairs(CollectionService:GetTagged("MafiaUnit")) do
 			if m:IsA("Model") then ensureEnemyOverheadHPText(m) end
@@ -3272,7 +3573,7 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 
 		local tool, wid = getEquippedToolAndId()
 
-		-- Detect weapon switch / unequip and cleanly reset aim/reload/scope state
+		-- Detect weapon switch / unequip and cleanly reset aim/reload/scope state + play Combat Arena draw SFX!
 		if tool ~= lastEquippedTool or wid ~= lastEquippedWid then
 			if isScoped and not isScopeRifle(wid) then
 				exitSniperScope()
@@ -3283,12 +3584,20 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 				adsBlend = 0
 				sprintBlend = 0
 				crouchBlend = 0
+			elseif wid == "MafiaKnife" then
+				AudioController.PlayKnifeEquip()
+			elseif wid == "SamuraiKatana" then
+				AudioController.PlayKatanaEquip()
+			else
+				AudioController.PlayGunEquip(wid)
 			end
 			if reloadState and reloadState.WeaponId ~= wid then
 				if reloadEv then
 					reloadEv:FireServer(reloadState.WeaponId, "Cancel")
 				end
 				reloadState = nil
+				AudioController.CancelMagReload()
+				CombatViewmodelController.OnReloadEnd()
 			end
 			lastEquippedTool = tool
 			lastEquippedWid = wid
@@ -3300,6 +3609,8 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			recoilSpreadPx = 0
 		end
 
+		Players.LocalPlayer:SetAttribute("WeaponIsAimingADS", isAimingADS)
+
 		-- Update Shadow Sniper Scope camera zoom, circular mask & live rangefinder
 		updateSniperScopeFrame(dt, tool, wid)
 
@@ -3308,8 +3619,10 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			local nowWatch = os.clock()
 			if reloadState.Style == "Magazine" and (nowWatch - reloadState.StartTime) > (reloadState.TotalDuration + 1.5) then
 				reloadState = nil
+				CombatViewmodelController.OnReloadEnd()
 			elseif reloadState.Style == "ShellByShell" and (nowWatch - reloadState.PhaseStart) > (math.max(0.5, reloadState.PhaseDuration) + 1.8) then
 				reloadState = nil
+				CombatViewmodelController.OnReloadEnd()
 			end
 		end
 
@@ -3318,7 +3631,16 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		if not reticleFrame then
 			return
 		end
-		if not tool or not wid or isScoped then
+		local is1PActive = Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true
+		if CombatViewmodelController.IsMenuOpen() then
+			if reticleFrame.Visible then
+				reticleFrame.Visible = false
+			end
+			UserInputService.MouseIconEnabled = true
+			disableGunIK()
+			return
+		end
+		if (not tool or not wid) and not is1PActive then
 			if reticleFrame.Visible then
 				reticleFrame.Visible = false
 				if not isScoped then
@@ -3331,12 +3653,27 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			disableGunIK()
 			return
 		end
+		if isScoped then
+			reticleFrame.Visible = false
+			UserInputService.MouseIconEnabled = false
+			disableGunIK()
+			return
+		end
 
 		reticleFrame.Visible = true
 		UserInputService.MouseIconEnabled = false
-		local mousePos = UserInputService:GetMouseLocation()
-		reticleFrame.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
+		if is1PActive then
+			reticleFrame.Position = UDim2.fromScale(0.5, 0.5)
+		else
+			local mousePos = UserInputService:GetMouseLocation()
+			reticleFrame.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
+		end
 		updateReticleBloom()
+
+		if not tool or not wid then
+			disableGunIK()
+			return
+		end
 
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		if char and root and root:IsA("BasePart") then
@@ -3349,6 +3686,43 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			tryShoot()
 		end
 	end)
+end
+
+function WeaponController.IsScoped(): boolean
+	return isScoped
+end
+
+function WeaponController.IsAimingADS(): boolean
+	return isAimingADS
+end
+
+function WeaponController.SetTouchFireHeld(held: boolean): ()
+	isMouseDown = held
+	if held then
+		tryShoot()
+	end
+end
+
+function WeaponController.ToggleTouchADS(): boolean
+	local _, wid = getEquippedToolAndId()
+	if isScopeRifle(wid) or isScoped then
+		toggleSniperScope()
+		return isScoped
+	end
+	if wid ~= nil then
+		isAimingADS = not isAimingADS
+		return isAimingADS
+	end
+	isAimingADS = false
+	return false
+end
+
+function WeaponController.TriggerReload(): ()
+	startReload()
+end
+
+function WeaponController.TriggerDamageIndicator(attackerPos: Vector3?): ()
+	pushDirectionalDamage(attackerPos, attackerPos ~= nil)
 end
 
 return WeaponController

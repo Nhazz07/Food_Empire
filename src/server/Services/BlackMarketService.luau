@@ -146,6 +146,12 @@ local lastFireAt: { [Player]: number } = {}
 function BlackMarketService.OnHostileKilled(cb: (player: Player, hitModel: Model, weaponName: string) -> ()): ()
 	table.insert(hostileKilledListeners, cb)
 end
+
+function BlackMarketService.NotifyHostileKilled(player: Player, hitModel: Model, weaponName: string): ()
+	for _, cb in ipairs(hostileKilledListeners) do
+		task.spawn(cb, player, hitModel, weaponName)
+	end
+end
 local conns: { RBXScriptConnection } = {}
 local charConns: { [Player]: RBXScriptConnection } = {}
 local charRemoveConns: { [Player]: RBXScriptConnection } = {}
@@ -158,6 +164,7 @@ type WeaponMagState = {
 
 -- Loaded magazine state per weapon; shared caliber reserves live authoritatively in PlayerDataService.AmmoInventory!
 local playerMagState: { [Player]: { [string]: WeaponMagState } } = {}
+local playerKillStreaks: { [Player]: { Count: number, LastKillAt: number } } = {}
 
 local KILL_SCAVENGE_AMMO: { [WeaponConfig.AmmoTypeId]: number } = {
 	Pistol9mm = 6,
@@ -293,7 +300,16 @@ local function applyWeaponMasteryFinish(tool: Tool, weaponId: string, skinId: st
 			end
 
 			local lname = string.lower(desc.Name)
-			local isAccent = (lname == "frontsight" or lname == "holoreddot" or lname == "crimsondot" or lname == "scopelens")
+			local isAccent = (
+				lname == "frontsight"
+				or lname == "holoreddot"
+				or lname == "crimsondot"
+				or lname == "scopelens"
+				or string.find(lname, "opticglass") ~= nil
+				or string.find(lname, "opticreticle") ~= nil
+				or string.find(lname, "tritium") ~= nil
+				or string.find(lname, "sightdot") ~= nil
+			)
 			local isGrip = (desc.Name == "Handle" or string.find(lname, "grip") ~= nil or string.find(lname, "stock") ~= nil or string.find(lname, "butt") ~= nil or string.find(lname, "silk") ~= nil)
 			if isAccent then
 				continue
@@ -688,24 +704,27 @@ local function buildGunTool(weaponId: string): Tool
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.28, 0.92, 0.42)
+	handle.Size = Vector3.new(0.22, 0.84, 0.34)
 	handle.Color = if weaponId == "GoldenEmperorPistol" then Color3.fromRGB(242, 236, 224) else polymerGrip
 	handle.Material = Enum.Material.SmoothPlastic
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
 
-	local function gPart(name: string, sz: Vector3, relCF: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
+	local function gPart(name: string, sz: Vector3, relCF: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?, transparency: number?): Part
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Size = sz
 		p.Color = col
 		p.Material = mat
 		if shape then p.Shape = shape end
+		if transparency then p.Transparency = transparency end
 		p.CanCollide = false
 		p.CanTouch = false
 		p.CanQuery = false
 		p.Massless = true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CFrame = handle.CFrame * relCF
 		p.Parent = tool
 		local w = Instance.new("WeldConstraint")
@@ -715,88 +734,157 @@ local function buildGunTool(weaponId: string): Tool
 		return p
 	end
 
-	-- Common Trigger Guard & Curved Metallic Trigger
-	gPart("TriggerGuardBottom", Vector3.new(0.14, 0.08, 0.42), CFrame.new(0, 0.16, -0.34), darkSteel, Enum.Material.Metal, nil)
-	gPart("TriggerGuardFront", Vector3.new(0.14, 0.28, 0.08), CFrame.new(0, 0.28, -0.52), darkSteel, Enum.Material.Metal, nil)
-	gPart("Trigger", Vector3.new(0.08, 0.22, 0.10), CFrame.new(0, 0.28, -0.32) * CFrame.Angles(math.rad(22), 0, 0), brushedSteel, Enum.Material.Metal, nil)
+	-- True Hollow See-Through Combat Arena Reflex / EOTech Holographic Sight (ZERO solid black blocking cube!)
+	-- Sight center sits cleanly at Y = yBase + 0.145!
+	local function addOpenHoloSight(zCenter: number, yBase: number, frameCol: Color3, dotCol: Color3): ()
+		-- Low rail clamp base
+		gPart("OpticMountBase", Vector3.new(0.20, 0.05, 0.44), CFrame.new(0, yBase + 0.015, zCenter), frameCol, Enum.Material.Metal, nil)
+		-- Razor-thin hollow perimeter window frame (Left / Right / Top hood)
+		gPart("OpticFrameL", Vector3.new(0.032, 0.24, 0.14), CFrame.new(-0.145, yBase + 0.145, zCenter), frameCol, Enum.Material.Metal, nil)
+		gPart("OpticFrameR", Vector3.new(0.032, 0.24, 0.14), CFrame.new(0.145, yBase + 0.145, zCenter), frameCol, Enum.Material.Metal, nil)
+		gPart("OpticFrameTop", Vector3.new(0.322, 0.032, 0.14), CFrame.new(0, yBase + 0.275, zCenter), frameCol, Enum.Material.Metal, nil)
+		-- Sleek angled side protective ears
+		gPart("OpticEarL", Vector3.new(0.025, 0.10, 0.28), CFrame.new(-0.148, yBase + 0.075, zCenter - 0.02), darkSteel, Enum.Material.Metal, nil)
+		gPart("OpticEarR", Vector3.new(0.025, 0.10, 0.28), CFrame.new(0.148, yBase + 0.075, zCenter - 0.02), darkSteel, Enum.Material.Metal, nil)
+		-- Crystal-clear anti-glare reflex glass pane
+		gPart("OpticGlass", Vector3.new(0.258, 0.215, 0.012), CFrame.new(0, yBase + 0.145, zCenter), Color3.fromRGB(160, 224, 255), Enum.Material.Glass, nil, 0.88)
+		-- Crisp floating Neon Reticle Micro-Dot dead center of the hollow window!
+		gPart("OpticReticleDot", Vector3.new(0.026, 0.026, 0.016), CFrame.new(0, yBase + 0.145, zCenter), dotCol, Enum.Material.Neon, nil)
+	end
+
+	-- True Open Split U-Notch Tritium Iron Sights (aim cleanly BETWEEN the two rear posts onto the glowing front dot!)
+	local function addOpenIronSights(yTop: number, zRear: number, zFront: number, postCol: Color3, rearDotCol: Color3, frontDotCol: Color3): ()
+		-- Split Left & Right rear sight posts leaving a wide open center channel!
+		gPart("RearSightL", Vector3.new(0.055, 0.085, 0.09), CFrame.new(-0.078, yTop + 0.042, zRear), postCol, Enum.Material.Metal, nil)
+		gPart("RearSightR", Vector3.new(0.055, 0.085, 0.09), CFrame.new(0.078, yTop + 0.042, zRear), postCol, Enum.Material.Metal, nil)
+		gPart("RearTritiumL", Vector3.new(0.022, 0.022, 0.015), CFrame.new(-0.076, yTop + 0.055, zRear + 0.046), rearDotCol, Enum.Material.Neon, nil)
+		gPart("RearTritiumR", Vector3.new(0.022, 0.022, 0.015), CFrame.new(0.076, yTop + 0.055, zRear + 0.046), rearDotCol, Enum.Material.Neon, nil)
+		-- Crisp slim front blade & glowing front tritium dot at the exact same sightline Y!
+		gPart("FrontSightPost", Vector3.new(0.036, 0.085, 0.09), CFrame.new(0, yTop + 0.042, zFront), postCol, Enum.Material.Metal, nil)
+		gPart("FrontSightDot", Vector3.new(0.028, 0.028, 0.020), CFrame.new(0, yTop + 0.055, zFront + 0.046), frontDotCol, Enum.Material.Neon, nil)
+	end
+
+	-- Sleek segmented top Picatinny rail teeth
+	local function addPicatinnyRail(yTop: number, zStart: number, zEnd: number, railCol: Color3): ()
+		local len = math.abs(zEnd - zStart)
+		local midZ = (zStart + zEnd) * 0.5
+		gPart("PicatinnyBase", Vector3.new(0.15, 0.04, len), CFrame.new(0, yTop + 0.018, midZ), railCol, Enum.Material.Metal, nil)
+	end
+
+	-- Common Ergonomic Trigger Guard & Curved Metallic Trigger
+	gPart("TriggerGuardBottom", Vector3.new(0.11, 0.055, 0.38), CFrame.new(0, 0.16, -0.32), darkSteel, Enum.Material.Metal, nil)
+	gPart("TriggerGuardFront", Vector3.new(0.11, 0.24, 0.055), CFrame.new(0, 0.27, -0.49), darkSteel, Enum.Material.Metal, nil)
+	gPart("Trigger", Vector3.new(0.055, 0.19, 0.08), CFrame.new(0, 0.27, -0.30) * CFrame.Angles(math.rad(22), 0, 0), brushedSteel, Enum.Material.Metal, nil)
 
 	if weaponId == "PepperShotgun" then
-		-- Preserved Existing Pepper Shotgun Model
-		gPart("WoodStock", Vector3.new(0.32, 0.56, 1.35), CFrame.new(0, 0.28, 0.78) * CFrame.Angles(math.rad(-10), 0, 0), woodStock, Enum.Material.Wood, nil)
-		gPart("ButtPad", Vector3.new(0.34, 0.62, 0.14), CFrame.new(0, 0.18, 1.44) * CFrame.Angles(math.rad(-10), 0, 0), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("Receiver", Vector3.new(0.36, 0.48, 1.25), CFrame.new(0, 0.52, -0.38), darkSteel, Enum.Material.Metal, nil)
-		gPart("EjectionPort", Vector3.new(0.38, 0.18, 0.45), CFrame.new(0.01, 0.56, -0.45), brushedSteel, Enum.Material.Metal, nil)
-		gPart("UpperBarrel", Vector3.new(2.45, 0.24, 0.24), CFrame.new(0, 0.62, -2.15) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MagTube", Vector3.new(1.95, 0.22, 0.22), CFrame.new(0, 0.39, -1.90) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("PumpForeGrip", Vector3.new(0.42, 0.36, 0.92), CFrame.new(0, 0.38, -1.78), woodStock, Enum.Material.Wood, nil)
-		gPart("FrontBeadSight", Vector3.new(0.08, 0.14, 0.08), CFrame.new(0, 0.78, -3.25), goldTrim, Enum.Material.Metal, nil)
-		gPart("MuzzleTip", Vector3.new(0.22, 0.22, 0.12), CFrame.new(0, 0.62, -3.38), Color3.fromRGB(18, 20, 24), Enum.Material.Metal, nil)
+		-- Tactical Combat Pump Shotgun: Sculpted low walnut stock (never blocks ADS!), machined receiver & Open Ghost-Ring Sight!
+		gPart("WoodStockNeck", Vector3.new(0.22, 0.30, 0.62), CFrame.new(0, 0.34, 0.44) * CFrame.Angles(math.rad(-14), 0, 0), woodStock, Enum.Material.Wood, nil)
+		gPart("WoodStock", Vector3.new(0.24, 0.46, 0.92), CFrame.new(0, 0.22, 1.06) * CFrame.Angles(math.rad(-6), 0, 0), woodStock, Enum.Material.Wood, nil)
+		gPart("ButtPad", Vector3.new(0.25, 0.50, 0.11), CFrame.new(0, 0.19, 1.54) * CFrame.Angles(math.rad(-6), 0, 0), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("Receiver", Vector3.new(0.28, 0.42, 1.24), CFrame.new(0, 0.50, -0.38), darkSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.295, 0.15, 0.44), CFrame.new(0.01, 0.54, -0.44), chromeSilver, Enum.Material.Metal, nil)
+		gPart("UpperBarrel", Vector3.new(2.55, 0.20, 0.20), CFrame.new(0, 0.60, -2.18) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("MagTube", Vector3.new(2.05, 0.18, 0.18), CFrame.new(0, 0.39, -1.94) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("BarrelClamp", Vector3.new(0.23, 0.38, 0.16), CFrame.new(0, 0.50, -2.76), darkSteel, Enum.Material.Metal, nil)
+		gPart("PumpForeGrip", Vector3.new(0.32, 0.30, 0.94), CFrame.new(0, 0.38, -1.78), woodStock, Enum.Material.Wood, nil)
+		-- Open Ghost-Ring Iron Sight (Sightline Y = 0.77)
+		addOpenIronSights(0.71, 0.12, -3.26, darkSteel, Color3.fromRGB(110, 236, 148), Color3.fromRGB(255, 214, 72))
+		gPart("MuzzleTip", Vector3.new(0.20, 0.20, 0.10), CFrame.new(0, 0.60, -3.46), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	elseif weaponId == "TacticalSMG" then
-		-- Preserved Existing Tactical SMG Model
-		gPart("UpperReceiver", Vector3.new(0.34, 0.46, 1.35), CFrame.new(0, 0.56, -0.42), darkSteel, Enum.Material.Metal, nil)
-		gPart("GoldTrimRail", Vector3.new(0.26, 0.10, 1.28), CFrame.new(0, 0.82, -0.42), goldTrim, Enum.Material.Metal, nil)
-		gPart("ExtendedMag", Vector3.new(0.24, 1.05, 0.34), CFrame.new(0, -0.14, -0.78) * CFrame.Angles(math.rad(-14), 0, 0), darkSteel, Enum.Material.Metal, nil)
-		gPart("MagBase", Vector3.new(0.26, 0.12, 0.38), CFrame.new(0, -0.66, -0.91) * CFrame.Angles(math.rad(-14), 0, 0), goldTrim, Enum.Material.Metal, nil)
-		gPart("HoloHousing", Vector3.new(0.28, 0.30, 0.42), CFrame.new(0, 0.98, -0.35), polymerGrip, Enum.Material.Metal, nil)
-		gPart("HoloRedDot", Vector3.new(0.18, 0.18, 0.06), CFrame.new(0, 0.99, -0.35), Color3.fromRGB(255, 58, 58), Enum.Material.SmoothPlastic, nil)
-		gPart("Handguard", Vector3.new(0.36, 0.38, 0.85), CFrame.new(0, 0.52, -1.48), polymerGrip, Enum.Material.Metal, nil)
-		gPart("VerticalForeGrip", Vector3.new(0.22, 0.55, 0.24), CFrame.new(0, 0.12, -1.48), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("SuppressorBarrel", Vector3.new(1.05, 0.28, 0.28), CFrame.new(0, 0.54, -2.35) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("StockStrut", Vector3.new(0.16, 0.18, 0.95), CFrame.new(0, 0.52, 0.72), darkSteel, Enum.Material.Metal, nil)
-		gPart("StockButt", Vector3.new(0.28, 0.62, 0.16), CFrame.new(0, 0.42, 1.18), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("MuzzleTip", Vector3.new(0.22, 0.22, 0.12), CFrame.new(0, 0.54, -2.88), Color3.fromRGB(18, 20, 24), Enum.Material.Metal, nil)
+		-- Sleek MPX-Style Tactical SMG: Compact rail receiver, wire collapsible stock, gold accents & Open Hollow Red-Dot!
+		gPart("UpperReceiver", Vector3.new(0.26, 0.40, 1.32), CFrame.new(0, 0.54, -0.42), darkSteel, Enum.Material.Metal, nil)
+		gPart("LowerReceiver", Vector3.new(0.24, 0.22, 0.92), CFrame.new(0, 0.34, -0.44), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("EjectionPort", Vector3.new(0.275, 0.13, 0.34), CFrame.new(0.01, 0.57, -0.46), chromeSilver, Enum.Material.Metal, nil)
+		gPart("ChargingHandle", Vector3.new(0.14, 0.08, 0.14), CFrame.new(0, 0.68, 0.26), brushedSteel, Enum.Material.Metal, nil)
+		addPicatinnyRail(0.74, 0.20, -1.86, goldTrim)
+		gPart("ExtendedMag", Vector3.new(0.18, 1.02, 0.28), CFrame.new(0, -0.14, -0.78) * CFrame.Angles(math.rad(-14), 0, 0), darkSteel, Enum.Material.Metal, nil)
+		gPart("MagBase", Vector3.new(0.21, 0.10, 0.32), CFrame.new(0, -0.64, -0.90) * CFrame.Angles(math.rad(-14), 0, 0), goldTrim, Enum.Material.Metal, nil)
+		gPart("Handguard", Vector3.new(0.27, 0.34, 0.90), CFrame.new(0, 0.52, -1.50), polymerGrip, Enum.Material.Metal, nil)
+		gPart("HandguardVentL", Vector3.new(0.04, 0.10, 0.72), CFrame.new(-0.14, 0.52, -1.50), goldTrim, Enum.Material.Metal, nil)
+		gPart("HandguardVentR", Vector3.new(0.04, 0.10, 0.72), CFrame.new(0.14, 0.52, -1.50), goldTrim, Enum.Material.Metal, nil)
+		gPart("VerticalForeGrip", Vector3.new(0.18, 0.50, 0.20), CFrame.new(0, 0.14, -1.50), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("SuppressorBarrel", Vector3.new(1.08, 0.23, 0.23), CFrame.new(0, 0.54, -2.38) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("StockRailL", Vector3.new(0.05, 0.06, 0.88), CFrame.new(-0.10, 0.44, 0.68), darkSteel, Enum.Material.Metal, nil)
+		gPart("StockRailR", Vector3.new(0.05, 0.06, 0.88), CFrame.new(0.10, 0.44, 0.68), darkSteel, Enum.Material.Metal, nil)
+		gPart("StockButt", Vector3.new(0.22, 0.48, 0.12), CFrame.new(0, 0.36, 1.12), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		-- Open Hollow Holographic Sight (Sightline Y = 0.78 + 0.145 = 0.925!)
+		addOpenHoloSight(-0.42, 0.78, darkSteel, Color3.fromRGB(255, 68, 72))
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.54, -2.92), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	elseif weaponId == "SilencedDeagle" then
-		-- Enforcer Heavy Pistol: Brushed chrome heavy slide, ventilated rail, tactical suppressor & laser unit
-		gPart("MagBasePlate", Vector3.new(0.32, 0.12, 0.48), CFrame.new(0, -0.49, 0.02), chromeSilver, Enum.Material.Metal, nil)
-		gPart("LowerFrame", Vector3.new(0.30, 0.25, 1.62), CFrame.new(0, 0.43, -0.56), darkSteel, Enum.Material.Metal, nil)
-		gPart("HeavySlide", Vector3.new(0.34, 0.36, 1.72), CFrame.new(0, 0.68, -0.58), chromeSilver, Enum.Material.Metal, nil)
-		gPart("EjectionPort", Vector3.new(0.35, 0.16, 0.42), CFrame.new(0.01, 0.72, -0.35), darkSteel, Enum.Material.Metal, nil)
-		gPart("UnderLaser", Vector3.new(0.24, 0.16, 0.54), CFrame.new(0, 0.26, -1.04), polymerGrip, Enum.Material.Metal, nil)
-		gPart("Suppressor", Vector3.new(0.95, 0.24, 0.24), CFrame.new(0, 0.66, -1.88) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("FrontSight", Vector3.new(0.08, 0.11, 0.10), CFrame.new(0, 0.90, -1.34), Color3.fromRGB(58, 178, 255), Enum.Material.Neon, nil)
-		gPart("MuzzleTip", Vector3.new(0.20, 0.20, 0.10), CFrame.new(0, 0.66, -2.38), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
+		-- Enforcer Heavy Pistol: Sculpted brushed chrome slide, serrations, under-laser, cylindrical suppressor & Open U-Notch Tritium Sights!
+		gPart("MagBasePlate", Vector3.new(0.25, 0.10, 0.40), CFrame.new(0, -0.44, 0.02), chromeSilver, Enum.Material.Metal, nil)
+		gPart("LowerFrame", Vector3.new(0.23, 0.21, 1.56), CFrame.new(0, 0.42, -0.54), darkSteel, Enum.Material.Metal, nil)
+		gPart("HeavySlide", Vector3.new(0.25, 0.30, 1.66), CFrame.new(0, 0.64, -0.56), chromeSilver, Enum.Material.Metal, nil)
+		gPart("SlideTopBevel", Vector3.new(0.19, 0.04, 1.62), CFrame.new(0, 0.80, -0.56), brushedSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.26, 0.14, 0.38), CFrame.new(0.01, 0.68, -0.34), darkSteel, Enum.Material.Metal, nil)
+		gPart("Hammer", Vector3.new(0.08, 0.14, 0.12), CFrame.new(0, 0.64, 0.28) * CFrame.Angles(math.rad(-24), 0, 0), darkSteel, Enum.Material.Metal, nil)
+		gPart("UnderLaser", Vector3.new(0.19, 0.14, 0.52), CFrame.new(0, 0.26, -1.02), polymerGrip, Enum.Material.Metal, nil)
+		gPart("Suppressor", Vector3.new(0.98, 0.21, 0.21), CFrame.new(0, 0.63, -1.86) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
+		-- Open Split U-Notch Cyan Tritium Iron Sights (Sightline Y = 0.82 + 0.055 = 0.875)
+		addOpenIronSights(0.82, 0.20, -1.32, darkSteel, Color3.fromRGB(100, 212, 255), Color3.fromRGB(58, 206, 255))
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.08), CFrame.new(0, 0.63, -2.36), Color3.fromRGB(14, 16, 20), Enum.Material.Metal, nil)
 	elseif weaponId == "AutoCombatShotgun" then
-		-- Breacher Combat Shotgun: Matte black tactical frame, heat-shield barrel, extended 8-shell tube & rail optic
-		gPart("TacStock", Vector3.new(0.34, 0.60, 1.30), CFrame.new(0, 0.34, 0.80), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("Receiver", Vector3.new(0.40, 0.54, 1.40), CFrame.new(0, 0.54, -0.42), darkSteel, Enum.Material.Metal, nil)
-		gPart("TopRail", Vector3.new(0.24, 0.08, 1.35), CFrame.new(0, 0.84, -0.48), brushedSteel, Enum.Material.Metal, nil)
-		gPart("ReflexOptic", Vector3.new(0.28, 0.26, 0.40), CFrame.new(0, 0.99, -0.32), polymerGrip, Enum.Material.Metal, nil)
-		gPart("HeatShield", Vector3.new(0.34, 0.28, 1.95), CFrame.new(0, 0.64, -2.02), darkSteel, Enum.Material.Metal, nil)
-		gPart("ExtendedTube", Vector3.new(2.25, 0.26, 0.26), CFrame.new(0, 0.38, -2.05) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("RibbedPump", Vector3.new(0.46, 0.38, 1.05), CFrame.new(0, 0.38, -1.78), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("VioletStripe", Vector3.new(0.42, 0.10, 0.85), CFrame.new(0, 0.56, -0.45), Color3.fromRGB(168, 74, 236), Enum.Material.Metal, nil)
-		gPart("MuzzleTip", Vector3.new(0.28, 0.28, 0.14), CFrame.new(0, 0.64, -3.22), Color3.fromRGB(18, 20, 24), Enum.Material.Metal, nil)
+		-- Breacher Combat Shotgun: Matte tactical frame, ventilated heat-shield, violet trim & Open Hollow Reflex Optic!
+		gPart("BufferNeck", Vector3.new(0.18, 0.22, 0.72), CFrame.new(0, 0.42, 0.54), darkSteel, Enum.Material.Metal, nil)
+		gPart("TacStock", Vector3.new(0.24, 0.52, 0.56), CFrame.new(0, 0.34, 1.06), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("Receiver", Vector3.new(0.30, 0.44, 1.38), CFrame.new(0, 0.52, -0.42), darkSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.315, 0.15, 0.46), CFrame.new(0.01, 0.56, -0.44), brushedSteel, Enum.Material.Metal, nil)
+		addPicatinnyRail(0.74, 0.18, -1.24, brushedSteel)
+		gPart("HeatShield", Vector3.new(0.27, 0.24, 1.98), CFrame.new(0, 0.62, -2.02), darkSteel, Enum.Material.Metal, nil)
+		gPart("ExtendedTube", Vector3.new(2.28, 0.21, 0.21), CFrame.new(0, 0.38, -2.06) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("RibbedPump", Vector3.new(0.34, 0.30, 1.04), CFrame.new(0, 0.38, -1.78), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("VioletStripe", Vector3.new(0.315, 0.08, 0.92), CFrame.new(0, 0.54, -0.46), Color3.fromRGB(168, 74, 236), Enum.Material.Metal, nil)
+		-- Open Hollow Reflex Optic (Sightline Y = 0.78 + 0.145 = 0.925!)
+		addOpenHoloSight(-0.36, 0.78, darkSteel, Color3.fromRGB(204, 108, 255))
+		gPart("MuzzleTip", Vector3.new(0.24, 0.24, 0.12), CFrame.new(0, 0.62, -3.22), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	elseif weaponId == "SyndicateCarbine" then
-		-- Syndicate 5.56 Carbine: Full tactical AR receiver, rail handguard, curved 5.56 mag, buffer stock & red-dot
-		gPart("BufferTube", Vector3.new(0.95, 0.24, 0.24), CFrame.new(0, 0.56, 0.68) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("CarbineStock", Vector3.new(0.32, 0.72, 0.56), CFrame.new(0, 0.44, 1.18), oliveTactical, Enum.Material.SmoothPlastic, nil)
-		gPart("UpperReceiver", Vector3.new(0.36, 0.50, 1.48), CFrame.new(0, 0.56, -0.46), darkSteel, Enum.Material.Metal, nil)
-		gPart("RifleMag", Vector3.new(0.24, 1.10, 0.42), CFrame.new(0, -0.18, -0.84) * CFrame.Angles(math.rad(-16), 0, 0), polymerGrip, Enum.Material.Metal, nil)
-		gPart("RailHandguard", Vector3.new(0.38, 0.42, 1.38), CFrame.new(0, 0.56, -1.84), oliveTactical, Enum.Material.Metal, nil)
-		gPart("AngledGrip", Vector3.new(0.22, 0.42, 0.34), CFrame.new(0, 0.22, -1.78) * CFrame.Angles(math.rad(24), 0, 0), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("AcogScope", Vector3.new(0.68, 0.30, 0.30), CFrame.new(0, 0.96, -0.42) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("Barrel", Vector3.new(1.15, 0.20, 0.20), CFrame.new(0, 0.58, -3.02) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MuzzleTip", Vector3.new(0.24, 0.24, 0.16), CFrame.new(0, 0.58, -3.62), darkSteel, Enum.Material.Metal, nil)
+		-- Syndicate 5.56 Carbine (M4/HK416 Combat Arena Silhouette): Slim receiver, M-LOK rail, collapsible stock & Open Reflex Sight!
+		gPart("BufferTube", Vector3.new(0.92, 0.19, 0.19), CFrame.new(0, 0.50, 0.66) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("CarbineStock", Vector3.new(0.22, 0.52, 0.46), CFrame.new(0, 0.38, 1.12), oliveTactical, Enum.Material.SmoothPlastic, nil)
+		gPart("StockPad", Vector3.new(0.23, 0.54, 0.08), CFrame.new(0, 0.38, 1.36), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("UpperReceiver", Vector3.new(0.27, 0.42, 1.44), CFrame.new(0, 0.54, -0.46), darkSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.285, 0.14, 0.42), CFrame.new(0.01, 0.58, -0.50), chromeSilver, Enum.Material.Metal, nil)
+		gPart("ChargingHandle", Vector3.new(0.18, 0.07, 0.12), CFrame.new(0, 0.68, 0.28), brushedSteel, Enum.Material.Metal, nil)
+		addPicatinnyRail(0.75, 0.22, -2.48, darkSteel)
+		gPart("RifleMag", Vector3.new(0.19, 1.04, 0.36), CFrame.new(0, -0.18, -0.84) * CFrame.Angles(math.rad(-16), 0, 0), polymerGrip, Enum.Material.Metal, nil)
+		gPart("MagFloorplate", Vector3.new(0.21, 0.08, 0.38), CFrame.new(0, -0.70, -0.98) * CFrame.Angles(math.rad(-16), 0, 0), oliveTactical, Enum.Material.SmoothPlastic, nil)
+		gPart("RailHandguard", Vector3.new(0.29, 0.36, 1.42), CFrame.new(0, 0.54, -1.86), oliveTactical, Enum.Material.Metal, nil)
+		gPart("GasBlock", Vector3.new(0.18, 0.24, 0.22), CFrame.new(0, 0.60, -2.62), darkSteel, Enum.Material.Metal, nil)
+		gPart("AngledGrip", Vector3.new(0.18, 0.34, 0.36), CFrame.new(0, 0.25, -1.78) * CFrame.Angles(math.rad(28), 0, 0), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("Barrel", Vector3.new(1.18, 0.16, 0.16), CFrame.new(0, 0.56, -3.04) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("FlashHider", Vector3.new(0.22, 0.22, 0.28), CFrame.new(0, 0.56, -3.62), darkSteel, Enum.Material.Metal, nil)
+		-- Open Hollow Tactical Holographic Sight (Sightline Y = 0.79 + 0.145 = 0.935!)
+		addOpenHoloSight(-0.44, 0.79, darkSteel, Color3.fromRGB(68, 255, 134))
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.56, -3.76), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	elseif weaponId == "ShadowSniper" then
-		-- Shadow .308 Sniper: Long precision chassis, high-magnification scope, bolt handle, fluted barrel & muzzle brake
-		gPart("SniperStock", Vector3.new(0.34, 0.68, 1.45), CFrame.new(0, 0.40, 0.92), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("CheekRiser", Vector3.new(0.36, 0.22, 0.72), CFrame.new(0, 0.78, 0.84), darkSteel, Enum.Material.SmoothPlastic, nil)
-		gPart("ChassisBody", Vector3.new(0.38, 0.48, 2.25), CFrame.new(0, 0.54, -0.82), darkSteel, Enum.Material.Metal, nil)
-		gPart("BoxMag", Vector3.new(0.26, 0.65, 0.48), CFrame.new(0, 0.04, -0.78), brushedSteel, Enum.Material.Metal, nil)
-		gPart("BoltKnob", Vector3.new(0.36, 0.12, 0.12), CFrame.new(0.28, 0.62, -0.18), chromeSilver, Enum.Material.Metal, nil)
-		gPart("ScopeTube", Vector3.new(1.48, 0.26, 0.26), CFrame.new(0, 1.02, -0.62) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("ScopeLens", Vector3.new(0.32, 0.34, 0.34), CFrame.new(0, 1.02, -1.40) * CFrame.Angles(0, math.rad(90), 0), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("LongBarrel", Vector3.new(2.25, 0.22, 0.22), CFrame.new(0, 0.60, -2.98) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MuzzleBrake", Vector3.new(0.32, 0.28, 0.38), CFrame.new(0, 0.60, -4.18), darkSteel, Enum.Material.Metal, nil)
-		gPart("MuzzleTip", Vector3.new(0.22, 0.22, 0.12), CFrame.new(0, 0.60, -4.40), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
+		-- Shadow .308 Precision Sniper: Skeletonized chassis, fluted barrel, multi-port brake & detailed dual-ring sniper optic!
+		gPart("SniperStockFrame", Vector3.new(0.22, 0.18, 1.38), CFrame.new(0, 0.48, 0.88), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("SniperStockStrut", Vector3.new(0.20, 0.14, 1.15), CFrame.new(0, 0.20, 0.88) * CFrame.Angles(math.rad(-10), 0, 0), darkSteel, Enum.Material.Metal, nil)
+		gPart("SniperButtPad", Vector3.new(0.24, 0.56, 0.14), CFrame.new(0, 0.34, 1.54), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("CheekRiser", Vector3.new(0.26, 0.14, 0.62), CFrame.new(0, 0.62, 0.90), darkSteel, Enum.Material.SmoothPlastic, nil)
+		gPart("ChassisBody", Vector3.new(0.28, 0.42, 2.26), CFrame.new(0, 0.52, -0.82), darkSteel, Enum.Material.Metal, nil)
+		addPicatinnyRail(0.73, 0.20, -1.85, darkSteel)
+		gPart("BoxMag", Vector3.new(0.22, 0.62, 0.44), CFrame.new(0, 0.04, -0.78), brushedSteel, Enum.Material.Metal, nil)
+		gPart("BoltKnob", Vector3.new(0.32, 0.10, 0.10), CFrame.new(0.24, 0.60, -0.18), chromeSilver, Enum.Material.Metal, nil)
+		gPart("ScopeRingRear", Vector3.new(0.24, 0.26, 0.12), CFrame.new(0, 0.86, -0.28), darkSteel, Enum.Material.Metal, nil)
+		gPart("ScopeRingFront", Vector3.new(0.24, 0.26, 0.12), CFrame.new(0, 0.86, -0.96), darkSteel, Enum.Material.Metal, nil)
+		gPart("ScopeTube", Vector3.new(1.48, 0.22, 0.22), CFrame.new(0, 0.98, -0.62) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("ScopeLens", Vector3.new(0.28, 0.30, 0.30), CFrame.new(0, 0.98, -1.40) * CFrame.Angles(0, math.rad(90), 0), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("LongBarrel", Vector3.new(2.28, 0.18, 0.18), CFrame.new(0, 0.58, -3.00) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("MuzzleBrake", Vector3.new(0.28, 0.24, 0.38), CFrame.new(0, 0.58, -4.22), darkSteel, Enum.Material.Metal, nil)
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.58, -4.44), Color3.fromRGB(14, 16, 20), Enum.Material.Metal, nil)
 	elseif weaponId == "GoldenEmperorPistol" then
-		-- Mythic 24K Gold Precision Pistol with Ivory Grip & Gold Compensator
-		gPart("MagBasePlate", Vector3.new(0.32, 0.12, 0.48), CFrame.new(0, -0.49, 0.02), goldTrim, Enum.Material.Metal, nil)
-		gPart("LowerFrame", Vector3.new(0.30, 0.24, 1.48), CFrame.new(0, 0.42, -0.50), darkSteel, Enum.Material.Metal, nil)
-		gPart("GoldSlide", Vector3.new(0.32, 0.34, 1.58), CFrame.new(0, 0.66, -0.52), goldTrim, Enum.Material.Metal, nil)
-		gPart("Compensator", Vector3.new(0.32, 0.32, 0.38), CFrame.new(0, 0.66, -1.46), goldTrim, Enum.Material.Metal, nil)
-		gPart("FrontSight", Vector3.new(0.09, 0.11, 0.11), CFrame.new(0, 0.88, -1.48), Color3.fromRGB(255, 226, 94), Enum.Material.Neon, nil)
-		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.66, -1.68), Color3.fromRGB(22, 20, 18), Enum.Material.Metal, nil)
+		-- Mythic 24K Gold Precision Pistol: Ivory grip, sculpted 24K gold slide, vented compensator & Open U-Notch Gold Tritium Sights!
+		gPart("MagBasePlate", Vector3.new(0.25, 0.10, 0.40), CFrame.new(0, -0.44, 0.02), goldTrim, Enum.Material.Metal, nil)
+		gPart("LowerFrame", Vector3.new(0.23, 0.20, 1.44), CFrame.new(0, 0.41, -0.48), darkSteel, Enum.Material.Metal, nil)
+		gPart("GoldSlide", Vector3.new(0.25, 0.28, 1.54), CFrame.new(0, 0.62, -0.50), goldTrim, Enum.Material.Metal, nil)
+		gPart("SlideAccent", Vector3.new(0.26, 0.06, 1.18), CFrame.new(0, 0.62, -0.56), darkSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.26, 0.12, 0.34), CFrame.new(0.01, 0.66, -0.32), chromeSilver, Enum.Material.Metal, nil)
+		gPart("Compensator", Vector3.new(0.24, 0.26, 0.36), CFrame.new(0, 0.62, -1.42), goldTrim, Enum.Material.Metal, nil)
+		gPart("CompPort", Vector3.new(0.14, 0.06, 0.20), CFrame.new(0, 0.74, -1.42), darkSteel, Enum.Material.Metal, nil)
+		-- Open Split U-Notch Tritium Iron Sights (Sightline Y = 0.76 + 0.055 = 0.815)
+		addOpenIronSights(0.76, 0.18, -1.50, darkSteel, Color3.fromRGB(255, 224, 102), Color3.fromRGB(255, 238, 128))
+		gPart("MuzzleTip", Vector3.new(0.16, 0.16, 0.08), CFrame.new(0, 0.62, -1.62), Color3.fromRGB(22, 20, 18), Enum.Material.Metal, nil)
 	elseif weaponId == "MafiaKnife" then
 		-- Concealed Stiletto Mafia Knife (no trigger guard; realistic stiletto silhouette)
 		for _, ch in ipairs(tool:GetChildren()) do
@@ -805,7 +893,6 @@ local function buildGunTool(weaponId: string): Tool
 			end
 		end
 		handle.Size = Vector3.new(0.24, 0.88, 0.28)
-		-- Natural fist grip: blade (+Y) rises cleanly upward/forward out of the thumb side of the hand
 		tool.Grip = CFrame.new(0, 0.04, 0) * CFrame.Angles(math.rad(-14), 0, 0)
 		gPart("BrassBolster", Vector3.new(0.32, 0.14, 0.34), CFrame.new(0, 0.48, 0), goldTrim, Enum.Material.Metal, nil)
 		gPart("PommelCap", Vector3.new(0.26, 0.12, 0.30), CFrame.new(0, -0.48, 0), darkSteel, Enum.Material.Metal, nil)
@@ -820,7 +907,6 @@ local function buildGunTool(weaponId: string): Tool
 			end
 		end
 		handle.Size = Vector3.new(0.24, 1.35, 0.28)
-		-- Authentic two-handed kenjutsu upper-tsuka grip right below the Tsuba guard (blade extends cleanly forward-upward!)
 		tool.Grip = CFrame.new(0, 0.24, 0) * CFrame.Angles(math.rad(-10), 0, 0)
 		gPart("SilkWrapBand", Vector3.new(0.26, 0.22, 0.30), CFrame.new(0, 0.15, 0), Color3.fromRGB(142, 26, 34), Enum.Material.Fabric, nil)
 		gPart("PommelKashira", Vector3.new(0.28, 0.14, 0.32), CFrame.new(0, -0.72, 0), goldTrim, Enum.Material.Metal, nil)
@@ -830,48 +916,70 @@ local function buildGunTool(weaponId: string): Tool
 		gPart("KatanaBladeUpper", Vector3.new(0.06, 1.85, 0.20), CFrame.new(0, 4.18, -0.14) * CFrame.Angles(math.rad(-6), 0, 0), brushedSteel, Enum.Material.Metal, nil)
 		gPart("MuzzleTip", Vector3.new(0.06, 0.35, 0.14), CFrame.new(0, 5.18, -0.26) * CFrame.Angles(math.rad(-10), 0, 0), chromeSilver, Enum.Material.Metal, nil)
 	elseif weaponId == "SyndicateTommyDrum" then
-		-- Heavy 50-Round Mafia Drum Submachine Gun
-		gPart("WoodStock", Vector3.new(0.32, 0.62, 1.42), CFrame.new(0, 0.34, 0.86) * CFrame.Angles(math.rad(-8), 0, 0), woodStock, Enum.Material.Wood, nil)
-		gPart("Receiver", Vector3.new(0.38, 0.48, 1.56), CFrame.new(0, 0.58, -0.48), darkSteel, Enum.Material.Metal, nil)
-		gPart("DrumMag", Vector3.new(0.42, 1.05, 1.05), CFrame.new(0, 0.02, -0.82), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("DrumCenter", Vector3.new(0.46, 0.34, 0.34), CFrame.new(0, 0.02, -0.82), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("WoodForegrip", Vector3.new(0.26, 0.66, 0.30), CFrame.new(0, 0.16, -1.68), woodStock, Enum.Material.Wood, nil)
-		gPart("FinnedBarrel", Vector3.new(1.65, 0.24, 0.24), CFrame.new(0, 0.60, -2.06) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("CuttsCompensator", Vector3.new(0.26, 0.28, 0.36), CFrame.new(0, 0.60, -2.98), darkSteel, Enum.Material.Metal, nil)
-		gPart("MuzzleTip", Vector3.new(0.22, 0.22, 0.12), CFrame.new(0, 0.60, -3.22), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
+		-- Heavy 50-Round Mafia Drum SMG: Slim walnut stock, blued-steel receiver, gold drum hub & Open Iron Sights!
+		gPart("WoodStock", Vector3.new(0.24, 0.48, 1.32), CFrame.new(0, 0.26, 0.84) * CFrame.Angles(math.rad(-10), 0, 0), woodStock, Enum.Material.Wood, nil)
+		gPart("ButtPlate", Vector3.new(0.25, 0.50, 0.08), CFrame.new(0, 0.18, 1.50) * CFrame.Angles(math.rad(-10), 0, 0), darkSteel, Enum.Material.Metal, nil)
+		gPart("Receiver", Vector3.new(0.28, 0.42, 1.54), CFrame.new(0, 0.54, -0.48), darkSteel, Enum.Material.Metal, nil)
+		gPart("BoltKnob", Vector3.new(0.10, 0.08, 0.12), CFrame.new(0.16, 0.62, -0.28), goldTrim, Enum.Material.Metal, nil)
+		gPart("DrumMag", Vector3.new(0.38, 0.98, 0.98), CFrame.new(0, 0.02, -0.82), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("DrumCenter", Vector3.new(0.42, 0.32, 0.32), CFrame.new(0, 0.02, -0.82), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("WoodForegrip", Vector3.new(0.22, 0.60, 0.26), CFrame.new(0, 0.16, -1.68), woodStock, Enum.Material.Wood, nil)
+		gPart("FinnedBarrel", Vector3.new(1.66, 0.20, 0.20), CFrame.new(0, 0.58, -2.06) * CFrame.Angles(0, math.rad(90), 0), brushedSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("CuttsCompensator", Vector3.new(0.22, 0.24, 0.34), CFrame.new(0, 0.58, -2.98), darkSteel, Enum.Material.Metal, nil)
+		-- Open Split U-Notch Iron Sight (Sightline Y = 0.75 + 0.055 = 0.805)
+		addOpenIronSights(0.75, 0.16, -2.96, darkSteel, Color3.fromRGB(255, 224, 102), Color3.fromRGB(255, 214, 72))
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.58, -3.20), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	elseif weaponId == "PhantomAssassinRifle" then
 		-- Integrally Suppressed Anti-Armor Assassin Marksman Rifle
-		gPart("AssassinStock", Vector3.new(0.34, 0.68, 1.48), CFrame.new(0, 0.42, 0.94), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("ChassisBody", Vector3.new(0.38, 0.50, 2.30), CFrame.new(0, 0.54, -0.84), Color3.fromRGB(24, 26, 32), Enum.Material.Metal, nil)
-		gPart("OxbloodStripe", Vector3.new(0.40, 0.10, 1.65), CFrame.new(0, 0.62, -0.78), Color3.fromRGB(142, 26, 34), Enum.Material.Metal, nil)
-		gPart("BoxMag", Vector3.new(0.26, 0.68, 0.50), CFrame.new(0, 0.04, -0.80), darkSteel, Enum.Material.Metal, nil)
-		gPart("ScopeTube", Vector3.new(1.55, 0.28, 0.28), CFrame.new(0, 1.04, -0.62) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("SuppressedBarrel", Vector3.new(2.55, 0.30, 0.30), CFrame.new(0, 0.60, -3.15) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MuzzleTip", Vector3.new(0.24, 0.24, 0.14), CFrame.new(0, 0.60, -4.48), Color3.fromRGB(14, 16, 20), Enum.Material.Metal, nil)
+		gPart("AssassinStockFrame", Vector3.new(0.22, 0.18, 1.40), CFrame.new(0, 0.48, 0.90), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("AssassinStockStrut", Vector3.new(0.20, 0.14, 1.16), CFrame.new(0, 0.20, 0.90) * CFrame.Angles(math.rad(-10), 0, 0), darkSteel, Enum.Material.Metal, nil)
+		gPart("AssassinButt", Vector3.new(0.24, 0.56, 0.14), CFrame.new(0, 0.34, 1.56), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("ChassisBody", Vector3.new(0.28, 0.42, 2.30), CFrame.new(0, 0.52, -0.84), Color3.fromRGB(24, 26, 32), Enum.Material.Metal, nil)
+		gPart("OxbloodStripe", Vector3.new(0.295, 0.09, 1.65), CFrame.new(0, 0.58, -0.78), Color3.fromRGB(168, 28, 40), Enum.Material.Metal, nil)
+		gPart("BoxMag", Vector3.new(0.22, 0.64, 0.46), CFrame.new(0, 0.04, -0.80), darkSteel, Enum.Material.Metal, nil)
+		gPart("ScopeRingRear", Vector3.new(0.24, 0.26, 0.12), CFrame.new(0, 0.86, -0.28), darkSteel, Enum.Material.Metal, nil)
+		gPart("ScopeRingFront", Vector3.new(0.24, 0.26, 0.12), CFrame.new(0, 0.86, -0.96), darkSteel, Enum.Material.Metal, nil)
+		gPart("ScopeTube", Vector3.new(1.55, 0.24, 0.24), CFrame.new(0, 0.98, -0.62) * CFrame.Angles(0, math.rad(90), 0), polymerGrip, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("ScopeLens", Vector3.new(0.26, 0.30, 0.30), CFrame.new(0, 0.98, -1.42) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(218, 42, 56), Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("SuppressedBarrel", Vector3.new(2.55, 0.24, 0.24), CFrame.new(0, 0.58, -3.15) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("MuzzleTip", Vector3.new(0.20, 0.20, 0.10), CFrame.new(0, 0.58, -4.46), Color3.fromRGB(14, 16, 20), Enum.Material.Metal, nil)
 	elseif weaponId == "CrimsonDragonAR" then
-		-- Mythic Crimson-Gold 5.56mm Custom Assault Rifle
-		gPart("BufferTube", Vector3.new(0.95, 0.24, 0.24), CFrame.new(0, 0.56, 0.68) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("DragonStock", Vector3.new(0.34, 0.72, 0.58), CFrame.new(0, 0.44, 1.18), crimsonAccent, Enum.Material.Metal, nil)
-		gPart("UpperReceiver", Vector3.new(0.38, 0.52, 1.52), CFrame.new(0, 0.56, -0.46), darkSteel, Enum.Material.Metal, nil)
-		gPart("CrimsonAccent", Vector3.new(0.40, 0.16, 1.42), CFrame.new(0, 0.68, -0.48), crimsonAccent, Enum.Material.Metal, nil)
-		gPart("ExtendedDragonMag", Vector3.new(0.24, 1.24, 0.44), CFrame.new(0, -0.22, -0.84) * CFrame.Angles(math.rad(-16), 0, 0), crimsonAccent, Enum.Material.Metal, nil)
-		gPart("GoldMagBase", Vector3.new(0.28, 0.14, 0.48), CFrame.new(0, -0.84, -1.02) * CFrame.Angles(math.rad(-16), 0, 0), goldTrim, Enum.Material.Metal, nil)
-		gPart("RailHandguard", Vector3.new(0.40, 0.44, 1.45), CFrame.new(0, 0.56, -1.86), darkSteel, Enum.Material.Metal, nil)
-		gPart("GoldTrimRail", Vector3.new(0.26, 0.10, 2.55), CFrame.new(0, 0.84, -1.16), goldTrim, Enum.Material.Metal, nil)
-		gPart("HoloOptic", Vector3.new(0.30, 0.30, 0.46), CFrame.new(0, 1.00, -0.38), polymerGrip, Enum.Material.Metal, nil)
-		gPart("CrimsonDot", Vector3.new(0.16, 0.16, 0.08), CFrame.new(0, 1.01, -0.38), Color3.fromRGB(255, 68, 86), Enum.Material.Neon, nil)
-		gPart("Barrel", Vector3.new(1.22, 0.22, 0.22), CFrame.new(0, 0.58, -3.08) * CFrame.Angles(0, math.rad(90), 0), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MuzzleTip", Vector3.new(0.26, 0.26, 0.16), CFrame.new(0, 0.58, -3.72), Color3.fromRGB(18, 20, 24), Enum.Material.Metal, nil)
+		-- Mythic Crimson-Gold 5.56mm Custom Assault Rifle (Sleek Combat Arena Design + TRUE See-Through Crimson Holo Optic!)
+		-- Low-profile buffer tube & sleek minimalist stock (NEVER blocks your ADS view!)
+		gPart("BufferTube", Vector3.new(0.88, 0.17, 0.17), CFrame.new(0, 0.48, 0.62) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("DragonStock", Vector3.new(0.21, 0.46, 0.42), CFrame.new(0, 0.34, 1.04), crimsonAccent, Enum.Material.Metal, nil)
+		gPart("DragonStockPad", Vector3.new(0.22, 0.48, 0.08), CFrame.new(0, 0.34, 1.26), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		-- Sleek tapered upper & lower tactical receivers with chrome bolt & crimson bevel trim
+		gPart("UpperReceiver", Vector3.new(0.27, 0.42, 1.48), CFrame.new(0, 0.54, -0.46), darkSteel, Enum.Material.Metal, nil)
+		gPart("CrimsonAccent", Vector3.new(0.288, 0.12, 1.38), CFrame.new(0, 0.62, -0.48), crimsonAccent, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.292, 0.13, 0.40), CFrame.new(0.01, 0.56, -0.52), chromeSilver, Enum.Material.Metal, nil)
+		gPart("ChargingHandle", Vector3.new(0.18, 0.065, 0.12), CFrame.new(0, 0.67, 0.28), goldTrim, Enum.Material.Metal, nil)
+		-- Curved Crimson Dragon extended 5.56 magazine with 24K gold baseplate
+		gPart("ExtendedDragonMag", Vector3.new(0.19, 1.18, 0.38), CFrame.new(0, -0.22, -0.84) * CFrame.Angles(math.rad(-16), 0, 0), crimsonAccent, Enum.Material.Metal, nil)
+		gPart("GoldMagBase", Vector3.new(0.22, 0.12, 0.42), CFrame.new(0, -0.80, -1.00) * CFrame.Angles(math.rad(-16), 0, 0), goldTrim, Enum.Material.Metal, nil)
+		-- Ventilated M-LOK Handguard + Gold Side Strips + Angled Foregrip + Top Gold Picatinny Rail
+		gPart("RailHandguard", Vector3.new(0.29, 0.36, 1.48), CFrame.new(0, 0.54, -1.88), darkSteel, Enum.Material.Metal, nil)
+		gPart("HandguardGoldL", Vector3.new(0.035, 0.08, 1.22), CFrame.new(-0.15, 0.54, -1.88), goldTrim, Enum.Material.Metal, nil)
+		gPart("HandguardGoldR", Vector3.new(0.035, 0.08, 1.22), CFrame.new(0.15, 0.54, -1.88), goldTrim, Enum.Material.Metal, nil)
+		gPart("AngledForegrip", Vector3.new(0.18, 0.30, 0.38), CFrame.new(0, 0.26, -1.82) * CFrame.Angles(math.rad(28), 0, 0), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		addPicatinnyRail(0.75, 0.22, -2.56, goldTrim)
+		-- TRUE Crystal-Clear Hollow Crimson-Dot Holographic Sight (Sightline Y = 0.79 + 0.145 = 0.935!)
+		addOpenHoloSight(-0.44, 0.79, darkSteel, Color3.fromRGB(255, 62, 78))
+		-- Fluted 24K Gold Barrel + Multi-Port Black Compensator!
+		gPart("Barrel", Vector3.new(1.18, 0.17, 0.17), CFrame.new(0, 0.56, -3.10) * CFrame.Angles(0, math.rad(90), 0), goldTrim, Enum.Material.Metal, Enum.PartType.Cylinder)
+		gPart("Compensator", Vector3.new(0.24, 0.22, 0.32), CFrame.new(0, 0.56, -3.68), darkSteel, Enum.Material.Metal, nil)
+		gPart("MuzzleTip", Vector3.new(0.18, 0.18, 0.10), CFrame.new(0, 0.56, -3.84), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
 	else
-		-- Preserved Existing Street Pistol Model
-		gPart("MagBasePlate", Vector3.new(0.30, 0.10, 0.46), CFrame.new(0, -0.48, 0.02), darkSteel, Enum.Material.Metal, nil)
-		gPart("LowerFrame", Vector3.new(0.28, 0.22, 1.38), CFrame.new(0, 0.42, -0.45), polymerGrip, Enum.Material.SmoothPlastic, nil)
-		gPart("Slide", Vector3.new(0.30, 0.30, 1.46), CFrame.new(0, 0.64, -0.46), brushedSteel, Enum.Material.Metal, nil)
-		gPart("EjectionPort", Vector3.new(0.31, 0.14, 0.36), CFrame.new(0.01, 0.68, -0.35), darkSteel, Enum.Material.Metal, nil)
-		gPart("RearSight", Vector3.new(0.24, 0.09, 0.12), CFrame.new(0, 0.82, 0.18), darkSteel, Enum.Material.Metal, nil)
-		gPart("FrontSight", Vector3.new(0.08, 0.09, 0.10), CFrame.new(0, 0.82, -1.10), Color3.fromRGB(255, 214, 72), Enum.Material.SmoothPlastic, nil)
-		gPart("BarrelCylinder", Vector3.new(0.32, 0.18, 0.18), CFrame.new(0, 0.63, -1.26) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
-		gPart("MuzzleTip", Vector3.new(0.16, 0.16, 0.10), CFrame.new(0, 0.63, -1.42), Color3.fromRGB(16, 18, 22), Enum.Material.Metal, nil)
+		-- Street 9mm Tactical Pistol (Glock/P226 Silhouette): Slim matte frame, machined steel slide & Open U-Notch Iron Sights!
+		gPart("MagBasePlate", Vector3.new(0.24, 0.09, 0.38), CFrame.new(0, -0.44, 0.02), darkSteel, Enum.Material.Metal, nil)
+		gPart("LowerFrame", Vector3.new(0.22, 0.19, 1.34), CFrame.new(0, 0.40, -0.44), polymerGrip, Enum.Material.SmoothPlastic, nil)
+		gPart("Slide", Vector3.new(0.24, 0.26, 1.44), CFrame.new(0, 0.60, -0.45), brushedSteel, Enum.Material.Metal, nil)
+		gPart("SlideTopChamfer", Vector3.new(0.18, 0.035, 1.40), CFrame.new(0, 0.74, -0.45), darkSteel, Enum.Material.Metal, nil)
+		gPart("EjectionPort", Vector3.new(0.25, 0.12, 0.34), CFrame.new(0.01, 0.64, -0.34), darkSteel, Enum.Material.Metal, nil)
+		gPart("BarrelCylinder", Vector3.new(0.32, 0.15, 0.15), CFrame.new(0, 0.59, -1.24) * CFrame.Angles(0, math.rad(90), 0), darkSteel, Enum.Material.Metal, Enum.PartType.Cylinder)
+		-- Open Split U-Notch Tritium Iron Sights (Sightline Y = 0.76 + 0.055 = 0.815)
+		addOpenIronSights(0.76, 0.18, -1.10, darkSteel, Color3.fromRGB(110, 240, 148), Color3.fromRGB(255, 220, 72))
+		gPart("MuzzleTip", Vector3.new(0.15, 0.15, 0.08), CFrame.new(0, 0.59, -1.40), Color3.fromRGB(14, 16, 20), Enum.Material.Metal, nil)
 	end
 
 	return tool
@@ -927,6 +1035,7 @@ local function syncKevlarVestVisual(char: Model, hasArmor: boolean): ()
 end
 
 local armorHookedChars: { [Model]: boolean } = {}
+local armorSyncLockUntil: { [Model]: number } = {}
 
 local function syncCharacterArmor(player: Player): ()
 	local profile = PlayerDataService.GetProfile(player)
@@ -937,43 +1046,67 @@ local function syncCharacterArmor(player: Player): ()
 	end
 
 	local armor = math.clamp(math.floor(profile.Armor or 0), 0, 100)
+	local prevArmorAttr = char:GetAttribute("Armor")
+	local prevArmor = if typeof(prevArmorAttr) == "number" then math.clamp(math.floor(prevArmorAttr), 0, 100) else 0
+	local baseMaxAttr = char:GetAttribute("BaseMaxHealth")
+	local baseMax = if typeof(baseMaxAttr) == "number"
+		then math.max(100, math.floor(baseMaxAttr))
+		else math.max(100, math.floor(hum.MaxHealth - prevArmor))
+	-- Preserve any Syndicate Rank BonusMaxHP above 100 without letting Armor double-count it
+	local inferredBase = math.floor(hum.MaxHealth - prevArmor)
+	if inferredBase > baseMax and inferredBase <= 160 then
+		baseMax = inferredBase
+	end
+
+	local baseHp = math.clamp(hum.Health - prevArmor, 1, baseMax)
+
+	-- Guard deferred HealthChanged callbacks queued earlier in the same frame (e.g. rank HP bump + armor grant!)
+	armorSyncLockUntil[char] = os.clock() + 0.18
+	char:SetAttribute("BaseMaxHealth", baseMax)
 	char:SetAttribute("Armor", armor)
 	char:SetAttribute("MaxArmor", 100)
 	syncKevlarVestVisual(char, armor > 0)
 
-	local baseHp = math.clamp(hum.Health, 1, 100)
-	hum.MaxHealth = 100 + armor
+	hum.MaxHealth = baseMax + armor
 	hum.Health = baseHp + armor
 
 	if not armorHookedChars[char] then
 		armorHookedChars[char] = true
 		local updating = false
-		hum.HealthChanged:Connect(function(newHealth: number)
+		hum.HealthChanged:Connect(function(_staleHealth: number)
 			if updating or not char.Parent or hum.Health <= 0 then
+				return
+			end
+			if (armorSyncLockUntil[char] or 0) > os.clock() then
 				return
 			end
 			local curArmor = math.clamp(math.floor(PlayerDataService.GetProfile(player).Armor or 0), 0, 100)
 			if curArmor <= 0 then
-				if hum.MaxHealth > 100 then
-					updating = true
-					hum.MaxHealth = 100
-					updating = false
-				end
 				return
 			end
 
-			local remainingArmor = math.clamp(math.ceil(newHealth) - 100, 0, curArmor)
+			-- Always inspect LIVE hum.Health (never the deferred event argument) against BaseMaxHealth!
+			local liveHealth = hum.Health
+			local curBaseAttr = char:GetAttribute("BaseMaxHealth")
+			local curBaseMax = if typeof(curBaseAttr) == "number" then math.max(100, math.floor(curBaseAttr)) else 100
+			local remainingArmor = math.clamp(math.ceil(liveHealth) - curBaseMax, 0, curArmor)
 			if remainingArmor < curArmor then
 				updating = true
 				PlayerDataService.SetArmor(player, remainingArmor)
 				char:SetAttribute("Armor", remainingArmor)
-				hum.MaxHealth = 100 + remainingArmor
+				hum.MaxHealth = curBaseMax + remainingArmor
 				syncKevlarVestVisual(char, remainingArmor > 0)
+				-- Fire crisp Kevlar Armor Hit / Ceramic Shatter audio to the local player!
+				if sfxEv then
+					local rootP = char:FindFirstChild("HumanoidRootPart")
+					local pos = if rootP and rootP:IsA("BasePart") then rootP.Position else nil
+					sfxEv:FireClient(player, if remainingArmor == 0 then "ArmorBreak" else "ArmorHit", pos)
+				end
 				if remainingArmor == 0 then
 					local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 					local toastEv = if remotes then remotes:FindFirstChild("MilestoneToast") else nil
 					if toastEv and toastEv:IsA("RemoteEvent") then
-						toastEv:FireClient(player, "Kevlar Armor depleted. Visit the Black Market to replace it.")
+						toastEv:FireClient(player, "Kevlar Armor shattered! Visit Market [M] to replace it.")
 					end
 				end
 				updating = false
@@ -1013,7 +1146,46 @@ function BlackMarketService.SyncPlayerAmmoAndGear(player: Player): ()
 	grantOwnedGearToPlayer(player, false)
 end
 
-local function getTargetDisplayName(hitModel: Model): string
+	local function recordPlayerKillStreak(killer: Player): ()
+		local now = os.clock()
+		local st = playerKillStreaks[killer]
+		if not st or (now - st.LastKillAt) > 9.5 then
+			st = { Count = 1, LastKillAt = now }
+			playerKillStreaks[killer] = st
+		else
+			st.Count += 1
+			st.LastKillAt = now
+		end
+
+		if st.Count >= 2 then
+			local title: string
+			local bonusGold: number
+			if st.Count == 2 then
+				title = "DOUBLE KILL!"
+				bonusGold = 40
+			elseif st.Count == 3 then
+				title = "TRIPLE KILL!"
+				bonusGold = 90
+			elseif st.Count == 4 then
+				title = "QUAD KILL!"
+				bonusGold = 160
+			else
+				title = string.format("GODFATHER RAMPAGE! (%dX)", st.Count)
+				bonusGold = 250
+			end
+			PlayerDataService.AddRewards(killer, bonusGold, st.Count * 15, st.Count * 5)
+			if combatFeedbackEv then
+				combatFeedbackEv:FireClient(killer, {
+					Kind = "KillStreak",
+					Streak = st.Count,
+					Title = title,
+					BonusGold = bonusGold,
+				})
+			end
+		end
+	end
+
+	local function getTargetDisplayName(hitModel: Model): string
 	local titleAttr = hitModel:GetAttribute("RivalTitle")
 	if typeof(titleAttr) == "string" and titleAttr ~= "" then
 		return titleAttr
@@ -1136,6 +1308,7 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 				end
 			end
 			SyndicateContractService.RecordProgress(player, "EliminateHostiles", 1)
+			recordPlayerKillStreak(player)
 		end
 		return true
 	end
@@ -1147,6 +1320,15 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 			local pvpDmg = math.floor(dmg * 0.75)
 			targetHum:TakeDamage(pvpDmg)
 			local isKill = (targetHum.Health <= 0)
+			if combatFeedbackEv then
+				combatFeedbackEv:FireClient(otherPlayer, {
+					Kind = "Damaged",
+					AttackerPos = root.Position,
+				})
+			end
+			if isKill then
+				recordPlayerKillStreak(player)
+			end
 			emitCombatSFX("MeleeHit", hitPos, nil)
 			emitCombatSFX(if isKill then "EnemyDeathScream" else "EnemyHitScream", hitPos, nil)
 			if combatFeedbackEv then
@@ -1182,6 +1364,12 @@ end
 
 local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, shotSeq: any): ()
 	if typeof(weaponId) ~= "string" or typeof(aimPoint) ~= "Vector3" then
+		return
+	end
+	-- Guard against NaN / Infinity / extreme exploit aim vectors
+	if aimPoint.X ~= aimPoint.X or aimPoint.Y ~= aimPoint.Y or aimPoint.Z ~= aimPoint.Z
+		or math.abs(aimPoint.X) > 1e6 or math.abs(aimPoint.Y) > 1e6 or math.abs(aimPoint.Z) > 1e6
+	then
 		return
 	end
 	local spec = BlackMarketService.ITEMS[weaponId]
@@ -1247,8 +1435,9 @@ local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, sh
 					if uRoot and uRoot:IsA("BasePart") and uHum and uHum.Health > 0 then
 						local toTarget = uRoot.Position - root.Position
 						local dist = toTarget.Magnitude
-						if dist <= bladeRange and (dist < 4.5 or look:Dot(toTarget.Unit) >= 0.20) then
-							local isBackstab = toTarget.Unit:Dot(uRoot.CFrame.LookVector) > 0.35
+						local toUnit = if dist > 0.001 then toTarget.Unit else look
+						if dist <= bladeRange and (dist < 4.5 or look:Dot(toUnit) >= 0.20) then
+							local isBackstab = toUnit:Dot(uRoot.CFrame.LookVector) > 0.35
 							unit:SetAttribute("SuppressedHitAt", now)
 							applyBulletHit(player, root, unit, uRoot.Position, bladeDmg, weaponId, isBackstab)
 							hitAny = true
@@ -1632,20 +1821,25 @@ function BlackMarketService.BuyItem(player: Player, itemId: string, useRobux: bo
 	elseif spec.Kind == "Armor" then
 		PlayerDataService.SetArmor(player, 100)
 		syncCharacterArmor(player)
+		if sfxEv then
+			sfxEv:FireClient(player, "ArmorEquip", nil)
+		end
 		return true, "Kevlar Chef Armor equipped (100 / 100 Armor). Absorbs damage until broken."
 	else
-		-- Medkit consumable (heals Base 100 HP + 6s speed boost without granting free armor)
+		-- Medkit consumable (heals Base HP + 6s 32-stud/s adrenaline burst without granting free armor)
 		local char = player.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-		if hum and hum.Health > 0 then
+		if char and hum and hum.Health > 0 then
 			local curArmor = math.clamp(math.floor(profile.Armor or 0), 0, 100)
-			hum.MaxHealth = 100 + curArmor
-			hum.Health = 100 + curArmor
-			local origSpeed = hum.WalkSpeed
-			hum.WalkSpeed = math.max(origSpeed, 28)
+			local baseMaxAttr = char:GetAttribute("BaseMaxHealth")
+			local baseMax = if typeof(baseMaxAttr) == "number" then math.max(100, math.floor(baseMaxAttr)) else 100
+			armorSyncLockUntil[char] = os.clock() + 0.18
+			hum.MaxHealth = baseMax + curArmor
+			hum.Health = baseMax + curArmor
+			hum.WalkSpeed = math.max(hum.WalkSpeed, 32)
 			task.delay(6, function()
-				if hum.Parent and hum.WalkSpeed == 28 then
-					hum.WalkSpeed = 16
+				if hum.Parent and hum.WalkSpeed >= 31.5 then
+					hum.WalkSpeed = 17.5
 				end
 			end)
 		end
@@ -2512,6 +2706,7 @@ function BlackMarketService.Start(): ()
 		Players.PlayerRemoving:Connect(function(p)
 			lastFireAt[p] = nil
 			playerMagState[p] = nil
+			playerKillStreaks[p] = nil
 			if charConns[p] then charConns[p]:Disconnect(); charConns[p] = nil end
 			if charRemoveConns[p] then charRemoveConns[p]:Disconnect(); charRemoveConns[p] = nil end
 		end)

@@ -19,6 +19,8 @@ export type MilestoneSpec = {
 local MilestoneService = {}
 
 local MILESTONES: { [string]: MilestoneSpec } = {
+	FirstDish = { Id = "FirstDish", Title = "First Gourmet Dish Served!", Coins = 120, Exp = 25, Rep = 15 },
+	StarterGuideComplete = { Id = "StarterGuideComplete", Title = "Starter Guide Complete!", Coins = 500, Exp = 120, Rep = 50 },
 	FirstCapture = { Id = "FirstCapture", Title = "First Territory Captured!", Coins = 100, Exp = 30, Rep = 20 },
 	DoubleTerritory = { Id = "DoubleTerritory", Title = "Island Expansion (2+ Sectors)!", Coins = 350, Exp = 80, Rep = 60 },
 	FreshSupply = { Id = "FreshSupply", Title = "Stocked Warehouses (20+ Items)!", Coins = 120, Exp = 35, Rep = 20 },
@@ -123,6 +125,14 @@ function MilestoneService.Start(): ()
 	end)
 
 	unsubProfile = PlayerDataService.OnProfileChanged(function(player, profile)
+		if (profile.TotalDishesServed or 0) >= 1 then
+			awardMilestone(player, "FirstDish")
+		end
+		local hasVaultOrSpin = (profile.DailyStreak or 0) >= 1 or (profile.LastFreeSpinAt or 0) > 0
+		local hasStarterStaff = (profile.CrewCount or 0) >= 1 or (profile.WaiterCount or 0) >= 1 or (profile.BodyguardCount or 0) >= 1
+		if (profile.TotalDishesServed or 0) >= 2 and hasVaultOrSpin and hasStarterStaff then
+			awardMilestone(player, "StarterGuideComplete")
+		end
 		if profile.RestaurantLevel >= 2 or profile.DefenseLevel >= 2 or profile.CrewCount >= 1 then
 			awardMilestone(player, "FirstUpgrade")
 		end

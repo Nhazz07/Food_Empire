@@ -7,6 +7,7 @@ local BaseService = require("./BaseService")
 local PlayerDataService = require("./PlayerDataService")
 local BlackMarketService = require("./BlackMarketService")
 local SyndicateContractService = require("./SyndicateContractService")
+local SyndicateFamilyService = require("./SyndicateFamilyService")
 
 local CombatService = {}
 
@@ -215,9 +216,49 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 			end
 		end
 
-		-- 2. Territory PvP against other Players (Safe-Zone & Co-op Base Teammate friendly-fire protected!)
+		-- 1.85. Hit Apex Mafia (Mafia Restaurants & Hit Contracts), Central Park Samurai/Ninja Mafia & Penthouse Raid Bosses!
+		for _, tagName in ipairs({ "ApexMafiaUnit", "RivalSamuraiUnit", "PenthouseBossUnit" }) do
+			for _, unit in ipairs(CollectionService:GetTagged(tagName)) do
+				if unit:IsA("Model") then
+					local enemyHum = unit:FindFirstChildOfClass("Humanoid")
+					local enemyRoot = unit:FindFirstChild("HumanoidRootPart")
+					if enemyHum and enemyHum.Health > 0 and enemyRoot and enemyRoot:IsA("BasePart") then
+						if (enemyRoot.Position - root.Position).Magnitude <= ATTACK_RANGE + 1.5 then
+							local pushDir = enemyRoot.Position - root.Position
+							if pushDir.Magnitude > 0.01 then
+								unit:SetAttribute("LastHitDir", pushDir.Unit)
+							end
+							enemyHum:TakeDamage(ATTACK_DAMAGE)
+							spawnHitBurst(enemyRoot.Position)
+							BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
+							BlackMarketService.BroadcastSFX(if enemyHum.Health <= 0 then "EnemyDeathScream" else "EnemyHitScream", enemyRoot.Position)
+							if enemyHum.Health > 0 and pushDir.Magnitude > 0.01 then
+								enemyRoot.AssemblyLinearVelocity = pushDir.Unit * 22 + Vector3.new(0, 10, 0)
+							end
+							if enemyHum.Health <= 0 then
+								local gAttr = unit:GetAttribute("BountyGold")
+								local eAttr = unit:GetAttribute("BountyExp")
+								local rAttr = unit:GetAttribute("BountyRep")
+								local g = if typeof(gAttr) == "number" then gAttr else 180
+								local e = if typeof(eAttr) == "number" then eAttr else 75
+								local r = if typeof(rAttr) == "number" then rAttr else 40
+								PlayerDataService.AddRewards(owner, g, e, r)
+								SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+								BlackMarketService.NotifyHostileKilled(owner, unit, "Golden Spatula")
+							end
+						end
+					end
+				end
+			end
+		end
+
+		-- 2. Territory PvP against other Players (Safe-Zone, Co-op Base Teammate & Syndicate Family friendly-fire protected!)
 		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= owner and not BaseService.AreBaseTeammates(owner, other) and other.Character then
+			if other ~= owner
+				and not BaseService.AreBaseTeammates(owner, other)
+				and not SyndicateFamilyService.AreFamilyAllies(owner, other)
+				and other.Character
+			then
 				local otherHum = other.Character:FindFirstChildOfClass("Humanoid")
 				local otherRoot = other.Character:FindFirstChild("HumanoidRootPart")
 				if otherHum and otherHum.Health > 0 and otherRoot and otherRoot:IsA("BasePart") then
@@ -233,6 +274,7 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 
 							if otherHum.Health <= 0 then
 								PlayerDataService.AddRewards(owner, PVP_KILL_COINS, PVP_KILL_EXP, PVP_KILL_REP)
+								BlackMarketService.NotifyHostileKilled(owner, other.Character, "Golden Spatula")
 							end
 						end
 					end

@@ -1,5 +1,6 @@
 --!strict
 
+local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -600,10 +601,42 @@ function MonetizationService.Start(): ()
 		end)
 	)
 
-	-- Live Developer Product ProcessReceipt handler
+	-- Live Developer Product ProcessReceipt handler (with safe DataStore idempotency!)
+	local receiptStore: DataStore? = nil
+	pcall(function()
+		receiptStore = DataStoreService:GetDataStore("FoodEmpire_Receipts_v1")
+	end)
+
+	local function isReceiptAlreadyGranted(receiptKey: string): boolean
+		if processedReceipts[receiptKey] then
+			return true
+		end
+		if receiptStore then
+			local ok, val = pcall(function()
+				return (receiptStore :: DataStore):GetAsync(receiptKey)
+			end)
+			if ok and val == true then
+				processedReceipts[receiptKey] = true
+				return true
+			end
+		end
+		return false
+	end
+
+	local function markReceiptGranted(receiptKey: string): ()
+		processedReceipts[receiptKey] = true
+		if receiptStore then
+			task.spawn(function()
+				pcall(function()
+					(receiptStore :: DataStore):SetAsync(receiptKey, true)
+				end)
+			end)
+		end
+	end
+
 	MarketplaceService.ProcessReceipt = function(receiptInfo)
 		local receiptKey = tostring(receiptInfo.PurchaseId)
-		if processedReceipts[receiptKey] then
+		if isReceiptAlreadyGranted(receiptKey) then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
@@ -617,7 +650,8 @@ function MonetizationService.Start(): ()
 			pMap[receiptInfo.ProductId] = nil
 			local gOk, gMsg = fn()
 			if gOk then
-				processedReceipts[receiptKey] = true
+				markReceiptGranted(receiptKey)
+				PlayerDataService.SaveNow(player)
 				if purchaseChangedHandler then
 					purchaseChangedHandler(player, gMsg)
 				end
@@ -631,7 +665,8 @@ function MonetizationService.Start(): ()
 		end
 		local ok = grantItemReward(player, itemId, false)
 		if ok then
-			processedReceipts[receiptKey] = true
+			markReceiptGranted(receiptKey)
+			PlayerDataService.SaveNow(player)
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -649,6 +684,8 @@ function MonetizationService.Start(): ()
 		Players.PlayerRemoving:Connect(function(player)
 			clearProVisuals(player)
 			ownedPasses[player] = nil
+			pendingDualGrants[player] = nil
+			lastGourmetSupplyAt[player] = nil
 		end)
 	)
 

@@ -1449,14 +1449,22 @@ function HUDController.Init(
 				patienceCard.Visible = true
 				local cardH = 26 + shown * 27
 				patienceCard.Size = UDim2.fromOffset(216, cardH)
+				local startY = 154
+				local weaponGui = playerGui:FindFirstChild("WeaponAimHUD")
+				local ammoCardRef = if weaponGui then weaponGui:FindFirstChild("WeaponAmmoCard") else nil
+				if ammoCardRef and ammoCardRef:IsA("Frame") and ammoCardRef.Visible then
+					local scopeBtnRef = weaponGui:FindFirstChild("SniperScopeToggleBtn")
+					local extraScope = if scopeBtnRef and scopeBtnRef:IsA("GuiObject") and scopeBtnRef.Visible then 32 else 0
+					startY = math.max(startY, 260 + extraScope)
+				end
 				local mmW, _, _, mmRight, _, minimapTopY = getMinimapClearanceMetrics()
-				if (154 + cardH) > (minimapTopY - 8) then
+				if (startY + cardH) > (minimapTopY - 8) then
 					local altX = if (76 + cardH) > (minimapTopY - 8)
 						then math.max(240, mmRight + mmW + 10)
 						else 240
 					patienceCard.Position = UDim2.new(1, -altX, 0, 76)
 				else
-					patienceCard.Position = UDim2.new(1, -14, 0, 154)
+					patienceCard.Position = UDim2.new(1, -14, 0, startY)
 				end
 				patienceHeaderLabel.Text = string.format("WAITING GUESTS (%d)", activeCount)
 				if patienceCardStroke then
@@ -1833,13 +1841,15 @@ function HUDController.Init(
 			if shown > 0 then
 				companionCard.Visible = true
 				local yPos = 154
-				if patienceCard and patienceCard.Visible and patienceCard.Position.X.Offset > -50 then
-					yPos = 154 + patienceCard.Size.Y.Offset + 8
-				end
-				local weaponGui = playerGui:FindFirstChild("WeaponCombatHUD")
+				local weaponGui = playerGui:FindFirstChild("WeaponAimHUD")
 				local ammoCardRef = if weaponGui then weaponGui:FindFirstChild("WeaponAmmoCard") else nil
 				if ammoCardRef and ammoCardRef:IsA("Frame") and ammoCardRef.Visible then
-					yPos = math.max(yPos, 294)
+					local scopeBtnRef = weaponGui:FindFirstChild("SniperScopeToggleBtn")
+					local extraScope = if scopeBtnRef and scopeBtnRef:IsA("GuiObject") and scopeBtnRef.Visible then 32 else 0
+					yPos = math.max(yPos, 260 + extraScope)
+				end
+				if patienceCard and patienceCard.Visible and patienceCard.Position.X.Offset > -50 then
+					yPos = math.max(yPos, patienceCard.Position.Y.Offset + patienceCard.Size.Y.Offset + 8)
 				end
 				local rowsHolder = companionCard:FindFirstChild("Rows")
 				local isMin = rowsHolder ~= nil and rowsHolder:IsA("Frame") and not rowsHolder.Visible
@@ -2172,17 +2182,32 @@ function HUDController.Update(state: { [string]: any }): ()
 		local branch = state.CentralParkBranch
 		local underShakedown = typeof(branch) == "table" and branch.UnderShakedown == true
 
+		local dishesServed = tonumber(profile.TotalDishesServed) or 0
+		local dailyStreak = tonumber(profile.DailyStreak) or 0
+		local lastFreeSpin = tonumber(profile.LastFreeSpinAt) or 0
+		local guardCount = tonumber(state.BodyguardCount) or tonumber(profile.BodyguardCount) or 0
+		local hasVaultOrSpin = dailyStreak >= 1 or lastFreeSpin > 0
+		local hasStarterStaff = crewCount >= 1 or waiterCount >= 1 or guardCount >= 1
+		local starterDoneCount = (if dishesServed >= 1 then 1 else 0)
+			+ (if dishesServed >= 2 then 1 else 0)
+			+ (if hasVaultOrSpin then 1 else 0)
+			+ (if hasStarterStaff then 1 else 0)
+
 		if underShakedown then
 			objectiveLabel.Text = "ALERT: Central Park Bistro under Shakedown! Open Empire [U] -> DEFEND (+260G)!"
 		elseif not state.BaseSlot then
 			objectiveLabel.Text = "STEP 1: Select and claim your Restaurant Plaza Base."
 		elseif readyDishes > 0 and waiterCount == 0 then
-			objectiveLabel.Text = "STEP 2: Press [SERVE] (or hire a Waiter in Empire [U]) to sell cooked dishes!"
-		elseif rep < 15 and crewCount == 0 then
-			if totalStock < 2 then
-				objectiveLabel.Text = "STEP 1: Steal a Mafia Seafood & Fish Shipment at Central Park [E] or spin the Lucky Wheel."
+			objectiveLabel.Text = "STARTER GUIDE (+500G): Press [SERVE] below to deliver your hot dish to a waiting guest!"
+		elseif starterDoneCount < 4 then
+			if dishesServed < 1 then
+				objectiveLabel.Text = string.format("STARTER %d/4 (+500G): Open Kitchen [C] and cook Grilled Island Fish (starter stock ready!).", starterDoneCount)
+			elseif dishesServed < 2 then
+				objectiveLabel.Text = string.format("STARTER %d/4 (+500G): Cook & Serve 1 more guest (%d/2) in Kitchen [C] or [SERVE]!", starterDoneCount, dishesServed)
+			elseif not hasVaultOrSpin then
+				objectiveLabel.Text = string.format("STARTER %d/4 (+500G): Claim Day 1 Vault in Empire [U] -> Ops (+250G) or Spin Lucky Wheel!", starterDoneCount)
 			else
-				objectiveLabel.Text = "STEP 2: Open Kitchen [C] to cook your 1st dish, then press [SERVE]!"
+				objectiveLabel.Text = string.format("STARTER %d/4 (+500G): Hire your 1st Chef, Waiter, or Bodyguard in Empire [U]!", starterDoneCount)
 			end
 		elseif courierCount == 0 or crewCount == 0 or waiterCount == 0 then
 			objectiveLabel.Text = string.format(
@@ -2192,7 +2217,7 @@ function HUDController.Update(state: { [string]: any }): ()
 				waiterCount
 			)
 		elseif typeof(branch) == "table" and not branch.Owned then
-			objectiveLabel.Text = "Buy Central Park Bistro (750G in Empire [U]) & call your staff!"
+			objectiveLabel.Text = "Buy Central Park Bistro (3,750G in Empire [U]) & call your staff!"
 		elseif unlockedWh < 4 then
 			objectiveLabel.Text = string.format("Open Storage [B] to unlock Ingredient Warehouses (%d/4) for more dishes & Mafia shipments.", unlockedWh)
 		elseif restLv < 2 then

@@ -66,6 +66,13 @@ local function getNightFactor(c: number): number
 	return 1 - smoothstep(5.0, 7.0, c)
 end
 
+-- 0..1 Golden-Hour Sunset & Dawn glow curve (peaks warmly at 06:15 and 18:10!)
+local function getGoldenHourFactor(c: number): number
+	local dawn = math.exp(-((c - 6.25) * (c - 6.25)) / 0.85)
+	local dusk = math.exp(-((c - 18.10) * (c - 18.10)) / 1.15)
+	return math.clamp(math.max(dawn, dusk), 0, 1)
+end
+
 local function getPhaseName(c: number): string
 	if c >= 5 and c < 7 then
 		return "Dawn"
@@ -77,7 +84,45 @@ local function getPhaseName(c: number): string
 	return "Night"
 end
 
+local function ensureAtmosphericEffects(): ()
+	if not Lighting:FindFirstChildOfClass("ColorCorrectionEffect") then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "FoodEmpireColorGrade"
+		cc.Contrast = 0.06
+		cc.Saturation = 0.08
+		cc.TintColor = Color3.fromRGB(255, 252, 246)
+		cc.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("BloomEffect") then
+		local bl = Instance.new("BloomEffect")
+		bl.Name = "FoodEmpireBloom"
+		bl.Intensity = 0.14
+		bl.Threshold = 1.45
+		bl.Size = 14
+		bl.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("SunRaysEffect") then
+		local sr = Instance.new("SunRaysEffect")
+		sr.Name = "FoodEmpireSunRays"
+		sr.Intensity = 0.06
+		sr.Spread = 0.55
+		sr.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atm = Instance.new("Atmosphere")
+		atm.Name = "FoodEmpireAtmosphere"
+		atm.Density = 0.24
+		atm.Offset = 0.15
+		atm.Color = Color3.fromRGB(192, 214, 244)
+		atm.Decay = Color3.fromRGB(118, 144, 186)
+		atm.Glare = 0.15
+		atm.Haze = 0.95
+		atm.Parent = Lighting
+	end
+end
+
 local function captureDaySnapshot(): ()
+	ensureAtmosphericEffects()
 	daySnap = {
 		Brightness = Lighting.Brightness,
 		Ambient = Lighting.Ambient,
@@ -481,37 +526,42 @@ local function fixWorldMapLayout(): ()
 	end
 end
 
-local function applyLighting(nf: number): ()
+local function applyLighting(nf: number, gf: number): ()
 	local d = daySnap
 	if not d then
 		return
 	end
-	Lighting.Brightness = lerpNumber(d.Brightness, NIGHT_LIGHTING.Brightness, nf)
-	Lighting.Ambient = d.Ambient:Lerp(NIGHT_LIGHTING.Ambient, nf)
-	Lighting.OutdoorAmbient = d.OutdoorAmbient:Lerp(NIGHT_LIGHTING.OutdoorAmbient, nf)
-	Lighting.ExposureCompensation = lerpNumber(d.Exposure, NIGHT_LIGHTING.Exposure, nf)
+	local baseAmbient = d.Ambient:Lerp(NIGHT_LIGHTING.Ambient, nf)
+	local baseOutdoor = d.OutdoorAmbient:Lerp(NIGHT_LIGHTING.OutdoorAmbient, nf)
+	Lighting.Brightness = lerpNumber(d.Brightness, NIGHT_LIGHTING.Brightness, nf) + 0.18 * gf
+	Lighting.Ambient = baseAmbient:Lerp(Color3.fromRGB(168, 118, 96), gf * 0.42)
+	Lighting.OutdoorAmbient = baseOutdoor:Lerp(Color3.fromRGB(238, 166, 114), gf * 0.55)
+	Lighting.ExposureCompensation = lerpNumber(d.Exposure, NIGHT_LIGHTING.Exposure, nf) + 0.04 * gf
 	Lighting.EnvironmentDiffuseScale = lerpNumber(d.EnvDiffuse, NIGHT_LIGHTING.EnvDiffuse, nf)
-	Lighting.EnvironmentSpecularScale = lerpNumber(d.EnvSpecular, NIGHT_LIGHTING.EnvSpecular, nf)
+	Lighting.EnvironmentSpecularScale = lerpNumber(d.EnvSpecular, NIGHT_LIGHTING.EnvSpecular, nf) + 0.12 * gf
 
 	for inst, props in pairs(effectDay) do
 		if inst.Parent then
 			if inst:IsA("ColorCorrectionEffect") then
-				inst.TintColor = (props.TintColor :: Color3):Lerp(Color3.fromRGB(196, 210, 255), nf)
-				inst.Saturation = lerpNumber(props.Saturation, -0.08, nf)
-				inst.Contrast = lerpNumber(props.Contrast, 0.12, nf)
+				local baseTint = (props.TintColor :: Color3):Lerp(Color3.fromRGB(192, 208, 255), nf)
+				inst.TintColor = baseTint:Lerp(Color3.fromRGB(255, 224, 192), gf * 0.48)
+				inst.Saturation = lerpNumber(props.Saturation, -0.04, nf) + 0.10 * gf
+				inst.Contrast = lerpNumber(props.Contrast, 0.14, nf) + 0.04 * gf
 			elseif inst:IsA("BloomEffect") then
-				-- Gentle, non-blinding bloom at night so nothing glares or washes out the screen
-				inst.Intensity = lerpNumber(props.Intensity, 0.22, nf)
-				inst.Threshold = lerpNumber(props.Threshold, 1.75, nf)
-				inst.Size = math.floor(lerpNumber(props.Size, 14, nf))
+				-- Crisp neon-friendly bloom at night & golden-hour without ever washing out the screen!
+				inst.Intensity = lerpNumber(props.Intensity, 0.28, nf) + 0.06 * gf
+				inst.Threshold = lerpNumber(props.Threshold, 1.38, nf)
+				inst.Size = math.floor(lerpNumber(props.Size, 16, nf))
 			elseif inst:IsA("SunRaysEffect") then
-				inst.Intensity = lerpNumber(props.Intensity, 0, nf)
+				inst.Intensity = lerpNumber(props.Intensity, 0, nf) + 0.12 * gf
 			elseif inst:IsA("Atmosphere") then
-				inst.Color = (props.Color :: Color3):Lerp(Color3.fromRGB(58, 72, 118), nf)
-				inst.Decay = (props.Decay :: Color3):Lerp(Color3.fromRGB(34, 40, 78), nf)
-				inst.Density = lerpNumber(props.Density, math.max(props.Density, 0.34), nf)
-				inst.Glare = lerpNumber(props.Glare, 0, nf)
-				inst.Haze = lerpNumber(props.Haze, math.max(props.Haze, 1.6), nf)
+				local baseAtm = (props.Color :: Color3):Lerp(Color3.fromRGB(48, 62, 112), nf)
+				local baseDecay = (props.Decay :: Color3):Lerp(Color3.fromRGB(28, 34, 72), nf)
+				inst.Color = baseAtm:Lerp(Color3.fromRGB(252, 174, 114), gf * 0.62)
+				inst.Decay = baseDecay:Lerp(Color3.fromRGB(196, 98, 72), gf * 0.55)
+				inst.Density = lerpNumber(props.Density, math.max(props.Density, 0.34), nf) + 0.04 * gf
+				inst.Glare = lerpNumber(props.Glare, 0, nf) + 0.35 * gf
+				inst.Haze = lerpNumber(props.Haze, math.max(props.Haze, 1.55), nf) + 0.45 * gf
 			elseif inst:IsA("Sky") then
 				inst.StarCount = math.floor(lerpNumber(props.StarCount, 5000, nf))
 			end
@@ -559,9 +609,15 @@ local function setCityLights(on: boolean): ()
 					task.wait()
 				end
 			elseif d:IsA("BasePart") and d.Name == "LanternGlass" then
-				d.Material = Enum.Material.SmoothPlastic
-				d.Color = Color3.fromRGB(255, 224, 150)
-				d.Transparency = 0.08
+				if on then
+					d.Material = Enum.Material.Neon
+					d.Color = Color3.fromRGB(255, 214, 126)
+					d.Transparency = 0.04
+				else
+					d.Material = Enum.Material.Glass
+					d.Color = Color3.fromRGB(238, 228, 206)
+					d.Transparency = 0.28
+				end
 			end
 		end
 	end)
@@ -582,8 +638,9 @@ local function step(dt: number): ()
 	clock = (clock + hoursPerSecond * dt) % 24
 
 	local nf = getNightFactor(clock)
+	local gf = getGoldenHourFactor(clock)
 	Lighting.ClockTime = clock
-	applyLighting(nf)
+	applyLighting(nf, gf)
 	setCityLights(nf >= 0.3)
 
 	local isNight = nf >= 0.5
@@ -615,15 +672,23 @@ function DayNightService.GetClock(): number
 	return clock
 end
 
+local GLOBAL_SKIP_COOLDOWN = 45
+local lastGlobalSkipAt = -999
+
 -- Jump globally to the next phase (Day -> Night, Night -> Day) for ALL players on the server!
 function DayNightService.SkipPhase(player: Player?): (boolean, string)
 	if player then
 		local now = os.clock()
+		local globalElapsed = now - lastGlobalSkipAt
+		if globalElapsed < GLOBAL_SKIP_COOLDOWN then
+			return false, string.format("City time was just shifted — wait %ds before switching again!", math.max(1, math.ceil(GLOBAL_SKIP_COOLDOWN - globalElapsed)))
+		end
 		local last = lastSkipAt[player]
 		if last and (now - last) < SKIP_COOLDOWN then
 			return false, string.format("Wait %ds before changing time again!", math.ceil(SKIP_COOLDOWN - (now - last)))
 		end
 		lastSkipAt[player] = now
+		lastGlobalSkipAt = now
 	end
 	local who = if player then player.DisplayName else "Server"
 	if DayNightService.IsNight() then

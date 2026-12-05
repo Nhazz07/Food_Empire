@@ -1,10 +1,13 @@
 --!strict
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerDataService = require("./PlayerDataService")
+local CombatLockService = require("./CombatLockService")
+local SyndicateFamilyService = require("./SyndicateFamilyService")
 
 export type WeatherId = "ClearNoir" | "NoirRainstorm" | "HarborFog" | "MidnightBlackout"
 
@@ -44,16 +47,23 @@ local WEATHERS: { [WeatherId]: WeatherSpec } = {
 	MidnightBlackout = {
 		Id = "MidnightBlackout",
 		Title = "MIDNIGHT BLACKOUT",
-		BonusDesc = "Armored Syndicate Bullion Truck spawned in Central District (+480G & +65 Rep)!",
+		BonusDesc = "Armored Syndicate Bullion Truck spawned in Central District (+380G & +55 Rep)!",
 		FogEnd = 480,
 		FogColor = Color3.fromRGB(8, 10, 14),
 	},
 }
 
+local MANUAL_CYCLE_COOLDOWN = 60
+local TRUCK_RAID_GOLD = 380
+local TRUCK_RAID_REP = 55
+local TRUCK_RAID_MAX_DIST = 48
+
 local currentIdx = 1
 local currentWeather: WeatherId = "ClearNoir"
 local isRunning = false
 local loopThread: thread? = nil
+local playerRemovingConn: RBXScriptConnection? = nil
+local lastManualCycleAt = -999
 local truckModel: Model? = nil
 local truckRaidedBy: { [Player]: boolean } = {}
 
@@ -107,7 +117,7 @@ local function spawnBullionTruck(): ()
 	lbl.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
 	lbl.BackgroundTransparency = 0.06
 	lbl.Font = Enum.Font.GothamBlack
-	lbl.Text = "BLACKOUT BULLION TRUCK  |  +480G & +65 REP  [E]"
+	lbl.Text = string.format("BLACKOUT BULLION TRUCK  |  +%dG & +%d REP  [E]", TRUCK_RAID_GOLD, TRUCK_RAID_REP)
 	lbl.TextSize = 11
 	lbl.TextColor3 = Color3.fromRGB(240, 202, 122)
 	lbl.Parent = bb
@@ -119,7 +129,7 @@ local function spawnBullionTruck(): ()
 	prompt.HoldDuration = 0.35
 	prompt.MaxActivationDistance = 18
 	prompt.RequiresLineOfSight = false
-	prompt.ActionText = "Raid Blackout Bullion Truck (+480G & +65 Rep)"
+	prompt.ActionText = string.format("Raid Blackout Bullion Truck (+%dG & +%d Rep)", TRUCK_RAID_GOLD, TRUCK_RAID_REP)
 	prompt.ObjectText = "Armored Syndicate Transport"
 	prompt.Parent = body
 	prompt.Triggered:Connect(function(player: Player)
@@ -158,28 +168,65 @@ end
 
 function WeatherService.GetSnapshot(): { [string]: any }
 	local spec = WEATHERS[currentWeather]
+	local cdRem = math.max(0, math.ceil(MANUAL_CYCLE_COOLDOWN - (os.clock() - lastManualCycleAt)))
 	return {
 		Id = spec.Id,
 		Title = spec.Title,
 		BonusDesc = spec.BonusDesc,
 		BlackoutTruckActive = (truckModel ~= nil and truckModel.Parent ~= nil),
+		CycleCooldown = cdRem,
+		TruckRewardGold = TRUCK_RAID_GOLD,
+		TruckRewardRep = TRUCK_RAID_REP,
 	}
 end
 
 function WeatherService.TryRaidBlackoutTruck(player: Player): (boolean, string)
-	if currentWeather ~= "MidnightBlackout" or not truckModel or not truckModel.Parent then
+	if currentWeather ~= "MidnightBlackout" or not truckModel or not truckModel.Parent or not truckModel.PrimaryPart then
 		return false, "Wait for a Midnight Blackout weather event for the Armored Bullion Truck!"
 	end
 	if truckRaidedBy[player] then
 		return false, "You already raided this Blackout Bullion Truck!"
 	end
+
+	local char = player.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if not char or not root or not root:IsA("BasePart") then
+		return false, "Spawn into the city to raid the Bullion Truck!"
+	end
+
+	local truckPos = truckModel.PrimaryPart.Position
+	local dist = (root.Position - truckPos).Magnitude
+	if dist > TRUCK_RAID_MAX_DIST then
+		-- Prevent remote map-wide gold farming: warp player safely near Central District instead!
+		local canTp, lockMsg = CombatLockService.CanTeleport(player)
+		if not canTp then
+			return false, lockMsg
+		end
+		local dest = truckPos + Vector3.new(0, 3.5, 22)
+		pcall(function()
+			player:RequestStreamAroundAsync(dest)
+		end)
+		char:PivotTo(CFrame.lookAt(dest, truckPos + Vector3.new(0, 2, 0)))
+		return true, string.format("Warped near the Blackout Bullion Truck! Press [E] on the truck to raid (+%dG & +%d Rep)!", TRUCK_RAID_GOLD, TRUCK_RAID_REP)
+	end
+
 	truckRaidedBy[player] = true
-	PlayerDataService.AddRewards(player, 260, 120, 45)
+	PlayerDataService.AddRewards(player, TRUCK_RAID_GOLD, 120, TRUCK_RAID_REP)
+	SyndicateFamilyService.ShareFamilyDividend(player, TRUCK_RAID_GOLD, TRUCK_RAID_REP, "Blackout Bullion Truck")
 	player:SetAttribute("StolenShipmentUntil", os.clock() + 30)
-	return true, "BLACKOUT BULLION HEIST COMPLETE! +260 Gold & +45 Rep!"
+	return true, string.format("BLACKOUT BULLION HEIST COMPLETE! +%d Gold & +%d Rep!", TRUCK_RAID_GOLD, TRUCK_RAID_REP)
 end
 
-function WeatherService.CycleWeather(): (boolean, string)
+function WeatherService.CycleWeather(requestingPlayer: Player?): (boolean, string)
+	if requestingPlayer then
+		local now = os.clock()
+		local elapsed = now - lastManualCycleAt
+		if elapsed < MANUAL_CYCLE_COOLDOWN then
+			local rem = math.max(1, math.ceil(MANUAL_CYCLE_COOLDOWN - elapsed))
+			return false, string.format("Weather Shift recharging (%ds global cooldown)!", rem)
+		end
+		lastManualCycleAt = now
+	end
 	currentIdx = (currentIdx % #WEATHER_ORDER) + 1
 	applyWeather(WEATHER_ORDER[currentIdx])
 	local spec = WEATHERS[currentWeather]
@@ -191,11 +238,15 @@ function WeatherService.Start(): ()
 	isRunning = true
 	applyWeather("ClearNoir")
 
+	playerRemovingConn = Players.PlayerRemoving:Connect(function(p: Player)
+		truckRaidedBy[p] = nil
+	end)
+
 	loopThread = task.spawn(function()
 		while isRunning do
 			task.wait(110)
 			if not isRunning then break end
-			WeatherService.CycleWeather()
+			WeatherService.CycleWeather(nil)
 		end
 	end)
 	print("[Food Empire] WeatherService started (Noir Rainstorm, Harbor Fog & Midnight Blackout Bullion Truck active)!")
@@ -204,6 +255,7 @@ end
 function WeatherService.Stop(): ()
 	isRunning = false
 	if loopThread then task.cancel(loopThread); loopThread = nil end
+	if playerRemovingConn then playerRemovingConn:Disconnect(); playerRemovingConn = nil end
 	clearBullionTruck()
 end
 

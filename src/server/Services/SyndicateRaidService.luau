@@ -12,15 +12,19 @@ local PlayerDataService = require("./PlayerDataService")
 local WarehouseService = require("./WarehouseService")
 local BlackMarketService = require("./BlackMarketService")
 local CombatLockService = require("./CombatLockService")
+local SyndicateFamilyService = require("./SyndicateFamilyService")
 
 type RaidStage = number
 
 local SyndicateRaidService = {}
 
 local COMPOUND_POS = Vector3.new(-155, 1.35, 148)
+local RAID_ABANDON_TIMEOUT = 60
 
 local activeStage: RaidStage = 0
 local activeRaider: Player? = nil
+local lastRaidKiller: Player? = nil
+local lastRaidActivityAt = 0
 local raidCooldownUntil = 0
 local activeUnits: { { Model: Model, Humanoid: Humanoid, Root: BasePart, IsBoss: boolean, Damage: number, LastShotAt: number } } = {}
 local compoundModel: Model? = nil
@@ -28,6 +32,7 @@ local raidFolder: Folder? = nil
 local statusLbl: TextLabel? = nil
 local isRunning = false
 local aiThread: thread? = nil
+local playerRemovingConn: RBXScriptConnection? = nil
 
 local function sendToast(msg: string, target: Player?): ()
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -228,7 +233,12 @@ function SyndicateRaidService.StartHeist(player: Player): (boolean, string)
 		return false, lockMsg
 	end
 	local now = os.clock()
+	local canTp, lockMsg = CombatLockService.CanTeleport(player)
+	if not canTp then
+		return false, lockMsg
+	end
 	if activeStage > 0 then
+		lastRaidActivityAt = now
 		local char = player.Character
 		if char then
 			local dest = COMPOUND_POS + Vector3.new(0, 4.5, 30)
@@ -241,6 +251,8 @@ function SyndicateRaidService.StartHeist(player: Player): (boolean, string)
 		return false, string.format("Crimson Don's Penthouse Compound is locked down (%ds cooldown)!", math.ceil(raidCooldownUntil - now))
 	end
 	activeRaider = player
+	lastRaidKiller = nil
+	lastRaidActivityAt = now
 	spawnStageWave(1)
 	local char = player.Character
 	if char then
@@ -278,12 +290,48 @@ function SyndicateRaidService.Start(): ()
 	if oldComp then oldComp:Destroy() end
 	buildPenthouseCompound()
 
+	BlackMarketService.OnHostileKilled(function(killer: Player, hitModel: Model)
+		if hitModel:GetAttribute("IsPenthouseRaidUnit") == true then
+			lastRaidKiller = killer
+			lastRaidActivityAt = os.clock()
+		end
+	end)
+
+	playerRemovingConn = Players.PlayerRemoving:Connect(function(p: Player)
+		if activeRaider == p then
+			activeRaider = nil
+		end
+		if lastRaidKiller == p then
+			lastRaidKiller = nil
+		end
+	end)
+
 	aiThread = task.spawn(function()
 		while isRunning do
 			task.wait(0.55)
 			if not isRunning then break end
 			if activeStage == 0 then continue end
 			local now = os.clock()
+			local anyNearby = false
+			for _, p in ipairs(Players:GetPlayers()) do
+				local ch = p.Character
+				local r = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
+				local h = if ch then ch:FindFirstChildOfClass("Humanoid") else nil
+				if r and r:IsA("BasePart") and h and h.Health > 0 and (r.Position - COMPOUND_POS).Magnitude <= 135 then
+					anyNearby = true
+					lastRaidActivityAt = now
+					break
+				end
+			end
+			if not anyNearby and (now - lastRaidActivityAt) >= RAID_ABANDON_TIMEOUT then
+				activeStage = 0
+				activeRaider = nil
+				lastRaidKiller = nil
+				clearUnits()
+				updateSign()
+				sendToast("Penthouse Heist stood down — Compound security reset!", nil)
+				continue
+			end
 			local alive = 0
 			for _, u in ipairs(activeUnits) do
 				if u.Model.Parent and u.Humanoid.Health > 0 then
@@ -339,13 +387,19 @@ function SyndicateRaidService.Start(): ()
 					sendToast("PENTHOUSE HEIST FINAL STAGE 3 / 3: THE ARMORED CRIMSON DON HAS ENTERED!", nil)
 					spawnStageWave(3)
 				else
-					-- Victory!
+					-- Victory! Award the player who actually defeated the Crimson Don (falling back to starter) + Family Raid Dividends!
 					activeStage = 0
 					raidCooldownUntil = now + 90
 					updateSign()
-					local victor = activeRaider
+					local victor = if lastRaidKiller and lastRaidKiller.Parent
+						then lastRaidKiller
+						elseif activeRaider and activeRaider.Parent then activeRaider
+						else nil
+					activeRaider = nil
+					lastRaidKiller = nil
 					if victor and victor.Parent then
 						PlayerDataService.AddRewards(victor, 1200, 420, 180)
+						SyndicateFamilyService.ShareFamilyDividend(victor, 1200, 180, "Penthouse Heist")
 						PlayerDataService.SetHasPenthouseTrophy(victor, true)
 						if WarehouseService.IsUnlocked(victor, "Fish") then
 							WarehouseService.AddIngredient(victor, "golden_tuna", 1)
@@ -364,6 +418,7 @@ end
 function SyndicateRaidService.Stop(): ()
 	isRunning = false
 	if aiThread then task.cancel(aiThread); aiThread = nil end
+	if playerRemovingConn then playerRemovingConn:Disconnect(); playerRemovingConn = nil end
 	clearUnits()
 end
 

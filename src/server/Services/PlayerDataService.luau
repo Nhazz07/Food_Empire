@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local BaseService = require("./BaseService")
 local WarehouseService = require("./WarehouseService")
@@ -53,6 +54,7 @@ export type PlayerProfile = {
 	LastDailyClaimDay: number,
 	PrestigeLevel: number,
 	TotalDishesServed: number,
+	RedeemedCodes: { [string]: boolean },
 }
 
 export type ProfileChangedCallback = (player: Player, profile: PlayerProfile) -> ()
@@ -65,8 +67,10 @@ local EXP_PER_LEVEL = 120
 
 local dataStore: GlobalDataStore? = nil
 local profiles: { [Player]: PlayerProfile } = {}
+local loadedSafely: { [Player]: boolean } = {}
 local listeners: { ProfileChangedCallback } = {}
 local isRunning = false
+local autoSaveThread: thread? = nil
 local playerAddedConn: RBXScriptConnection? = nil
 local playerRemovingConn: RBXScriptConnection? = nil
 
@@ -134,6 +138,7 @@ local function createDefaultProfile(): PlayerProfile
 		LastDailyClaimDay = 0,
 		PrestigeLevel = 0,
 		TotalDishesServed = 0,
+		RedeemedCodes = {},
 	}
 end
 
@@ -803,6 +808,12 @@ local function loadPlayer(player: Player): ()
 		local ok, saved = pcall(function()
 			return (dataStore :: GlobalDataStore):GetAsync(key)
 		end)
+		if ok then
+			loadedSafely[player] = true
+		else
+			loadedSafely[player] = false
+			warn("[PlayerDataService] DataStore load failed for", player.Name, "- skipping save to protect existing cloud profile.")
+		end
 		if ok and typeof(saved) == "table" then
 			if typeof(saved.Coins) == "number" then profile.Coins = saved.Coins end
 			if typeof(saved.EXP) == "number" then profile.EXP = saved.EXP end
@@ -919,6 +930,13 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.HasPenthouseTrophy) == "boolean" then
 				profile.HasPenthouseTrophy = saved.HasPenthouseTrophy
 			end
+			if typeof(saved.RedeemedCodes) == "table" then
+				for codeKey, v in pairs(saved.RedeemedCodes) do
+					if typeof(codeKey) == "string" and v == true then
+						profile.RedeemedCodes[codeKey] = true
+					end
+				end
+			end
 			if typeof(saved.OwnsArmoredVan) == "boolean" then profile.OwnsArmoredVan = saved.OwnsArmoredVan end
 			if typeof(saved.OwnsGetawayCoupe) == "boolean" then profile.OwnsGetawayCoupe = saved.OwnsGetawayCoupe end
 			if typeof(saved.HasVehicleArmor) == "boolean" then profile.HasVehicleArmor = saved.HasVehicleArmor end
@@ -1012,12 +1030,17 @@ local function savePlayer(player: Player): ()
 		LastDailyClaimDay = profile.LastDailyClaimDay,
 		PrestigeLevel = profile.PrestigeLevel,
 		TotalDishesServed = profile.TotalDishesServed,
+		RedeemedCodes = profile.RedeemedCodes,
 		HasKevlarVest = profile.HasKevlarVest,
 		Armor = profile.Armor,
 		OwnedWeapons = profile.OwnedWeapons,
 		WarehouseLevels = snapshot.Levels,
 		WarehouseStock = snapshot.Stock,
 	}
+
+	if not loadedSafely[player] then
+		return
+	end
 
 	local key = "Player_" .. tostring(player.UserId)
 	local ok, err = pcall(function()
@@ -1026,6 +1049,21 @@ local function savePlayer(player: Player): ()
 	if not ok then
 		warn("[PlayerDataService] Failed to save data for", player.Name, ":", err)
 	end
+end
+
+function PlayerDataService.SaveNow(player: Player): ()
+	task.spawn(savePlayer, player)
+end
+
+function PlayerDataService.HasRedeemedCode(player: Player, code: string): boolean
+	local p = PlayerDataService.GetProfile(player)
+	return p.RedeemedCodes[code] == true
+end
+
+function PlayerDataService.MarkCodeRedeemed(player: Player, code: string): ()
+	local p = PlayerDataService.GetProfile(player)
+	p.RedeemedCodes[code] = true
+	PlayerDataService.SaveNow(player)
 end
 
 function PlayerDataService.Start(): ()
@@ -1049,11 +1087,37 @@ function PlayerDataService.Start(): ()
 	playerRemovingConn = Players.PlayerRemoving:Connect(function(player)
 		savePlayer(player)
 		profiles[player] = nil
+		loadedSafely[player] = nil
+	end)
+
+	-- Periodic 90-second autosave loop to prevent data loss during long sessions
+	autoSaveThread = task.spawn(function()
+		while isRunning do
+			task.wait(90)
+			if not isRunning then
+				break
+			end
+			for _, player in ipairs(Players:GetPlayers()) do
+				if loadedSafely[player] then
+					task.spawn(savePlayer, player)
+				end
+			end
+		end
 	end)
 
 	game:BindToClose(function()
-		for _, player in ipairs(Players:GetPlayers()) do
-			savePlayer(player)
+		local active = Players:GetPlayers()
+		local remaining = #active
+		for _, player in ipairs(active) do
+			task.spawn(function()
+				savePlayer(player)
+				remaining -= 1
+			end)
+		end
+		local maxWait = if RunService:IsStudio() then 0.25 else 2.5
+		local started = os.clock()
+		while remaining > 0 and (os.clock() - started) < maxWait do
+			task.wait(0.05)
 		end
 	end)
 
@@ -1062,11 +1126,15 @@ function PlayerDataService.Start(): ()
 		hookPlayerDeathPenalty(player)
 	end
 
-	print("[Food Empire] PlayerDataService started (Coins, EXP, Reputation, Upgrades & DataStore persistence)!")
+	print("[Food Empire] PlayerDataService started (Coins, EXP, Reputation, Upgrades, 90s AutoSave & DataStore protection)!")
 end
 
 function PlayerDataService.Stop(): ()
 	isRunning = false
+	if autoSaveThread then
+		task.cancel(autoSaveThread)
+		autoSaveThread = nil
+	end
 	if playerAddedConn then
 		playerAddedConn:Disconnect()
 		playerAddedConn = nil

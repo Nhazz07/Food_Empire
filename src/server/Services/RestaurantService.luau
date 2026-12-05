@@ -55,6 +55,7 @@ local PrestigeVaultService = require("./PrestigeVaultService")
 local CombatLockService = require("./CombatLockService")
 local NightMafiaRaidService = require("./NightMafiaRaidService")
 local DefenseCompanionService = require("./DefenseCompanionService")
+local RetentionService = require("./RetentionService")
 
 local COLLISION_GROUP_PLAYERS = "FoodEmpirePlayers"
 local COLLISION_GROUP_NPCS = "FoodEmpireRestaurantNPCs"
@@ -2475,6 +2476,7 @@ local function buildClientPayload(player: Player): { [string]: any }
 		MercenaryMafia = MercenaryMafiaService.GetSnapshot(player),
 		SyndicateFamily = SyndicateFamilyService.GetSnapshot(player),
 		PrestigeVault = PrestigeVaultService.GetSnapshot(player),
+		Retention = RetentionService.GetSnapshot(player),
 	}
 end
 
@@ -3327,8 +3329,12 @@ local function setupRemotes(): ()
 			elseif action == "ClaimEmperorTribute" then
 				ok, msg = CentralEventService.TryClaimEmperorTribute(player)
 			elseif action == "SetMenuPricing" and typeof(arg) == "string" then
-				PlayerDataService.SetMenuPricing(player, arg)
-				ok, msg = true, string.format("Restaurant Menu Pricing set to %s!", string.upper(arg))
+				if arg == "Budget" or arg == "Standard" or arg == "Luxury" then
+					PlayerDataService.SetMenuPricing(player, arg)
+					ok, msg = true, string.format("Restaurant Menu Pricing set to %s!", string.upper(arg))
+				else
+					ok, msg = false, "Invalid menu pricing tier! Choose Budget, Standard, or Luxury."
+				end
 			elseif action == "BuySmokeGrenades" then
 				ok, msg = BlackMarketService.BuySmokeGrenades(player)
 			elseif action == "ThrowSmokeGrenade" then
@@ -3373,7 +3379,7 @@ local function setupRemotes(): ()
 			elseif action == "RaidBlackoutTruck" then
 				ok, msg = WeatherService.TryRaidBlackoutTruck(player)
 			elseif action == "CycleWeather" then
-				ok, msg = WeatherService.CycleWeather()
+				ok, msg = WeatherService.CycleWeather(player)
 			elseif action == "CommandAllAttack" then
 				local bgOk, bgMsg = BodyguardService.CommandAttack(player)
 				local mOk, mMsg = MercenaryMafiaService.CommandAttack(player)
@@ -3390,6 +3396,10 @@ local function setupRemotes(): ()
 				ok, msg = SyndicateFamilyService.JoinFamily(player, if typeof(arg) == "string" then arg else nil)
 			elseif action == "LeaveFamily" then
 				ok, msg = SyndicateFamilyService.LeaveFamily(player)
+			elseif action == "ClaimPlaytimeReward" then
+				ok, msg = RetentionService.ClaimPlaytimeReward(player, arg)
+			elseif action == "RedeemPromoCode" then
+				ok, msg = RetentionService.RedeemPromoCode(player, arg)
 			elseif action == "BuyArmoredVan" then
 				ok, msg = ScooterService.BuyArmoredVan(player)
 			elseif action == "ToggleArmoredVan" then

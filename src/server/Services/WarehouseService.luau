@@ -50,6 +50,9 @@ local function createDefaultState(): PlayerWarehouseState
 	for ingredient in pairs(WarehouseConfig.IngredientToCategory) do
 		stock[ingredient] = 0
 	end
+	-- Give fresh players starter seafood stock so they can immediately cook Grilled Island Fish in Master Kitchen [C]!
+	stock["fish"] = 6
+	stock["shrimp"] = 4
 	return {
 		Levels = levels,
 		Stock = stock,
