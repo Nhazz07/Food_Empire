@@ -41,12 +41,12 @@ local effectDay: { [Instance]: { [string]: any } } = {}
 local syncEv: RemoteEvent? = nil
 
 local NIGHT_LIGHTING = {
-	Brightness = 1.15,
-	Ambient = Color3.fromRGB(62, 70, 104),
-	OutdoorAmbient = Color3.fromRGB(78, 90, 132),
-	Exposure = -0.05,
-	EnvDiffuse = 0.35,
-	EnvSpecular = 0.45,
+	Brightness = 0.92,
+	Ambient = Color3.fromRGB(58, 66, 98),
+	OutdoorAmbient = Color3.fromRGB(72, 84, 124),
+	Exposure = -0.14,
+	EnvDiffuse = 0.30,
+	EnvSpecular = 0.34,
 }
 
 local function lerpNumber(a: number, b: number, t: number): number
@@ -531,37 +531,43 @@ local function applyLighting(nf: number, gf: number): ()
 	if not d then
 		return
 	end
+	-- Soft, comfortable daytime lighting (extra calm in morning 05:30-11:00 so bright facades never white-out!)
+	local isMorning = clock >= 5.0 and clock < 11.5
+	local dayBrightCap = if isMorning then 1.28 else 1.52
+	local safeDayBrightness = math.min(d.Brightness, dayBrightCap)
+	local safeDayExposure = math.min(d.Exposure, if isMorning then -0.14 else -0.08)
+
 	local baseAmbient = d.Ambient:Lerp(NIGHT_LIGHTING.Ambient, nf)
 	local baseOutdoor = d.OutdoorAmbient:Lerp(NIGHT_LIGHTING.OutdoorAmbient, nf)
-	Lighting.Brightness = lerpNumber(d.Brightness, NIGHT_LIGHTING.Brightness, nf) + 0.18 * gf
-	Lighting.Ambient = baseAmbient:Lerp(Color3.fromRGB(168, 118, 96), gf * 0.42)
-	Lighting.OutdoorAmbient = baseOutdoor:Lerp(Color3.fromRGB(238, 166, 114), gf * 0.55)
-	Lighting.ExposureCompensation = lerpNumber(d.Exposure, NIGHT_LIGHTING.Exposure, nf) + 0.04 * gf
-	Lighting.EnvironmentDiffuseScale = lerpNumber(d.EnvDiffuse, NIGHT_LIGHTING.EnvDiffuse, nf)
-	Lighting.EnvironmentSpecularScale = lerpNumber(d.EnvSpecular, NIGHT_LIGHTING.EnvSpecular, nf) + 0.12 * gf
+	Lighting.Brightness = lerpNumber(safeDayBrightness, NIGHT_LIGHTING.Brightness, nf) + 0.10 * gf
+	Lighting.Ambient = baseAmbient:Lerp(Color3.fromRGB(160, 114, 92), gf * 0.36)
+	Lighting.OutdoorAmbient = baseOutdoor:Lerp(Color3.fromRGB(224, 158, 110), gf * 0.46)
+	Lighting.ExposureCompensation = lerpNumber(safeDayExposure, NIGHT_LIGHTING.Exposure, nf)
+	Lighting.EnvironmentDiffuseScale = lerpNumber(math.min(d.EnvDiffuse, 0.52), NIGHT_LIGHTING.EnvDiffuse, nf)
+	Lighting.EnvironmentSpecularScale = lerpNumber(math.min(d.EnvSpecular, 0.42), NIGHT_LIGHTING.EnvSpecular, nf) + 0.06 * gf
 
 	for inst, props in pairs(effectDay) do
 		if inst.Parent then
 			if inst:IsA("ColorCorrectionEffect") then
-				local baseTint = (props.TintColor :: Color3):Lerp(Color3.fromRGB(192, 208, 255), nf)
-				inst.TintColor = baseTint:Lerp(Color3.fromRGB(255, 224, 192), gf * 0.48)
-				inst.Saturation = lerpNumber(props.Saturation, -0.04, nf) + 0.10 * gf
-				inst.Contrast = lerpNumber(props.Contrast, 0.14, nf) + 0.04 * gf
+				local baseTint = (props.TintColor :: Color3):Lerp(Color3.fromRGB(196, 210, 252), nf)
+				inst.TintColor = baseTint:Lerp(Color3.fromRGB(252, 224, 196), gf * 0.40)
+				inst.Saturation = lerpNumber(props.Saturation, -0.04, nf) + 0.08 * gf
+				inst.Contrast = lerpNumber(props.Contrast, 0.10, nf) + 0.03 * gf
 			elseif inst:IsA("BloomEffect") then
-				-- Crisp neon-friendly bloom at night & golden-hour without ever washing out the screen!
-				inst.Intensity = lerpNumber(props.Intensity, 0.28, nf) + 0.06 * gf
-				inst.Threshold = lerpNumber(props.Threshold, 1.38, nf)
-				inst.Size = math.floor(lerpNumber(props.Size, 16, nf))
+				-- Controlled cinematic bloom: subtle day, crisp night, ZERO blinding white blowout!
+				inst.Intensity = lerpNumber(math.min(props.Intensity, 0.05), 0.15, nf) + 0.03 * gf
+				inst.Threshold = lerpNumber(math.max(props.Threshold, 1.65), 1.62, nf)
+				inst.Size = math.floor(lerpNumber(math.min(props.Size, 12), 14, nf))
 			elseif inst:IsA("SunRaysEffect") then
-				inst.Intensity = lerpNumber(props.Intensity, 0, nf) + 0.12 * gf
+				inst.Intensity = lerpNumber(math.min(props.Intensity, 0.03), 0, nf) + 0.07 * gf
 			elseif inst:IsA("Atmosphere") then
 				local baseAtm = (props.Color :: Color3):Lerp(Color3.fromRGB(48, 62, 112), nf)
 				local baseDecay = (props.Decay :: Color3):Lerp(Color3.fromRGB(28, 34, 72), nf)
-				inst.Color = baseAtm:Lerp(Color3.fromRGB(252, 174, 114), gf * 0.62)
-				inst.Decay = baseDecay:Lerp(Color3.fromRGB(196, 98, 72), gf * 0.55)
-				inst.Density = lerpNumber(props.Density, math.max(props.Density, 0.34), nf) + 0.04 * gf
-				inst.Glare = lerpNumber(props.Glare, 0, nf) + 0.35 * gf
-				inst.Haze = lerpNumber(props.Haze, math.max(props.Haze, 1.55), nf) + 0.45 * gf
+				inst.Color = baseAtm:Lerp(Color3.fromRGB(246, 170, 116), gf * 0.54)
+				inst.Decay = baseDecay:Lerp(Color3.fromRGB(186, 96, 72), gf * 0.46)
+				inst.Density = lerpNumber(props.Density, math.max(props.Density, 0.32), nf) + 0.03 * gf
+				inst.Glare = lerpNumber(math.min(props.Glare, 0.08), 0, nf) + 0.22 * gf
+				inst.Haze = lerpNumber(props.Haze, math.max(props.Haze, 1.45), nf) + 0.35 * gf
 			elseif inst:IsA("Sky") then
 				inst.StarCount = math.floor(lerpNumber(props.StarCount, 5000, nf))
 			end
@@ -577,7 +583,98 @@ local function isCharacterOrTransient(inst: Instance): boolean
 	return false
 end
 
--- Turns all city lights ON (bright & wide) at night and back to soft daytime glow at sunrise.
+local function isToggleableGlowFixture(part: BasePart): boolean
+	local n = part.Name
+	if n == "LanternGlass" or n == "PendantBulb" or n == "GrandDoor_Lantern" or n == "BistroBulb"
+		or n == "WarmLantern" or n == "TableLantern" or n == "ArcadeSconce" or n == "SupremeWoodCrestOrb"
+		or n == "Lv15_SupremeStarOrb" or n == "Lv15_TriumphOrb" or n == "MafiaBeacon"
+		or n == "SkyFairyBulb" or n == "SkyBar_UnderGlowF" or n == "SkyBar_ToeKickGlow"
+		or n == "SkyBar_SideGlow" or n == "SkyBar_BacklitPanel" or n == "SkyCanopy_TwilightUplight"
+		or n == "SkyLantern_Flame" or n == "FacadeSconce" or n == "WindowGlow" then
+		return true
+	end
+	if string.find(n, "ArchWin_", 1, true) ~= nil then
+		-- Only toggle the actual window glass / arch glass panes, NEVER the marble frames/sills!
+		return string.find(n, "_Glass", 1, true) ~= nil or string.find(n, "_ArchTop", 1, true) ~= nil
+	end
+	return string.find(n, "LanternGlass", 1, true) ~= nil
+		or string.find(n, "CupolaLantern", 1, true) ~= nil
+		or string.find(n, "SpireOrb", 1, true) ~= nil
+		or string.find(n, "DrumWin", 1, true) ~= nil
+		or string.find(n, "CornerLamp", 1, true) ~= nil
+		or string.find(n, "FacadeSconce", 1, true) ~= nil
+		or string.find(n, "WindowGlow", 1, true) ~= nil
+		or string.find(n, "SkyBar_ShelfBackGlow", 1, true) ~= nil
+		or string.find(n, "SkyBar_RailGlow", 1, true) ~= nil
+		or string.find(n, "SkyCabana_Orb", 1, true) ~= nil
+		or string.find(n, "SkyLounge_Ember", 1, true) ~= nil
+end
+
+local function isAestheticNightAccent(inst: Instance): boolean
+	local p = inst.Parent
+	local n = if p then p.Name else inst.Name
+	return string.find(n, "Sky", 1, true) ~= nil
+		or string.find(n, "FacadeSconce", 1, true) ~= nil
+		or string.find(n, "CornerLamp", 1, true) ~= nil
+		or string.find(n, "Portico", 1, true) ~= nil
+		or string.find(n, "GrandDoor_Lantern", 1, true) ~= nil
+		or string.find(n, "PalaceWash", 1, true) ~= nil
+		or string.find(n, "WindowGlow", 1, true) ~= nil
+end
+
+local function applyLightInstanceState(d: Instance, on: boolean): ()
+	if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and not isCharacterOrTransient(d) then
+		if d:GetAttribute("DayBrightness") == nil then
+			d:SetAttribute("DayBrightness", d.Brightness)
+			d:SetAttribute("DayRange", d.Range)
+			d:SetAttribute("DayEnabled", d.Enabled)
+		end
+		local dayB = d:GetAttribute("DayBrightness") :: number
+		local dayR = d:GetAttribute("DayRange") :: number
+		if on then
+			d.Enabled = true
+			if isAestheticNightAccent(d) then
+				-- Rich, atmospheric night mood lighting for the Rooftop Sky Bar & Grand Palace Facade!
+				d.Brightness = math.clamp(dayB * 1.15, 0.72, 1.55)
+				d.Range = math.clamp(dayR * 1.10, 20, 38)
+			else
+				-- Soft, warm, non-blinding evening/night lamps for streets & interiors!
+				d.Brightness = math.clamp(dayB * 0.56, 0.42, 0.78)
+				d.Range = math.clamp(dayR * 0.92, 14, 28)
+			end
+			d.Shadows = false
+		else
+			-- Morning / Daytime: turn OFF town street lights & restaurant lamps cleanly!
+			d.Enabled = false
+		end
+	elseif d:IsA("BasePart") and isToggleableGlowFixture(d) and not isCharacterOrTransient(d) then
+		if d:GetAttribute("NightColor") == nil then
+			d:SetAttribute("NightColor", d.Color)
+			d:SetAttribute("NightMat", d.Material.Name)
+			d:SetAttribute("NightTransp", d.Transparency)
+		end
+		if on then
+			local nc = d:GetAttribute("NightColor")
+			local nt = d:GetAttribute("NightTransp")
+			d.Material = Enum.Material.Neon
+			d.Color = if typeof(nc) == "Color3" then nc else Color3.fromRGB(246, 206, 126)
+			d.Transparency = if typeof(nt) == "number" then nt else 0.14
+		else
+			d.Material = Enum.Material.Glass
+			d.Color = Color3.fromRGB(196, 208, 222)
+			d.Transparency = if string.find(d.Name, "WindowGlow", 1, true) then 0.78 else 0.38
+		end
+	end
+end
+
+function DayNightService.ApplyLightsToSubtree(root: Instance): ()
+	local on = if lightsAreOn ~= nil then lightsAreOn else (ReplicatedStorage:GetAttribute("IsNight") == true)
+	for _, d in ipairs(root:GetDescendants()) do
+		applyLightInstanceState(d, on)
+	end
+end
+
+-- Turns ALL town street lights & restaurant lamps OFF during Morning/Day and soft-warm ON at Dusk/Night.
 local function setCityLights(on: boolean): ()
 	if lightsAreOn == on then
 		return
@@ -586,38 +683,10 @@ local function setCityLights(on: boolean): ()
 	task.spawn(function()
 		local count = 0
 		for _, d in ipairs(Workspace:GetDescendants()) do
-			if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and not isCharacterOrTransient(d) then
-				if d:GetAttribute("DayBrightness") == nil then
-					d:SetAttribute("DayBrightness", d.Brightness)
-					d:SetAttribute("DayRange", d.Range)
-					d:SetAttribute("DayEnabled", d.Enabled)
-				end
-				local dayB = d:GetAttribute("DayBrightness") :: number
-				local dayR = d:GetAttribute("DayRange") :: number
-				if on then
-					d.Enabled = true
-					d.Brightness = math.min(1.05, math.max(dayB * 1.1, 0.85))
-					d.Range = math.min(34, math.max(dayR * 1.15, 16))
-					d.Shadows = false
-				else
-					d.Enabled = d:GetAttribute("DayEnabled") ~= false
-					d.Brightness = dayB
-					d.Range = dayR
-				end
-				count += 1
-				if count % 400 == 0 then
-					task.wait()
-				end
-			elseif d:IsA("BasePart") and d.Name == "LanternGlass" then
-				if on then
-					d.Material = Enum.Material.Neon
-					d.Color = Color3.fromRGB(255, 214, 126)
-					d.Transparency = 0.04
-				else
-					d.Material = Enum.Material.Glass
-					d.Color = Color3.fromRGB(238, 228, 206)
-					d.Transparency = 0.28
-				end
+			applyLightInstanceState(d, on)
+			count += 1
+			if count % 500 == 0 then
+				task.wait()
 			end
 		end
 	end)

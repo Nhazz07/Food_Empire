@@ -15,6 +15,8 @@ local RestaurantSecurityConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RestaurantSecurityConfig")
 )
 local CurrencyIconHelper = require("./CurrencyIconHelper")
+local WaypointController = require("./WaypointController")
+local AudioController = require("./AudioController")
 
 export type OpenMenuCallback = (tabName: "Kitchen" | "Warehouses" | "Upgrades" | "Market" | "BlackMarket" | "Shop") -> ()
 export type QuickServeCallback = () -> ()
@@ -78,6 +80,17 @@ local turfBlocksLabel: TextLabel? = nil
 local turfIncomeLabel: TextLabel? = nil
 local turfProgressFill: Frame? = nil
 local turfAlertLabel: TextLabel? = nil
+local parkVaultBtn: TextButton? = nil
+local parkVaultLbl: TextLabel? = nil
+local lowStockCard: Frame? = nil
+local lowStockStroke: UIStroke? = nil
+local lowStockTitleLbl: TextLabel? = nil
+local lowStockDescLbl: TextLabel? = nil
+local lowStockGpsBtn: TextButton? = nil
+local latestSupplyGpsPos: Vector3 = Vector3.new(0, 4, 42)
+local latestSupplyGpsLabel: string = "Central Park Mega Storage (100-300)"
+local latestCentralParkVaultPos: Vector3 = Vector3.new(0, 4, 42)
+local latestVaultReady: boolean = true
 local activeBlockBanner: Frame? = nil
 local activeBlockTitle: TextLabel? = nil
 local activeBlockOwnerPill: TextLabel? = nil
@@ -743,6 +756,68 @@ function HUDController.Init(
 	leftLayout.Padding = UDim.new(0, 8)
 	leftLayout.Parent = leftRail
 
+	-- Card 0: Smart Pulsing Low / Out-of-Stock Alert + 1-Click Supply GPS (only shown when unlocked stock <= 10!)
+	local stockCard = Instance.new("Frame")
+	stockCard.Name = "LowStockAlertCard"
+	stockCard.LayoutOrder = 0
+	stockCard.Size = UDim2.fromOffset(220, 48)
+	stockCard.BackgroundColor3 = Color3.fromRGB(40, 14, 18)
+	stockCard.BackgroundTransparency = 0.06
+	stockCard.Visible = false
+	stockCard.Parent = leftRail
+	makeCorner(stockCard, 8)
+	local stStroke = makeBorderStroke(stockCard, Color3.fromRGB(238, 72, 82), 1.5)
+	lowStockCard = stockCard
+	lowStockStroke = stStroke
+
+	local stTitle = Instance.new("TextLabel")
+	stTitle.Position = UDim2.new(0, 8, 0, 5)
+	stTitle.Size = UDim2.new(1, -86, 0, 14)
+	stTitle.BackgroundTransparency = 1
+	stTitle.Font = FONT_TITLE
+	stTitle.Text = "OUT OF STOCK: FISH!"
+	stTitle.TextSize = 9.5
+	stTitle.TextXAlignment = Enum.TextXAlignment.Left
+	stTitle.TextColor3 = Color3.fromRGB(255, 112, 118)
+	stTitle.TextTruncate = Enum.TextTruncate.AtEnd
+	stTitle.Parent = stockCard
+	lowStockTitleLbl = stTitle
+
+	local stDesc = Instance.new("TextLabel")
+	stDesc.Position = UDim2.new(0, 8, 0, 20)
+	stDesc.Size = UDim2.new(1, -86, 0, 24)
+	stDesc.BackgroundTransparency = 1
+	stDesc.Font = FONT_REG
+	stDesc.Text = "Raid Park Vault or Turf!"
+	stDesc.TextSize = 8.5
+	stDesc.TextWrapped = true
+	stDesc.TextXAlignment = Enum.TextXAlignment.Left
+	stDesc.TextYAlignment = Enum.TextYAlignment.Top
+	stDesc.TextColor3 = C_BONE
+	stDesc.Parent = stockCard
+	lowStockDescLbl = stDesc
+
+	local stGps = Instance.new("TextButton")
+	stGps.Name = "SupplyGPSBtn"
+	stGps.AnchorPoint = Vector2.new(1, 0.5)
+	stGps.Position = UDim2.new(1, -7, 0.5, 0)
+	stGps.Size = UDim2.fromOffset(70, 28)
+	stGps.BackgroundColor3 = Color3.fromRGB(26, 132, 168)
+	stGps.Font = FONT_TITLE
+	stGps.Text = "GPS SUPPLY"
+	stGps.TextSize = 8.5
+	stGps.TextColor3 = Color3.new(1, 1, 1)
+	stGps.AutoButtonColor = true
+	stGps.Parent = stockCard
+	makeCorner(stGps, 6)
+	makeBorderStroke(stGps, Color3.fromRGB(112, 228, 255), 1.1)
+	stGps.MouseButton1Click:Connect(function()
+		AudioController.PlayClick()
+		WaypointController.SetCustomWaypoint(latestSupplyGpsPos, latestSupplyGpsLabel)
+		HUDController.ShowToast("GPS Locked -> " .. latestSupplyGpsLabel)
+	end)
+	lowStockGpsBtn = stGps
+
 	-- Card 1: Compact 2x2 Corner Shipments
 	local terrPanel = Instance.new("Frame")
 	terrPanel.Name = "TerritoryStrip"
@@ -817,7 +892,7 @@ function HUDController.Init(
 	local ordersPanel = Instance.new("Frame")
 	ordersPanel.Name = "ActiveOrdersCard"
 	ordersPanel.LayoutOrder = 2
-	ordersPanel.Size = UDim2.fromOffset(220, 294)
+	ordersPanel.Size = UDim2.fromOffset(220, 254)
 	ordersPanel.BackgroundColor3 = C_OBS
 	ordersPanel.BackgroundTransparency = 0.08
 	ordersPanel.Parent = leftRail
@@ -860,7 +935,7 @@ function HUDController.Init(
 	collapseOrdersBtn.MouseButton1Click:Connect(function()
 		ordersCollapsed = not ordersCollapsed
 		ordersBody.Visible = not ordersCollapsed
-		ordersPanel.Size = UDim2.fromOffset(220, if ordersCollapsed then 26 else 294)
+		ordersPanel.Size = UDim2.fromOffset(220, if ordersCollapsed then 26 else 254)
 		collapseOrdersBtn.Text = if ordersCollapsed then "+" else "−"
 	end)
 
@@ -911,48 +986,48 @@ function HUDController.Init(
 	end
 
 	-- Section A: Objective
-	local objSec = makeOrderSection("ObjectivePanel", 0, 76, "OBJECTIVE")
+	local objSec = makeOrderSection("ObjectivePanel", 0, 62, "OBJECTIVE")
 	local goalTxt = Instance.new("TextLabel")
-	goalTxt.Position = UDim2.new(0, 8, 0, 19)
-	goalTxt.Size = UDim2.new(1, -16, 1, -23)
+	goalTxt.Position = UDim2.new(0, 8, 0, 18)
+	goalTxt.Size = UDim2.new(1, -16, 1, -21)
 	goalTxt.BackgroundTransparency = 1
 	goalTxt.Font = FONT_REG
 	goalTxt.TextWrapped = true
 	goalTxt.TextXAlignment = Enum.TextXAlignment.Left
 	goalTxt.TextYAlignment = Enum.TextYAlignment.Top
-	goalTxt.TextSize = 10
+	goalTxt.TextSize = 9.5
 	goalTxt.TextColor3 = C_BONE
 	goalTxt.Text = "Steal a Mafia Seafood & Fish Shipment at Central Park [E] to supply your Seafood Warehouse."
 	goalTxt.Parent = objSec
 	objectiveLabel = goalTxt
 
 	-- Section B: VIP Critic
-	local vipSec = makeOrderSection("VIPOrderPanel", 82, 58, "VIP CRITIC")
+	local vipSec = makeOrderSection("VIPOrderPanel", 67, 50, "VIP CRITIC")
 	local vipTxt = Instance.new("TextLabel")
-	vipTxt.Position = UDim2.new(0, 8, 0, 19)
-	vipTxt.Size = UDim2.new(1, -16, 1, -23)
+	vipTxt.Position = UDim2.new(0, 8, 0, 18)
+	vipTxt.Size = UDim2.new(1, -16, 1, -21)
 	vipTxt.BackgroundTransparency = 1
 	vipTxt.Font = FONT_REG
 	vipTxt.TextWrapped = true
 	vipTxt.TextXAlignment = Enum.TextXAlignment.Left
 	vipTxt.TextYAlignment = Enum.TextYAlignment.Top
-	vipTxt.TextSize = 10
+	vipTxt.TextSize = 9.5
 	vipTxt.TextColor3 = C_BONE
 	vipTxt.Text = "Waiting for VIP Critic..."
 	vipTxt.Parent = vipSec
 	vipOrderLabel = vipTxt
 
 	-- Section C: Express Delivery + Emerald ACCEPT EXPRESS Button
-	local expSec = makeOrderSection("ExpressDeliveryPanel", 146, 115, "EXPRESS DELIVERY")
+	local expSec = makeOrderSection("ExpressDeliveryPanel", 122, 98, "EXPRESS DELIVERY")
 	local expTxt = Instance.new("TextLabel")
-	expTxt.Position = UDim2.new(0, 8, 0, 19)
-	expTxt.Size = UDim2.new(1, -16, 0, 56)
+	expTxt.Position = UDim2.new(0, 8, 0, 18)
+	expTxt.Size = UDim2.new(1, -16, 0, 44)
 	expTxt.BackgroundTransparency = 1
 	expTxt.Font = FONT_REG
 	expTxt.TextWrapped = true
 	expTxt.TextXAlignment = Enum.TextXAlignment.Left
 	expTxt.TextYAlignment = Enum.TextYAlignment.Top
-	expTxt.TextSize = 10
+	expTxt.TextSize = 9.5
 	expTxt.TextColor3 = C_BONE
 	expTxt.Text = "Express dispatch pending..."
 	expTxt.Parent = expSec
@@ -960,8 +1035,8 @@ function HUDController.Init(
 
 	local expBtn = Instance.new("TextButton")
 	expBtn.Name = "AcceptExpressBtn"
-	expBtn.Position = UDim2.new(0, 8, 1, -33)
-	expBtn.Size = UDim2.new(1, -16, 0, 26)
+	expBtn.Position = UDim2.new(0, 8, 1, -30)
+	expBtn.Size = UDim2.new(1, -16, 0, 24)
 	expBtn.BackgroundColor3 = C_EMERALD
 	expBtn.AutoButtonColor = false
 	expBtn.Font = FONT_TITLE
@@ -1449,7 +1524,8 @@ function HUDController.Init(
 				patienceCard.Visible = true
 				local cardH = 26 + shown * 27
 				patienceCard.Size = UDim2.fromOffset(216, cardH)
-				local startY = 154
+				-- Dock cleanly 8px below UrbanTurfCard (Y=76, H=94 -> bottom=170) so Park Vault GPS pill stays unobstructed!
+				local startY = 178
 				local weaponGui = playerGui:FindFirstChild("WeaponAimHUD")
 				local ammoCardRef = if weaponGui then weaponGui:FindFirstChild("WeaponAmmoCard") else nil
 				if ammoCardRef and ammoCardRef:IsA("Frame") and ammoCardRef.Visible then
@@ -1563,7 +1639,7 @@ function HUDController.Init(
 	turfCard.Name = "UrbanTurfCard"
 	turfCard.AnchorPoint = Vector2.new(1, 0)
 	turfCard.Position = UDim2.new(1, -14, 0, 76)
-	turfCard.Size = UDim2.fromOffset(216, 70)
+	turfCard.Size = UDim2.fromOffset(216, 94)
 	turfCard.BackgroundColor3 = C_OBS
 	turfCard.BackgroundTransparency = 0.06
 	turfCard.Parent = gui
@@ -1635,13 +1711,43 @@ function HUDController.Init(
 	tAlert.Parent = turfCard
 	turfAlertLabel = tAlert
 
+	-- Central Park Mega Supply Vault Live Tracker Pill (1-Click GPS straight to 100-300 Stock Vault!)
+	local pvBtn = Instance.new("TextButton")
+	pvBtn.Name = "ParkVaultTrackerBtn"
+	pvBtn.Position = UDim2.new(0, 8, 0, 68)
+	pvBtn.Size = UDim2.new(1, -16, 0, 20)
+	pvBtn.BackgroundColor3 = Color3.fromRGB(18, 44, 34)
+	pvBtn.Text = ""
+	pvBtn.AutoButtonColor = true
+	pvBtn.Parent = turfCard
+	makeCorner(pvBtn, 5)
+	makeBorderStroke(pvBtn, Color3.fromRGB(64, 192, 124), 1)
+	parkVaultBtn = pvBtn
+
+	local pvLbl = Instance.new("TextLabel")
+	pvLbl.Size = UDim2.fromScale(1, 1)
+	pvLbl.BackgroundTransparency = 1
+	pvLbl.Font = FONT_TITLE
+	pvLbl.Text = "PARK VAULT: READY (100-300)  [GPS]"
+	pvLbl.TextSize = 8.5
+	pvLbl.TextColor3 = Color3.fromRGB(122, 242, 174)
+	pvLbl.Active = false
+	pvLbl.Parent = pvBtn
+	parkVaultLbl = pvLbl
+
+	pvBtn.MouseButton1Click:Connect(function()
+		AudioController.PlayClick()
+		WaypointController.SetCustomWaypoint(latestCentralParkVaultPos, "Central Park Mega Vault (100-300 Stock)")
+		HUDController.ShowToast("GPS Locked -> Central Park Mega Supply Vault (Guard Alert!)")
+	end)
+
 	-- =========================================================================
 	-- 6B. TOP-RIGHT: SEATED CUSTOMER PATIENCE CARD (BELOW URBAN TURF CARD)
 	-- =========================================================================
 	local pCard = Instance.new("Frame")
 	pCard.Name = "CustomerPatienceCard"
 	pCard.AnchorPoint = Vector2.new(1, 0)
-	pCard.Position = UDim2.new(1, -14, 0, 154)
+	pCard.Position = UDim2.new(1, -14, 0, 178)
 	pCard.Size = UDim2.fromOffset(216, 108)
 	pCard.BackgroundColor3 = C_OBS
 	pCard.BackgroundTransparency = 0.06
@@ -1840,7 +1946,7 @@ function HUDController.Init(
 			end
 			if shown > 0 then
 				companionCard.Visible = true
-				local yPos = 154
+				local yPos = 178
 				local weaponGui = playerGui:FindFirstChild("WeaponAimHUD")
 				local ammoCardRef = if weaponGui then weaponGui:FindFirstChild("WeaponAmmoCard") else nil
 				if ammoCardRef and ammoCardRef:IsA("Frame") and ammoCardRef.Visible then
@@ -1859,7 +1965,7 @@ function HUDController.Init(
 				if (yPos + compHeight) > (minimapTopY - 8) then
 					local altY = if patienceCard and patienceCard.Visible and patienceCard.Position.X.Offset <= -50
 						then (76 + patienceCard.Size.Y.Offset + 8)
-						else 154
+						else 178
 					local altX = if (altY + compHeight) > (minimapTopY - 8)
 						then math.max(240, mmRight + mmW + 10)
 						else 240
@@ -2298,7 +2404,10 @@ function HUDController.Update(state: { [string]: any }): ()
 			turfProgressFill.Size = UDim2.fromScale(math.clamp(owned / math.max(1, total), 0, 1), 1)
 		end
 		if turfAlertLabel and typeof(turf.Blocks) == "table" then
-			local myFaction = if typeof(slot) == "string" and slot ~= "" then ("Base_" .. slot) else ("Player_" .. tostring(Players.LocalPlayer.UserId))
+			local myFaction = if typeof(turf.MyFaction) == "string" and turf.MyFaction ~= ""
+				then turf.MyFaction
+				elseif typeof(slot) == "string" and slot ~= "" then ("Base_" .. slot)
+				else ("Player_" .. tostring(Players.LocalPlayer.UserId))
 			local underAttackName: string? = nil
 			for _, b in pairs(turf.Blocks) do
 				if typeof(b) == "table" and b.Owner == myFaction and b.UnderAttack == true then
@@ -2310,12 +2419,115 @@ function HUDController.Update(state: { [string]: any }): ()
 				turfAlertLabel.Text = "RAID ACTIVE: " .. string.upper(underAttackName)
 				turfAlertLabel.TextColor3 = Color3.fromRGB(232, 102, 108)
 			elseif owned == 0 then
-				turfAlertLabel.Text = "Engage Mafia across 52 urban blocks & outposts"
+				turfAlertLabel.Text = "Capture blocks for Gold + 10-70 Stock"
 				turfAlertLabel.TextColor3 = C_ASH
 			else
 				turfAlertLabel.Text = "Hold all 13 in a quadrant for +50%"
 				turfAlertLabel.TextColor3 = Color3.fromRGB(154, 212, 172)
 			end
+		end
+	end
+
+	-- Update Central Park Mega Supply Vault Live Tracker Pill
+	local cpBranch = state.CentralParkBranch
+	if typeof(cpBranch) == "table" then
+		local vPos = cpBranch.MegaVaultPos
+		if typeof(vPos) == "table" then
+			latestCentralParkVaultPos = Vector3.new(tonumber(vPos.X) or 0, tonumber(vPos.Y) or 4, tonumber(vPos.Z) or 42)
+		end
+		local cdLeft = tonumber(cpBranch.MegaVaultCooldownLeft) or 0
+		latestVaultReady = (cdLeft <= 0)
+		if parkVaultBtn and parkVaultLbl then
+			local st = parkVaultBtn:FindFirstChildOfClass("UIStroke")
+			if latestVaultReady then
+				parkVaultBtn.BackgroundColor3 = Color3.fromRGB(18, 44, 34)
+				parkVaultLbl.Text = "PARK VAULT: READY (100-300)  [GPS]"
+				parkVaultLbl.TextColor3 = Color3.fromRGB(122, 242, 174)
+				if st then st.Color = Color3.fromRGB(64, 192, 124) end
+			else
+				parkVaultBtn.BackgroundColor3 = Color3.fromRGB(32, 26, 18)
+				parkVaultLbl.Text = string.format("PARK VAULT: RESTOCKING %ds [GPS]", cdLeft)
+				parkVaultLbl.TextColor3 = Color3.fromRGB(244, 196, 98)
+				if st then st.Color = C_GOLD_DIM end
+			end
+		end
+	end
+
+	-- Update Smart Low / Out-of-Stock Alert + 1-Click Supply GPS!
+	if lowStockCard and lowStockTitleLbl and lowStockDescLbl then
+		local wh = state.Warehouse
+		local zeroCats: { string } = {}
+		local lowCats: { string } = {}
+		local lowestQty = math.huge
+		local lowestName = ""
+		if typeof(wh) == "table" and typeof(wh.Levels) == "table" and typeof(wh.CategoryTotals) == "table" then
+			for _, cat in ipairs({ "Fish", "Meat", "Vegetable", "Fruit" }) do
+				local lv = tonumber(wh.Levels[cat]) or 0
+				if lv >= 1 then
+					local qty = tonumber(wh.CategoryTotals[cat]) or 0
+					if qty <= 0 then
+						table.insert(zeroCats, string.upper(cat))
+						if qty < lowestQty then
+							lowestQty = qty
+							lowestName = string.upper(cat)
+						end
+					elseif qty <= 10 then
+						table.insert(lowCats, string.upper(cat))
+						if qty < lowestQty then
+							lowestQty = qty
+							lowestName = string.upper(cat)
+						end
+					end
+				end
+			end
+		end
+
+		if #zeroCats > 0 or #lowCats > 0 then
+			lowStockCard.Visible = true
+			if #zeroCats > 0 then
+				lowStockCard.BackgroundColor3 = Color3.fromRGB(48, 14, 18)
+				if lowStockStroke then lowStockStroke.Color = Color3.fromRGB(246, 74, 84) end
+				lowStockTitleLbl.Text = "OUT OF STOCK: " .. table.concat(zeroCats, ", ")
+				lowStockTitleLbl.TextColor3 = Color3.fromRGB(255, 118, 124)
+				lowStockDescLbl.Text = "0 storage pauses cooking! Tap GPS to raid Central Park or Turf."
+			else
+				lowStockCard.BackgroundColor3 = Color3.fromRGB(42, 32, 14)
+				if lowStockStroke then lowStockStroke.Color = Color3.fromRGB(244, 184, 62) end
+				lowStockTitleLbl.Text = string.format("LOW STOCK: %s (%d LEFT)", lowestName, math.floor(lowestQty))
+				lowStockTitleLbl.TextColor3 = Color3.fromRGB(252, 212, 112)
+				lowStockDescLbl.Text = "Running low! Tap GPS for Central Park (100-300) or Turf."
+			end
+
+			-- Smart best supply target selection for 1-click GPS button!
+			if latestVaultReady then
+				latestSupplyGpsPos = latestCentralParkVaultPos
+				latestSupplyGpsLabel = "Central Park Mega Vault (100-300 Stock)"
+			else
+				-- Pick nearest Turf Block (or Central Park Shipments fallback)
+				local bestTurfPos: Vector3? = nil
+				local bestTurfName = "Central Park Mafia Shipments"
+				local bestDist = math.huge
+				local lpChar = Players.LocalPlayer.Character
+				local lpRoot = if lpChar then lpChar:FindFirstChild("HumanoidRootPart") else nil
+				local refPos = if lpRoot and lpRoot:IsA("BasePart") then lpRoot.Position else Vector3.new(0, 4, 0)
+				if typeof(turf) == "table" and typeof(turf.Blocks) == "table" then
+					for _, b in pairs(turf.Blocks) do
+						if typeof(b) == "table" and typeof(b.PlazaX) == "number" and typeof(b.PlazaZ) == "number" then
+							local p = Vector3.new(b.PlazaX, 4, b.PlazaZ)
+							local d = (p - refPos).Magnitude
+							if d < bestDist then
+								bestDist = d
+								bestTurfPos = p
+								bestTurfName = tostring(b.DisplayName or "Turf Block") .. " (10-70 Stock)"
+							end
+						end
+					end
+				end
+				latestSupplyGpsPos = bestTurfPos or Vector3.new(0, 4, 0)
+				latestSupplyGpsLabel = bestTurfName
+			end
+		else
+			lowStockCard.Visible = false
 		end
 	end
 

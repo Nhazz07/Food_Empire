@@ -30,6 +30,7 @@ local RestaurantSecurityConfig = require(
 local ModelPreviewHelper = require("./ModelPreviewHelper")
 local CurrencyIconHelper = require("./CurrencyIconHelper")
 local AudioController = require("./AudioController")
+local WaypointController = require("./WaypointController")
 
 export type MenuTab = "Kitchen" | "Warehouses" | "Upgrades" | "Market" | "BlackMarket" | "Shop"
 export type ActionCallback = (action: string, arg: any?) -> ()
@@ -2190,8 +2191,157 @@ local function renderUpgrades(state: { [string]: any }): ()
 	end
 
 	-- =========================================================================
-	-- SYNDICATE OPS SUB-TAB (Prestige, Families, Vault Heists, Mafia Restaurants & Contracts)
+	-- SYNDICATE OPS SUB-TAB (Turf Defense, Central Park Vault, Prestige, Families & Contracts)
 	-- =========================================================================
+	-- Turf Defense Dashboard & Central Park Mega Supply Vault Tracker
+	do
+		local cp = if typeof(state.CentralParkBranch) == "table" then state.CentralParkBranch else nil
+		local turf = if typeof(state.Turf) == "table" then state.Turf else nil
+		local ownedCount = if turf then (tonumber(turf.OwnedCount) or 0) else 0
+		local totalBlocks = if turf then (tonumber(turf.TotalBlocks) or 52) else 52
+		local incCycle = if turf then (tonumber(turf.IncomePerCycle) or 0) else 0
+		local guardCost = if turf then (tonumber(turf.GuardHireCost) or 600) else 600
+		local maxTurfGuards = if turf then (tonumber(turf.MaxHiredGuards) or 3) else 3
+		local myFaction = if turf and typeof(turf.MyFaction) == "string" and turf.MyFaction ~= ""
+			then turf.MyFaction
+			elseif typeof(state.BaseSlot) == "string" and state.BaseSlot ~= "" then ("Base_" .. state.BaseSlot)
+			else ("Player_" .. tostring(Players.LocalPlayer.UserId))
+
+		makeSectionDivider(
+			scrollFrame :: ScrollingFrame,
+			string.format("TURF DEFENSE & MEGA STORAGE  •  %d / %d BLOCKS  •  +%dG + 10-70 STOCK / 20s", ownedCount, totalBlocks, incCycle),
+			C_TEAL
+		)
+
+		-- Central Park Mega Supply Vault (100-300 Stock) Status & GPS Card
+		local vaultCd = if cp then (tonumber(cp.MegaVaultCooldownLeft) or 0) else 0
+		local vaultReady = (vaultCd <= 0)
+		local vaultPos = if cp and typeof(cp.MegaVaultPos) == "table"
+			then Vector3.new(tonumber(cp.MegaVaultPos.X) or 0, tonumber(cp.MegaVaultPos.Y) or 4, tonumber(cp.MegaVaultPos.Z) or 42)
+			else Vector3.new(0, 4, 42)
+		addUpgradeRow(
+			"PRK",
+			if vaultReady then "CENTRAL PARK MEGA VAULT  |  READY (100-300 STOCK)" else string.format("CENTRAL PARK MEGA VAULT  |  RESTOCKING %ds", vaultCd),
+			"High-risk heist guarded by Central Park Samurai/Ninja Mafia. Clear nearby guards & steal 100-300 random Fish/Meat/Veg/Fruit stock + 450G!",
+			if vaultReady then "GPS TO VAULT" else string.format("GPS (%ds)", vaultCd),
+			if vaultReady then C_OWNED else C_STEEL,
+			function()
+				WaypointController.SetCustomWaypoint(vaultPos, "Central Park Mega Vault (100-300 Stock)")
+				EmpireMenuController.Close()
+			end
+		)
+
+		-- Owned Stolen Turf Blocks Roster with Live Guard Count & 1-Click Reinforce (600G -> 3 Elite Guards!)
+		local ownedList: { { [string]: any } } = {}
+		if turf and typeof(turf.Blocks) == "table" then
+			for _, b in pairs(turf.Blocks) do
+				if typeof(b) == "table" and b.Owner == myFaction then
+					table.insert(ownedList, b)
+				end
+			end
+		end
+		table.sort(ownedList, function(a, b)
+			local uaA = if a.UnderAttack == true then 1 else 0
+			local uaB = if b.UnderAttack == true then 1 else 0
+			if uaA ~= uaB then return uaA > uaB end
+			local gA = tonumber(a.HiredGuards) or 0
+			local gB = tonumber(b.HiredGuards) or 0
+			if gA ~= gB then return gA < gB end
+			return tostring(a.DisplayName or "") < tostring(b.DisplayName or "")
+		end)
+
+		if #ownedList == 0 then
+			addUpgradeRow(
+				"TUR",
+				"NO STOLEN TURF BLOCKS YET  |  CAPTURE FOR 10-70 STOCK!",
+				"Capture any of the 52 Mafia city blocks to earn passive Gold + 10-70 random storage every 20s and hire 3 Bodyguards per block.",
+				"GPS NEAREST TURF",
+				C_BRASS,
+				function()
+					local bestPos = Vector3.new(0, 4, 0)
+					local bestName = "Urban Turf Block"
+					local bestDist = math.huge
+					local ch = Players.LocalPlayer.Character
+					local root = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
+					local refPos = if root and root:IsA("BasePart") then root.Position else Vector3.new(0, 4, 0)
+					if turf and typeof(turf.Blocks) == "table" then
+						for _, b in pairs(turf.Blocks) do
+							if typeof(b) == "table" and typeof(b.PlazaX) == "number" and typeof(b.PlazaZ) == "number" then
+								local p = Vector3.new(b.PlazaX, 4, b.PlazaZ)
+								local d = (p - refPos).Magnitude
+								if d < bestDist then
+									bestDist = d
+									bestPos = p
+									bestName = tostring(b.DisplayName or "Urban Turf Block")
+								end
+							end
+						end
+					end
+					WaypointController.SetCustomWaypoint(bestPos, bestName .. " (Steal for 10-70 Stock)")
+					EmpireMenuController.Close()
+				end
+			)
+		else
+			for idx = 1, math.min(#ownedList, 12) do
+				local blk = ownedList[idx]
+				local blkId = tostring(blk.Id or "")
+				local blkName = tostring(blk.DisplayName or blkId)
+				local hired = tonumber(blk.HiredGuards) or 0
+				local alive = tonumber(blk.DefendersAlive) or 0
+				local incG = tonumber(blk.IncomeGold) or 25
+				local underAtk = blk.UnderAttack == true
+				local blkPos = Vector3.new(tonumber(blk.PlazaX) or 0, 4, tonumber(blk.PlazaZ) or 0)
+
+				local rowCard = makeCard(scrollFrame :: ScrollingFrame, 72, if underAtk then C_OXBLOOD elseif hired >= maxTurfGuards then C_OWNED else C_GOLD_LO)
+				local titleStr = if underAtk
+					then string.format("%s  •  UNDER ATTACK!", string.upper(blkName))
+					else string.format("%s  •  +%dG & 10-70 STOCK / 20s", string.upper(blkName), incG)
+				local tLbl = Instance.new("TextLabel")
+				tLbl.Position = UDim2.fromOffset(14, 10)
+				tLbl.Size = UDim2.new(1, -248, 0, 20)
+				tLbl.BackgroundTransparency = 1
+				tLbl.Font = Enum.Font.GothamBlack
+				tLbl.TextXAlignment = Enum.TextXAlignment.Left
+				tLbl.TextTruncate = Enum.TextTruncate.AtEnd
+				tLbl.Text = titleStr
+				tLbl.TextSize = 12
+				tLbl.TextColor3 = if underAtk then Color3.fromRGB(255, 118, 124) else C_TEXT_PRIMARY
+				tLbl.Parent = rowCard
+
+				local subLbl = Instance.new("TextLabel")
+				subLbl.Position = UDim2.fromOffset(14, 34)
+				subLbl.Size = UDim2.new(1, -248, 0, 26)
+				subLbl.BackgroundTransparency = 1
+				subLbl.Font = Enum.Font.GothamBold
+				subLbl.TextXAlignment = Enum.TextXAlignment.Left
+				subLbl.Text = string.format(
+					"BODYGUARDS: %d / %d HIRED  •  %d DEFENDERS ALIVE",
+					hired,
+					maxTurfGuards,
+					alive
+				)
+				subLbl.TextSize = 10.5
+				subLbl.TextColor3 = if hired >= maxTurfGuards then Color3.fromRGB(116, 234, 168) else Color3.fromRGB(244, 198, 98)
+				subLbl.Parent = rowCard
+
+				-- GPS Button
+				makeBtn(rowCard, "GPS", C_STEEL, UDim2.new(1, -228, 0.5, -16), UDim2.fromOffset(60, 32), function()
+					WaypointController.SetCustomWaypoint(blkPos, blkName .. " (Your Turf)")
+					EmpireMenuController.Close()
+				end)
+
+				-- 1-Click Hire / Reinforce 3 Elite Turf Bodyguards (600G)
+				local needGuards = (hired < maxTurfGuards) or (alive < maxTurfGuards)
+				local gBtnTxt = if needGuards then string.format("HIRE 3 (%dG)", guardCost) else "3/3 FORTIFIED"
+				makeBtn(rowCard, gBtnTxt, if needGuards then C_TEAL else C_DISABLED, UDim2.new(1, -160, 0.5, -16), UDim2.fromOffset(146, 32), function()
+					if needGuards and dispatchAction then
+						dispatchAction("HireTurfGuards", blkId)
+					end
+				end)
+			end
+		end
+	end
+
 	-- 7-Day Daily Syndicate Vault & Godfather Prestige Rebirth
 	local pv = state.PrestigeVault
 	if typeof(pv) == "table" then

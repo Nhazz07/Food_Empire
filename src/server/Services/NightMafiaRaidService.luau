@@ -390,6 +390,161 @@ local function buildRaiderRig(
 	end
 end
 
+-- Spawns a gleaming 3D Syndicate War Chest right where an Invasion Boss falls (90s lifetime!)
+local function spawnSyndicateWarChest(dropPos: Vector3, baseSlot: BaseService.BaseSlot?, bossTitle: string, empireLevel: number): ()
+	local groundPos = Vector3.new(dropPos.X, 2.2, dropPos.Z)
+	local chestModel = Instance.new("Model")
+	chestModel.Name = "SyndicateWarChest"
+
+	local body = Instance.new("Part")
+	body.Name = "ChestBody"
+	body.Size = Vector3.new(4.4, 2.4, 3.0)
+	body.CFrame = CFrame.new(groundPos)
+	body.Color = Color3.fromRGB(24, 26, 34)
+	body.Material = Enum.Material.Metal
+	body.Anchored = true
+	body.CanCollide = true
+	body.Parent = chestModel
+
+	local lid = Instance.new("Part")
+	lid.Name = "ChestLid"
+	lid.Size = Vector3.new(4.6, 0.75, 3.2)
+	lid.CFrame = CFrame.new(groundPos + Vector3.new(0, 1.5, 0))
+	lid.Color = Color3.fromRGB(244, 194, 62)
+	lid.Material = Enum.Material.Metal
+	lid.Anchored = true
+	lid.CanCollide = false
+	lid.Parent = chestModel
+
+	local beacon = Instance.new("Part")
+	beacon.Name = "WarChestBeacon"
+	beacon.Shape = Enum.PartType.Cylinder
+	beacon.Size = Vector3.new(64, 2.2, 2.2)
+	beacon.CFrame = CFrame.new(groundPos + Vector3.new(0, 32, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	beacon.Color = Color3.fromRGB(252, 206, 78)
+	beacon.Material = Enum.Material.Neon
+	beacon.Transparency = 0.68
+	beacon.Anchored = true
+	beacon.CanCollide = false
+	beacon.CanQuery = false
+	beacon.CastShadow = false
+	beacon.Parent = chestModel
+
+	local ptLight = Instance.new("PointLight")
+	ptLight.Color = Color3.fromRGB(255, 212, 102)
+	ptLight.Brightness = 0.7
+	ptLight.Range = 18
+	ptLight.Parent = lid
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(250, 48)
+	bb.StudsOffset = Vector3.new(0, 4.6, 0)
+	bb.MaxDistance = 180
+	bb.AlwaysOnTop = true
+	bb.Parent = body
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	bg.BackgroundTransparency = 0.08
+	bg.Parent = bb
+	Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 8)
+	local st = Instance.new("UIStroke")
+	st.Color = Color3.fromRGB(246, 200, 74)
+	st.Thickness = 1.6
+	st.Parent = bg
+
+	local l1 = Instance.new("TextLabel")
+	l1.Position = UDim2.fromOffset(6, 4)
+	l1.Size = UDim2.new(1, -12, 0, 20)
+	l1.BackgroundTransparency = 1
+	l1.Font = Enum.Font.GothamBlack
+	l1.Text = "SYNDICATE WAR CHEST"
+	l1.TextSize = 12
+	l1.TextColor3 = Color3.fromRGB(255, 218, 96)
+	l1.Parent = bg
+
+	local l2 = Instance.new("TextLabel")
+	l2.Position = UDim2.fromOffset(6, 24)
+	l2.Size = UDim2.new(1, -12, 0, 18)
+	l2.BackgroundTransparency = 1
+	l2.Font = Enum.Font.GothamBold
+	l2.Text = "[E] GOLD + 100-180 STOCK + KEVLAR + C4"
+	l2.TextSize = 9.5
+	l2.TextColor3 = Color3.fromRGB(122, 238, 172)
+	l2.Parent = bg
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SyndicateWarChestPrompt"
+	prompt.ActionText = "Claim Syndicate War Chest"
+	prompt.ObjectText = bossTitle .. " Boss Loot"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0.35
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = body
+
+	local claimed = false
+	prompt.Triggered:Connect(function(plr: Player)
+		if claimed then
+			return
+		end
+		claimed = true
+		local bonusGold = 750 + math.min(2500, empireLevel * 20)
+		local bonusRep = 120 + math.min(200, math.floor(empireLevel * 1.5))
+		local bonusExp = 350 + empireLevel * 8
+
+		-- Reward the claiming player + co-op base teammate!
+		local recipients: { Player } = if baseSlot then BaseService.GetBasePlayers(baseSlot) else {}
+		if #recipients == 0 then
+			recipients = { plr }
+		end
+		local _, stockSummary = WarehouseService.AddRandomStorageHaul(plr, 100, 180)
+		for _, member in ipairs(recipients) do
+			if member.Parent then
+				PlayerDataService.AddRewards(member, bonusGold, bonusExp, bonusRep)
+				local prof = PlayerDataService.GetProfile(member)
+				prof.Armor = 100
+				prof.HasKevlarVest = true
+				prof.C4Charges = math.min(8, (prof.C4Charges or 0) + 2)
+				prof.Flashbangs = math.min(12, (prof.Flashbangs or 0) + 2)
+				member:SetAttribute("PlayerArmor", 100)
+				PlayerDataService.SaveNow(member)
+				sendToast(
+					member,
+					string.format(
+						"🏆 WAR CHEST CLAIMED! +%dG, +%d Rep, Full Kevlar, +2 C4 & %s!",
+						bonusGold,
+						bonusRep,
+						stockSummary
+					)
+				)
+			end
+		end
+
+		BlackMarketService.BroadcastSFX("Explosion", groundPos)
+		if chestModel.Parent then
+			chestModel:Destroy()
+		end
+	end)
+
+	chestModel.PrimaryPart = body
+	chestModel.Parent = raidFolder or Workspace
+
+	if baseSlot then
+		sendBaseToast(
+			baseSlot,
+			string.format("🏆 BOSS DEFEATED! %s dropped a SYNDICATE WAR CHEST — Press [E] to claim Gold, 100-180 Stock, Kevlar & C4!", bossTitle)
+		)
+	end
+
+	task.delay(90, function()
+		if chestModel.Parent then
+			chestModel:Destroy()
+		end
+	end)
+end
+
 local function spawnRaiderUnit(
 	raidId: string,
 	owner: Player,
@@ -397,7 +552,8 @@ local function spawnRaiderUnit(
 	tpl: RestaurantSecurityConfig.RaidUnitTemplate,
 	unitIndex: number,
 	spawnCF: CFrame,
-	objectivePos: Vector3
+	objectivePos: Vector3,
+	empireLevel: number?
 ): RaiderUnit
 	local modelName = string.format("NightRaid_%s_%d", groupSpec.Id, unitIndex)
 	local rig = buildRaiderRig(modelName, tpl, spawnCF)
@@ -484,6 +640,11 @@ local function spawnRaiderUnit(
 	hum.Died:Connect(function()
 		CollectionService:RemoveTag(model, "NightRaidMafiaUnit")
 		CollectionService:RemoveTag(model, "MafiaUnit")
+		local deathPos = if root.Parent then root.Position else spawnCF.Position
+		if tpl.IsBoss then
+			local bSlot = BaseService.GetPlayerBaseSlot(owner)
+			spawnSyndicateWarChest(deathPos, bSlot, tpl.RoleName, empireLevel or 40)
+		end
 		MafiaVisualBuilder.PlayDeathSequence(model, tpl.IsBoss, function(impactPos: Vector3)
 			BlackMarketService.BroadcastSFX("BodyDrop", impactPos)
 		end)
@@ -1026,18 +1187,125 @@ local function stepActiveRaid(raid: ActiveRaid, now: number, dt: number): ()
 	end
 end
 
+-- Dynamic Empire-Level Threat Scaling:
+-- As player Level & Restaurant HQ grow (Lv.1 -> Lv.81+), Mafia invasions send MORE raiders AND stronger raiders!
+local function computeEmpireRaidScaling(slot: BaseService.BaseSlot, fallbackPlayer: Player): {
+	EmpireLevel: number,
+	ExtraUnits: number,
+	HpMult: number,
+	DmgMult: number,
+	SpeedBonus: number,
+	BountyMult: number,
+}
+	local maxLevel = 1
+	local maxHQ = 1
+	local members = BaseService.GetBasePlayers(slot)
+	if #members == 0 then
+		members = { fallbackPlayer }
+	end
+	for _, plr in ipairs(members) do
+		local prof = PlayerDataService.GetProfile(plr)
+		maxLevel = math.max(maxLevel, math.floor(prof.Level or 1))
+		maxHQ = math.max(maxHQ, math.floor(prof.RestaurantLevel or 1))
+	end
+
+	-- Extra invaders beyond base 3-4 squad:
+	-- Lv.1-4: +0 (3-4) | Lv.10: +2 (5-6) | Lv.25: +5 (8-9) | Lv.50: +9 (12-13) | Lv.81+: +13 (16-17, capped safely at 18 total!)
+	local extraUnits = math.clamp(math.floor((maxLevel - 1) / 6) + math.floor((maxHQ - 1) / 4), 0, 14)
+	local lvClamped = math.clamp(maxLevel - 1, 0, 120)
+	local hpMult = 1.0 + lvClamped * 0.045 + (maxHQ - 1) * 0.04
+	local dmgMult = 1.0 + lvClamped * 0.018 + (maxHQ - 1) * 0.02
+	local speedBonus = math.clamp(lvClamped * 0.05, 0, 3.8)
+	local bountyMult = 1.0 + lvClamped * 0.05
+
+	return {
+		EmpireLevel = maxLevel,
+		ExtraUnits = extraUnits,
+		HpMult = hpMult,
+		DmgMult = dmgMult,
+		SpeedBonus = speedBonus,
+		BountyMult = bountyMult,
+	}
+end
+
+local function scaleTemplateForEmpire(
+	tpl: RestaurantSecurityConfig.RaidUnitTemplate,
+	sc: { EmpireLevel: number, HpMult: number, DmgMult: number, SpeedBonus: number, BountyMult: number }
+): RestaurantSecurityConfig.RaidUnitTemplate
+	local roleLabel = if sc.EmpireLevel >= 25
+		then string.format("%s [LV.%d]", tpl.RoleName, sc.EmpireLevel)
+		else tpl.RoleName
+	return {
+		RoleName = roleLabel,
+		VisualKind = tpl.VisualKind,
+		CombatStyle = tpl.CombatStyle,
+		MaxHealth = math.floor(tpl.MaxHealth * sc.HpMult + 0.5),
+		Damage = math.floor(tpl.Damage * sc.DmgMult + 0.5),
+		WalkSpeed = math.min(26, tpl.WalkSpeed + sc.SpeedBonus),
+		AttackRange = tpl.AttackRange,
+		AttackCooldown = math.max(0.55, tpl.AttackCooldown * (if sc.EmpireLevel >= 40 then 0.86 else 1.0)),
+		Scale = tpl.Scale,
+		IsBoss = tpl.IsBoss,
+		BountyGold = math.floor(tpl.BountyGold * sc.BountyMult + 0.5),
+		BountyExp = math.floor(tpl.BountyExp * sc.BountyMult + 0.5),
+		BountyRep = math.floor(tpl.BountyRep * (1 + (sc.BountyMult - 1) * 0.45) + 0.5),
+		Objective = tpl.Objective,
+	}
+end
+
+-- Named Invasion Boss Commander spawned on Lv.40+ Base Invasions (activates Top Boss HP Bar + War Chest drop!)
+local function buildInvasionBossTemplate(
+	sc: { EmpireLevel: number, HpMult: number, DmgMult: number, SpeedBonus: number, BountyMult: number }
+): RestaurantSecurityConfig.RaidUnitTemplate
+	local lv = sc.EmpireLevel
+	local bossName = if lv >= 81
+		then string.format("CRIMSON EMPEROR DON [LV.%d BOSS]", lv)
+		elseif lv >= 70 then string.format("UNDERBOSS BLOODFANG [LV.%d BOSS]", lv)
+		else string.format("CAPO IRONHAND [LV.%d BOSS]", lv)
+	local visualKind: any = if lv >= 81
+		then "CrimsonDonBoss"
+		elseif lv >= 70 then "ApexWarlord"
+		else "ApexAssassin"
+	return {
+		RoleName = bossName,
+		VisualKind = visualKind,
+		CombatStyle = "Ranged",
+		MaxHealth = math.floor((920 + lv * 42) * (1 + math.min(0.65, (lv - 40) * 0.01))),
+		Damage = math.floor(24 * sc.DmgMult + 0.5),
+		WalkSpeed = math.min(22, 16.5 + sc.SpeedBonus * 0.6),
+		AttackRange = 46,
+		AttackCooldown = 0.72,
+		Scale = if lv >= 81 then 1.38 elseif lv >= 70 then 1.32 else 1.26,
+		IsBoss = true,
+		BountyGold = math.floor(950 + lv * 20),
+		BountyExp = math.floor(350 + lv * 8),
+		BountyRep = math.floor(110 + lv * 1.5),
+		Objective = "Restaurant",
+	}
+end
+
 local function selectWeightedGroupForPlayer(player: Player): RestaurantSecurityConfig.RaidGroupSpec
 	local cfg = getCfg()
 	local profile = PlayerDataService.GetProfile(player)
 	local hqLevel = math.max(1, profile.RestaurantLevel or 1)
+	local plrLevel = math.max(1, profile.Level or 1)
 
-	local eligible: { RestaurantSecurityConfig.RaidGroupSpec } = {}
+	local eligible: { { Spec: RestaurantSecurityConfig.RaidGroupSpec, Weight: number } } = {}
 	local totalWeight = 0
 	for _, groupId in ipairs(cfg.GroupOrder) do
 		local spec = cfg.Groups[groupId]
-		if spec and hqLevel >= spec.MinRestaurantLevel then
-			table.insert(eligible, spec)
-			totalWeight += math.max(1, spec.SelectionWeight)
+		if spec and (hqLevel >= spec.MinRestaurantLevel or plrLevel >= spec.MinRestaurantLevel * 5) then
+			local w = math.max(1, spec.SelectionWeight)
+			-- High-level Empires attract tougher Mafia factions (Strong & Elite Mafia dominate at Lv.25+)!
+			if groupId == "EliteMafia" and plrLevel >= 20 then
+				w += math.min(120, plrLevel * 2)
+			elseif groupId == "StrongMafia" and plrLevel >= 10 then
+				w += math.min(60, plrLevel)
+			elseif groupId == "NormalMafia" and plrLevel >= 25 then
+				w = math.max(4, math.floor(w * 0.25))
+			end
+			table.insert(eligible, { Spec = spec, Weight = w })
+			totalWeight += w
 		end
 	end
 
@@ -1047,13 +1315,13 @@ local function selectWeightedGroupForPlayer(player: Player): RestaurantSecurityC
 
 	local roll = math.random() * totalWeight
 	local acc = 0
-	for _, spec in ipairs(eligible) do
-		acc += math.max(1, spec.SelectionWeight)
+	for _, item in ipairs(eligible) do
+		acc += item.Weight
 		if roll <= acc then
-			return spec
+			return item.Spec
 		end
 	end
-	return eligible[#eligible]
+	return eligible[#eligible].Spec
 end
 
 function NightMafiaRaidService.IsRaidActive(player: Player): boolean
@@ -1145,6 +1413,8 @@ function NightMafiaRaidService.GetSnapshot(player: Player): RaidSnapshot
 	}
 end
 
+local MIN_BASE_INVASION_LEVEL = 10
+
 function NightMafiaRaidService.EvaluateNightEligibility(player: Player, ignoreGrace: boolean?): (boolean, string)
 	local cfg = getCfg()
 	if not cfg.Enabled then
@@ -1159,6 +1429,14 @@ function NightMafiaRaidService.EvaluateNightEligibility(player: Player, ignoreGr
 	local slot = BaseService.GetPlayerBaseSlot(player)
 	if not slot or not BaseService.GetBaseModel(slot) then
 		return false, "No claimed restaurant base"
+	end
+	-- Mafia base invasions start at Level 10 and scale larger & stronger as the player levels up!
+	local maxBaseLevel = math.max(1, math.floor(PlayerDataService.GetProfile(player).Level or 1))
+	for _, m in ipairs(BaseService.GetBasePlayers(slot)) do
+		maxBaseLevel = math.max(maxBaseLevel, math.floor(PlayerDataService.GetProfile(m).Level or 1))
+	end
+	if maxBaseLevel < MIN_BASE_INVASION_LEVEL then
+		return false, string.format("Base protected from Mafia invasions until Level %d (currently Lv.%d)", MIN_BASE_INVASION_LEVEL, maxBaseLevel)
 	end
 	if activeRaidsBySlot[slot] ~= nil or warningStateBySlot[slot] ~= nil then
 		return false, "Raid already active or pending on this restaurant"
@@ -1274,18 +1552,34 @@ function NightMafiaRaidService.StartRaidForPlayer(
 
 		local baseCenter, gatePos, restPos, whPos, baseCF = computeBaseWaypoints(baseModel, slot, leadPlr)
 		local units: { RaiderUnit } = {}
-		local squadCount = #groupSpec.Squad
+		local scaling = computeEmpireRaidScaling(slot, leadPlr)
+		local baseTemplates = groupSpec.Squad
+		local totalSpawnCount = math.min(18, #baseTemplates + scaling.ExtraUnits)
 
-		for idx, tpl in ipairs(groupSpec.Squad) do
-			local spreadX = (idx - (squadCount + 1) * 0.5) * 6.5
-			local spawnWorld = (baseCF * CFrame.new(spreadX, 0, 124 + (idx % 2) * 3.5)).Position
+		local hasInvasionBoss = scaling.EmpireLevel >= 40
+		local invasionBossTitle: string? = nil
+
+		for idx = 1, totalSpawnCount do
+			local scaledTpl: RestaurantSecurityConfig.RaidUnitTemplate
+			if idx == 1 and hasInvasionBoss then
+				scaledTpl = buildInvasionBossTemplate(scaling)
+				invasionBossTitle = scaledTpl.RoleName
+			else
+				local baseTpl = baseTemplates[((idx - 1) % #baseTemplates) + 1]
+				scaledTpl = scaleTemplateForEmpire(baseTpl, scaling)
+			end
+			local row = math.floor((idx - 1) / 6)
+			local col = (idx - 1) % 6
+			local rowWidth = math.min(6, totalSpawnCount - row * 6)
+			local spreadX = (col - (rowWidth - 1) * 0.5) * 6.2
+			local spawnWorld = (baseCF * CFrame.new(spreadX, 0, 124 + row * 6.5)).Position
 			local groundedPos = Vector3.new(spawnWorld.X, 4.2, spawnWorld.Z)
 			local lookTarget = Vector3.new(gatePos.X, 4.2, gatePos.Z)
 			local spawnCF = if (lookTarget - groundedPos).Magnitude > 1
 				then CFrame.lookAt(groundedPos, lookTarget)
 				else CFrame.new(groundedPos)
-			local objPos = if tpl.Objective == "Warehouse" then whPos else restPos
-			local unit = spawnRaiderUnit(raidId, leadPlr, groupSpec, tpl, idx, spawnCF, objPos)
+			local objPos = if scaledTpl.Objective == "Warehouse" then whPos else restPos
+			local unit = spawnRaiderUnit(raidId, leadPlr, groupSpec, scaledTpl, idx, spawnCF, objPos, scaling.EmpireLevel)
 			table.insert(units, unit)
 		end
 
@@ -1327,12 +1621,19 @@ function NightMafiaRaidService.StartRaidForPlayer(
 
 		sendBaseToast(
 			slot,
-			string.format(
-				"RAID UNDERWAY! %s (%d raiders) are storming %s! Defend your vault & warehouses together!",
-				string.upper(groupSpec.DisplayName),
-				#units,
-				restaurantName
-			)
+			if invasionBossTitle
+				then string.format(
+					"💀 INVASION BOSS! %s leads %d raiders against %s! Defeat the Boss for a SYNDICATE WAR CHEST!",
+					invasionBossTitle,
+					#units,
+					restaurantName
+				)
+				else string.format(
+					"RAID UNDERWAY! %s (%d raiders) are storming %s! Defend your vault & warehouses together!",
+					string.upper(groupSpec.DisplayName),
+					#units,
+					restaurantName
+				)
 		)
 
 		print(

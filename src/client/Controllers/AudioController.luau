@@ -1144,34 +1144,25 @@ function AudioController.PlayBodyguardArrivalSFX(): ()
 	playTone(PING_URL, 0.52, 2.00, 0.58)
 end
 
--- Crisp AAA Character Movement SFX (Combat Arena Dash, Gritty Asphalt Slide, Footsteps, Double-Jump, Vault & Weighted Land)
+-- Clean Character Movement SFX (wind/whoosh layers removed from running, sliding, jumping & vaulting per user request)
 function AudioController.PlayMovementDash(): ()
-	playPooled("NinjaWhoosh", 0.46, 1.28)
-	playPooled("KnifeWhoosh", 0.24, 1.42)
+	playTone(SNAP_URL, 0.22, 1.18, 0)
 end
 
 function AudioController.PlayMovementSlide(): ()
-	playPooled("SlideGravel", 0.78, 1.04)
-	playPooled("PetalWhoosh", 0.28, 0.82)
+	playPooled("SlideGravel", 0.68, 1.04)
 end
 
-function AudioController.PlayMovementFootstep(isSprint: boolean): ()
-	if isSprint then
-		playTone(HIT_URL, 0.09, 1.48 + (math.random() - 0.5) * 0.14, 0)
-		playTone(SNAP_URL, 0.05, 0.92 + (math.random() - 0.5) * 0.10, 0)
-	else
-		playTone(HIT_URL, 0.05, 1.28 + (math.random() - 0.5) * 0.12, 0)
-	end
+function AudioController.PlayMovementFootstep(_isSprint: boolean): ()
+	-- Running wind/puff audio disabled for clean quiet sprinting
 end
 
 function AudioController.PlayMovementDoubleJump(): ()
-	playPooled("NinjaWhoosh", 0.34, 1.48)
-	playTone(SWING_URL, 0.20, 1.38, 0)
+	-- Jump sound effect disabled per user request
 end
 
 function AudioController.PlayMovementVault(): ()
-	playPooled("PetalWhoosh", 0.30, 1.16)
-	playTone(SNAP_URL, 0.16, 1.05, 0)
+	-- Jump/vault sound effect disabled per user request
 end
 
 function AudioController.PlayMovementLand(impactNorm: number): ()

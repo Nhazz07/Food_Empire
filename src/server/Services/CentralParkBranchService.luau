@@ -54,6 +54,14 @@ local currentDisplayOwner: Player? = nil
 local shakedownEnforcer: Model? = nil
 local shakedownDeadline = 0
 local shakedownTargetOwner: Player? = nil
+local megaVaultModel: Model? = nil
+local megaVaultPromptConn: RBXScriptConnection? = nil
+local megaVaultCooldowns: { [number]: number } = {}
+
+local MEGA_VAULT_POS = Vector3.new(0, 1.5, 42)
+local MEGA_VAULT_COOLDOWN = 60
+local CENTRAL_PARK_STOCK_MIN = 100
+local CENTRAL_PARK_STOCK_MAX = 300
 
 local PATIO_TABLE_OFFSETS = {
 	Vector3.new(-7.5, 0, -10.5),
@@ -559,14 +567,147 @@ end
 function CentralParkBranchService.GetSnapshot(player: Player): { [string]: any }
 	local prof = PlayerDataService.GetProfile(player)
 	local underShakedown = shakedownEnforcer ~= nil and (shakedownEnforcer :: Model).Parent ~= nil
-	local rem = if underShakedown then math.max(0, math.ceil(shakedownDeadline - os.clock())) else 0
+	local now = os.clock()
+	local rem = if underShakedown then math.max(0, math.ceil(shakedownDeadline - now)) else 0
+	local vaultReadyAt = megaVaultCooldowns[player.UserId] or 0
+	local vaultCdLeft = math.max(0, math.ceil(vaultReadyAt - now))
 	return {
 		Owned = prof.OwnsCentralParkBranch == true,
 		Staffed = prof.CentralParkBranchStaffed == true,
 		Cost = CentralParkBranchService.BRANCH_COST,
 		UnderShakedown = underShakedown,
 		ShakedownTimeLeft = rem,
+		MegaVaultCooldownLeft = vaultCdLeft,
+		MegaVaultReady = (vaultCdLeft <= 0),
+		MegaVaultPos = { X = MEGA_VAULT_POS.X, Y = MEGA_VAULT_POS.Y, Z = MEGA_VAULT_POS.Z },
 	}
+end
+
+local function countCentralParkHostilesNear(pos: Vector3, radius: number): number
+	local count = 0
+	for _, tag in ipairs({ "RivalSamuraiUnit", "MafiaUnit", "RivalAIUnit", "ApexMafiaUnit" }) do
+		for _, unit in ipairs(CollectionService:GetTagged(tag)) do
+			if unit:IsA("Model") then
+				local hum = unit:FindFirstChildOfClass("Humanoid")
+				local r = unit:FindFirstChild("HumanoidRootPart") or unit.PrimaryPart
+				if hum and hum.Health > 0 and r and r:IsA("BasePart") then
+					if (r.Position - pos).Magnitude <= radius then
+						count += 1
+					end
+				end
+			end
+		end
+	end
+	return count
+end
+
+-- Physical Central Park Mega Storage Vault (guarded by tough Central Park Samurai/Ninja Mafia — yields 100-300 total random stock!)
+local function buildCentralParkMegaVault(): ()
+	local map = Workspace:FindFirstChild("FoodEmpireMap")
+	local central = if map then map:FindFirstChild("CentralDistrict") else nil
+	local plaza = if central then central:FindFirstChild("CentralPlaza") else nil
+	local parentFolder = plaza or Workspace
+
+	local old = parentFolder:FindFirstChild("CentralParkMegaSupplyVault")
+	if old then old:Destroy() end
+
+	local vm = Instance.new("Model")
+	vm.Name = "CentralParkMegaSupplyVault"
+	local cf = CFrame.new(MEGA_VAULT_POS)
+
+	local function vp(name: string, sz: Vector3, rel: CFrame, col: Color3, mat: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sz
+		p.CFrame = cf * rel
+		p.Color = col
+		p.Material = mat
+		p.Anchored = true
+		p.CanCollide = true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = vm
+		return p
+	end
+
+	local base = vp("VaultPlatform", Vector3.new(12, 0.8, 10), CFrame.new(0, 0.4, 0), Color3.fromRGB(38, 42, 52), Enum.Material.Slate)
+	local chest = vp("MegaCrateMain", Vector3.new(6.8, 4.4, 4.8), CFrame.new(0, 3.0, 0), Color3.fromRGB(148, 96, 46), Enum.Material.WoodPlanks)
+	vp("CrateGoldBand1", Vector3.new(7.0, 0.45, 5.0), CFrame.new(0, 4.4, 0), Color3.fromRGB(238, 192, 68), Enum.Material.Metal)
+	vp("CrateGoldBand2", Vector3.new(7.0, 0.45, 5.0), CFrame.new(0, 1.8, 0), Color3.fromRGB(238, 192, 68), Enum.Material.Metal)
+	vp("SideCrateFish", Vector3.new(2.8, 2.4, 2.8), CFrame.new(-4.6, 2.0, 1.2), Color3.fromRGB(54, 134, 186), Enum.Material.Wood)
+	vp("SideCrateFruit", Vector3.new(2.8, 2.4, 2.8), CFrame.new(4.6, 2.0, 1.2), Color3.fromRGB(218, 152, 48), Enum.Material.Wood)
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(250, 52)
+	bb.StudsOffset = Vector3.new(0, 5.2, 0)
+	bb.MaxDistance = 150
+	bb.Parent = chest
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+	bg.BackgroundTransparency = 0.08
+	bg.Parent = bb
+	Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 8)
+	local st = Instance.new("UIStroke")
+	st.Color = Color3.fromRGB(238, 192, 68)
+	st.Thickness = 1.6
+	st.Parent = bg
+	local t1 = Instance.new("TextLabel")
+	t1.Position = UDim2.fromOffset(6, 4)
+	t1.Size = UDim2.new(1, -12, 0, 22)
+	t1.BackgroundTransparency = 1
+	t1.Font = Enum.Font.GothamBlack
+	t1.Text = "CENTRAL PARK MEGA STORAGE"
+	t1.TextSize = 12
+	t1.TextColor3 = Color3.fromRGB(252, 214, 96)
+	t1.Parent = bg
+	local t2 = Instance.new("TextLabel")
+	t2.Position = UDim2.fromOffset(6, 26)
+	t2.Size = UDim2.new(1, -12, 0, 20)
+	t2.BackgroundTransparency = 1
+	t2.Font = Enum.Font.GothamBold
+	t2.Text = "STEAL 100-300 STOCK • GUARDED BY MAFIA!"
+	t2.TextSize = 9.5
+	t2.TextColor3 = Color3.fromRGB(116, 232, 164)
+	t2.Parent = bg
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CentralParkMegaVaultPrompt"
+	prompt.ActionText = "Steal Mega Storage (100-300 Stock)"
+	prompt.ObjectText = "Central Park Supply Vault"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0.65
+	prompt.MaxActivationDistance = 15
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = chest
+
+	if megaVaultPromptConn then
+		megaVaultPromptConn:Disconnect()
+	end
+	megaVaultPromptConn = prompt.Triggered:Connect(function(player: Player)
+		local now = os.clock()
+		local readyAt = megaVaultCooldowns[player.UserId] or 0
+		if now < readyAt then
+			sendToast(player, string.format("⏳ Central Park Mega Storage restocking (%ds left)!", math.ceil(readyAt - now)))
+			return
+		end
+		local guardsNear = countCentralParkHostilesNear(MEGA_VAULT_POS, 48)
+		if guardsNear > 0 then
+			sendToast(player, string.format("⚔️ Too dangerous! Defeat %d Central Park Mafia guard%s nearby first!", guardsNear, if guardsNear == 1 then "" else "s"))
+			return
+		end
+		megaVaultCooldowns[player.UserId] = now + MEGA_VAULT_COOLDOWN
+		local added, summary = WarehouseService.AddRandomStorageHaul(player, CENTRAL_PARK_STOCK_MIN, CENTRAL_PARK_STOCK_MAX)
+		PlayerDataService.AddRewards(player, 450, 120, 60)
+		sendToast(player, string.format("🌳 CENTRAL PARK HEIST! +450G, +60 Rep & %s!", summary))
+		if added > 0 and onChangedCb then
+			onChangedCb(player)
+		end
+	end)
+
+	vm.PrimaryPart = base
+	vm.Parent = parentFolder
+	megaVaultModel = vm
 end
 
 function CentralParkBranchService.Start(): ()
@@ -576,10 +717,12 @@ function CentralParkBranchService.Start(): ()
 	isRunning = true
 
 	buildCentralParkBistroMonument()
+	buildCentralParkMegaVault()
 	refreshBranchVisuals()
 
 	local tableCycle = 0
 	local shakedownCycle = 0
+	local parkStorageCycle = 0
 	loopThread = task.spawn(function()
 		while isRunning do
 			task.wait(SERVE_TICK_SECONDS)
@@ -671,11 +814,21 @@ function CentralParkBranchService.Start(): ()
 					local rep = math.floor(14 * waiterBonus * eventRepMult * passRep)
 					local exp = math.floor(gold * 0.22)
 					PlayerDataService.AddRewards(player, gold, exp, rep)
+
+					-- Every 4th serve tick (~34s), staffed Central Park Bistro generates a MASSIVE 100-300 random storage drop!
+					if parkStorageCycle == 0 and not (shakedownEnforcer and shakedownEnforcer.Parent) then
+						local added, stockSummary = WarehouseService.AddRandomStorageHaul(player, CENTRAL_PARK_STOCK_MIN, CENTRAL_PARK_STOCK_MAX)
+						if added > 0 then
+							sendToast(player, string.format("🌳 CENTRAL PARK MEGA STORAGE: %s delivered!", stockSummary))
+						end
+					end
+
 					if onChangedCb then
 						onChangedCb(player)
 					end
 				end
 			end
+			parkStorageCycle = (parkStorageCycle + 1) % 4
 		end
 	end)
 
@@ -686,11 +839,16 @@ function CentralParkBranchService.Stop(): ()
 	isRunning = false
 	if loopThread then task.cancel(loopThread); loopThread = nil end
 	if promptConn then promptConn:Disconnect(); promptConn = nil end
+	if megaVaultPromptConn then megaVaultPromptConn:Disconnect(); megaVaultPromptConn = nil end
 	clearBranchStaffVisuals()
 	if branchModel and branchModel.Parent then
 		branchModel:Destroy()
 	end
+	if megaVaultModel and megaVaultModel.Parent then
+		megaVaultModel:Destroy()
+	end
 	branchModel = nil
+	megaVaultModel = nil
 end
 
 return CentralParkBranchService

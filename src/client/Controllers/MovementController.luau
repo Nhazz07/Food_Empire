@@ -623,6 +623,18 @@ local function bindCharacter(char: Model): ()
 	STATE.activeHum = hum
 	STATE.activeRoot = root
 
+	-- Silence Roblox's default Jumping & FreeFalling (wind) character sounds cleanly
+	local function muteDefaultJumpSound(inst: Instance): ()
+		if inst:IsA("Sound") and (inst.Name == "Jumping" or inst.Name == "FreeFalling") then
+			inst.Volume = 0
+			inst.PlaybackSpeed = 1
+		end
+	end
+	for _, ch in ipairs(root:GetChildren()) do
+		muteDefaultJumpSound(ch)
+	end
+	table.insert(STATE.charConns, root.ChildAdded:Connect(muteDefaultJumpSound))
+
 	table.insert(STATE.charConns, char:GetAttributeChangedSignal("CharacterVisualScale"):Connect(function()
 		STATE.activeScale = getCharScale(char)
 	end))
@@ -998,7 +1010,6 @@ local function stepRender(dt: number): ()
 				local side = if (stepCycle % 2) == 0 then 0.55 else -0.55
 				local bootPos = (root.CFrame * CFrame.new(side * scale, -(hum.HipHeight + 0.72 * scale), 0.35 * scale)).Position
 				spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 0.38, 1.25, 0.22)
-				AudioController.PlayMovementFootstep(true)
 			end
 		end
 	end

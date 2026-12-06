@@ -46,6 +46,9 @@ local C_PARTNER_BG = Color3.fromRGB(20, 34, 28)
 local C_GOLD_TEXT = Color3.fromRGB(252, 224, 132)
 local C_LEVEL_TEXT = Color3.fromRGB(190, 162, 248)
 local C_REP_TEXT = Color3.fromRGB(238, 132, 142)
+local C_TIME_TEXT = Color3.fromRGB(116, 226, 248)
+local C_TIME_BG = Color3.fromRGB(16, 36, 48)
+local C_TIME_BORDER = Color3.fromRGB(48, 134, 158)
 
 local SLOT_ORDER: { string } = { "North", "South", "East", "West" }
 local SLOT_CODES: { [string]: string } = {
@@ -78,6 +81,8 @@ type PlayerRowWidgets = {
 	StatusPill: Frame,
 	StatusDot: Frame,
 	StatusLbl: TextLabel,
+	TimePill: Frame,
+	TimeLbl: TextLabel,
 	StatsFrame: Frame,
 	LvLbl: TextLabel,
 	RepLbl: TextLabel,
@@ -124,6 +129,17 @@ local headerCountLbl: TextLabel? = nil
 local headerSubCountLbl: TextLabel? = nil
 local gridScroll: ScrollingFrame? = nil
 local gridLayout: UIGridLayout? = nil
+local legendBarRef: Frame? = nil
+local globalPanel: Frame? = nil
+local globalScroll: ScrollingFrame? = nil
+local globalStatusLbl: TextLabel? = nil
+local modeRosterBtn: TextButton? = nil
+local modeGlobalBtn: TextButton? = nil
+local globalCatBtns: { [string]: TextButton } = {}
+local currentBoardMode: "Roster" | "Global" = "Roster"
+local currentGlobalCat: "Playtime" | "Level" | "Reputation" = "Playtime"
+local latestGlobalSnap: { [string]: any }? = nil
+local requestGlobalFn: RemoteFunction? = nil
 local unassignedBar: Frame? = nil
 local unassignedLbl: TextLabel? = nil
 
@@ -176,6 +192,16 @@ local function formatCompactCoins(n: number): string
 		return string.format("%.1fK", v / 1_000)
 	end
 	return tostring(v)
+end
+
+local function formatPlaytimeHours(totalSeconds: number): string
+	local hrs = math.max(0, totalSeconds) / 3600
+	if hrs >= 100 then
+		return string.format("%.0f HRS", hrs)
+	elseif hrs >= 10 then
+		return string.format("%.1f HRS", hrs)
+	end
+	return string.format("%.2f HRS", hrs)
 end
 
 local function getInitials(displayName: string): string
@@ -382,17 +408,17 @@ local function createPlayerRow(parent: Instance, layoutOrder: number): PlayerRow
 	subLbl.Visible = false
 	subLbl.Parent = row
 
-	-- Status Pill (right-anchored cleanly to left of StatsFrame: [W-232 .. W-144])
+	-- Status Pill (top half of [W-232 .. W-144]) + Playtime Hours Pill right below it
 	local statusPill = Instance.new("Frame")
 	statusPill.Name = "StatusPill"
-	statusPill.AnchorPoint = Vector2.new(1, 0.5)
-	statusPill.Position = UDim2.new(1, -144, 0.5, 0)
-	statusPill.Size = UDim2.fromOffset(88, 22)
+	statusPill.AnchorPoint = Vector2.new(1, 0)
+	statusPill.Position = UDim2.new(1, -144, 0, 5)
+	statusPill.Size = UDim2.fromOffset(88, 17)
 	statusPill.BackgroundColor3 = C_ONLINE_BG
 	statusPill.BorderSizePixel = 0
 	statusPill.Visible = false
 	statusPill.Parent = row
-	makeCorner(statusPill, 11)
+	makeCorner(statusPill, 8)
 
 	local statusDot = Instance.new("Frame")
 	statusDot.Name = "Dot"
@@ -414,6 +440,29 @@ local function createPlayerRow(parent: Instance, layoutOrder: number): PlayerRow
 	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
 	statusLbl.TextColor3 = C_ONLINE
 	statusLbl.Parent = statusPill
+
+	local timePill = Instance.new("Frame")
+	timePill.Name = "PlaytimePill"
+	timePill.AnchorPoint = Vector2.new(1, 0)
+	timePill.Position = UDim2.new(1, -144, 0, 24)
+	timePill.Size = UDim2.fromOffset(88, 17)
+	timePill.BackgroundColor3 = C_TIME_BG
+	timePill.BorderSizePixel = 0
+	timePill.Visible = false
+	timePill.Parent = row
+	makeCorner(timePill, 8)
+	makeStroke(timePill, C_TIME_BORDER, 1, 0.45)
+
+	local timeLbl = Instance.new("TextLabel")
+	timeLbl.Name = "PlaytimeText"
+	timeLbl.Size = UDim2.fromScale(1, 1)
+	timeLbl.BackgroundTransparency = 1
+	timeLbl.Font = FONT_TITLE
+	timeLbl.Text = "0.00 HRS"
+	timeLbl.TextSize = 9
+	timeLbl.TextXAlignment = Enum.TextXAlignment.Center
+	timeLbl.TextColor3 = C_TIME_TEXT
+	timeLbl.Parent = timePill
 
 	-- Compact Stats Block (Level / Rep / Coins: [W-138 .. W-58])
 	local statsFrame = Instance.new("Frame")
@@ -520,6 +569,8 @@ local function createPlayerRow(parent: Instance, layoutOrder: number): PlayerRow
 		StatusPill = statusPill,
 		StatusDot = statusDot,
 		StatusLbl = statusLbl,
+		TimePill = timePill,
+		TimeLbl = timeLbl,
 		StatsFrame = statsFrame,
 		LvLbl = lvLbl,
 		RepLbl = repLbl,
@@ -680,7 +731,7 @@ local function createBaseCard(parent: Instance, slot: string, layoutOrder: numbe
 	end
 
 	addColTitle("PLAYER", UDim2.fromOffset(48, 0), UDim2.new(1, -286, 1, 0), Enum.TextXAlignment.Left)
-	addColTitle("STATUS", UDim2.new(1, -232, 0, 0), UDim2.fromOffset(88, 14), Enum.TextXAlignment.Left)
+	addColTitle("STATUS / TIME", UDim2.new(1, -232, 0, 0), UDim2.fromOffset(88, 14), Enum.TextXAlignment.Left)
 	addColTitle("STATS", UDim2.new(1, -138, 0, 0), UDim2.fromOffset(80, 14), Enum.TextXAlignment.Right)
 	addColTitle("PING", UDim2.new(1, -52, 0, 0), UDim2.fromOffset(44, 14), Enum.TextXAlignment.Right)
 
@@ -759,6 +810,9 @@ local function updateResponsiveLayout(): ()
 		local headerTotalH = 86
 		local footerReserve = if unassignedBar and unassignedBar.Visible then 34 else 12
 		gridScroll.Size = UDim2.new(1, -32, 1, -(84 + footerReserve))
+		if globalPanel then
+			globalPanel.Size = UDim2.new(1, -32, 1, -72)
+		end
 
 		if logicalW >= 960 then
 			local cardW = math.clamp(math.floor(logicalW - 76), 880, 980)
@@ -846,6 +900,7 @@ local function renderRow(
 		row.NameRow.Visible = false
 		row.SubLbl.Visible = false
 		row.StatusPill.Visible = false
+		row.TimePill.Visible = false
 		row.StatsFrame.Visible = false
 		row.PingFrame.Visible = false
 		return
@@ -862,6 +917,7 @@ local function renderRow(
 	row.NameRow.Visible = true
 	row.SubLbl.Visible = true
 	row.StatusPill.Visible = true
+	row.TimePill.Visible = true
 	row.StatsFrame.Visible = true
 	row.PingFrame.Visible = true
 
@@ -951,17 +1007,21 @@ local function renderRow(
 		row.StatusLbl.TextColor3 = C_ONLINE
 	end
 
-	-- Compact Progression Stats (LV / REP / Coins)
+	-- Compact Progression Stats (LV / REP / Coins) & Playtime (Hours)
 	local lv = tonumber(entry.Level) or 1
 	local rep = tonumber(entry.Reputation) or 0
 	local coins = tonumber(entry.Coins) or 0
+	local playSec = tonumber(entry.PlaytimeSeconds) or 0
 	row.LvLbl.Text = "LV." .. tostring(lv)
-	row.RepLbl.Text = tostring(rep) .. "R"
+	row.RepLbl.Text = formatCompactCoins(rep) .. "R"
 	row.CoinsLbl.Text = formatCompactCoins(coins) .. "G"
+	row.TimeLbl.Text = formatPlaytimeHours(playSec)
 	local statsDim = (status == "Disconnected")
 	row.LvLbl.TextColor3 = if statsDim then C_MUTED else C_LEVEL_TEXT
 	row.RepLbl.TextColor3 = if statsDim then C_MUTED else C_REP_TEXT
 	row.CoinsLbl.TextColor3 = if statsDim then C_MUTED else C_GOLD_TEXT
+	row.TimeLbl.TextColor3 = if statsDim then C_MUTED else C_TIME_TEXT
+	row.TimePill.BackgroundTransparency = if statsDim then 0.5 else 0
 
 	-- Ping & Signal Bars
 	stylePingWidgets(row, entry.PingMs, status)
@@ -1074,6 +1134,7 @@ local function buildFallbackSnapshot(): { [string]: any }
 			Level = 1,
 			Reputation = 0,
 			Coins = 0,
+			PlaytimeSeconds = 0,
 		}
 		local slotAttr = plr:GetAttribute("BaseSlot")
 		if typeof(slotAttr) == "string" and slotMap[slotAttr] then
@@ -1417,25 +1478,58 @@ function ScoreboardController.Init(parentGui: ScreenGui, clickSfxCallback: (() -
 
 	local hTitle = Instance.new("TextLabel")
 	hTitle.Position = UDim2.new(0, 58, 0, 8)
-	hTitle.Size = UDim2.new(0.5, -58, 0, 20)
+	hTitle.Size = UDim2.fromOffset(230, 20)
 	hTitle.BackgroundTransparency = 1
 	hTitle.Font = FONT_TITLE
 	hTitle.Text = "CO-OP BASE SCOREBOARD"
-	hTitle.TextSize = 16
+	hTitle.TextSize = 15
 	hTitle.TextXAlignment = Enum.TextXAlignment.Left
 	hTitle.TextColor3 = C_BONE
 	hTitle.Parent = header
 
 	local hSub = Instance.new("TextLabel")
 	hSub.Position = UDim2.new(0, 58, 0, 29)
-	hSub.Size = UDim2.new(0.5, -58, 0, 15)
+	hSub.Size = UDim2.fromOffset(230, 15)
 	hSub.BackgroundTransparency = 1
 	hSub.Font = FONT_BODY
-	hSub.Text = "4 BASES  ·  2 TEAMMATES PER BASE"
-	hSub.TextSize = 10
+	hSub.Text = "4 BASES  ·  ALL-TIME GLOBAL TOP 25"
+	hSub.TextSize = 9.5
 	hSub.TextXAlignment = Enum.TextXAlignment.Left
 	hSub.TextColor3 = C_ASH
 	hSub.Parent = header
+
+	-- Center 2-Tab Mode Switcher: SERVER ROSTER | GLOBAL TOP 25
+	local modeWrap = Instance.new("Frame")
+	modeWrap.Name = "ModeSwitcher"
+	modeWrap.AnchorPoint = Vector2.new(0.5, 0.5)
+	modeWrap.Position = UDim2.new(0.5, 16, 0.5, 0)
+	modeWrap.Size = UDim2.fromOffset(264, 30)
+	modeWrap.BackgroundColor3 = C_OBS_DEEP
+	modeWrap.BorderSizePixel = 0
+	modeWrap.Parent = header
+	makeCorner(modeWrap, 8)
+	makeStroke(modeWrap, C_BORDER, 1, 0.25)
+
+	local function makeModeTab(name: string, label: string, xPos: UDim2): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.Position = xPos
+		b.Size = UDim2.fromOffset(128, 24)
+		b.BackgroundColor3 = C_INNER
+		b.Font = FONT_TITLE
+		b.Text = label
+		b.TextSize = 10
+		b.TextColor3 = C_ASH
+		b.AutoButtonColor = false
+		b.Parent = modeWrap
+		makeCorner(b, 6)
+		return b
+	end
+
+	local mRoster = makeModeTab("ModeRosterBtn", "SERVER ROSTER", UDim2.fromOffset(3, 3))
+	local mGlobal = makeModeTab("ModeGlobalBtn", "GLOBAL TOP 25", UDim2.fromOffset(133, 3))
+	modeRosterBtn = mRoster
+	modeGlobalBtn = mGlobal
 
 	-- Header Right Controls: Player Count Pill + Close Button
 	local countWrap = Instance.new("Frame")
@@ -1503,6 +1597,7 @@ function ScoreboardController.Init(parentGui: ScreenGui, clickSfxCallback: (() -
 	legendBar.Size = UDim2.new(1, -32, 0, 22)
 	legendBar.BackgroundTransparency = 1
 	legendBar.Parent = card
+	legendBarRef = legendBar
 
 	local legendLeft = Instance.new("Frame")
 	legendLeft.Size = UDim2.new(0.68, 0, 1, 0)
@@ -1585,6 +1680,282 @@ function ScoreboardController.Init(parentGui: ScreenGui, clickSfxCallback: (() -
 		baseCards[slot] = createBaseCard(scroll, slot, idx)
 	end
 
+	-- 3B. ALL-TIME GLOBAL TOP 25 LEADERBOARD PANEL (Playtime Hours | Highest Level | Top Reputation)
+	local gPanel = Instance.new("Frame")
+	gPanel.Name = "GlobalLeaderboardPanel"
+	gPanel.Position = UDim2.fromOffset(16, 62)
+	gPanel.Size = UDim2.new(1, -32, 1, -72)
+	gPanel.BackgroundTransparency = 1
+	gPanel.Visible = false
+	gPanel.Parent = card
+	globalPanel = gPanel
+
+	local gCatBar = Instance.new("Frame")
+	gCatBar.Name = "CategoryTabs"
+	gCatBar.Size = UDim2.new(1, 0, 0, 32)
+	gCatBar.BackgroundTransparency = 1
+	gCatBar.Parent = gPanel
+
+	local gCatLayout = Instance.new("UIListLayout")
+	gCatLayout.FillDirection = Enum.FillDirection.Horizontal
+	gCatLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	gCatLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	gCatLayout.Padding = UDim.new(0, 8)
+	gCatLayout.Parent = gCatBar
+
+	local gStatus = Instance.new("TextLabel")
+	gStatus.Name = "GlobalCloudBadge"
+	gStatus.AnchorPoint = Vector2.new(1, 0)
+	gStatus.Position = UDim2.new(1, 0, 0, 5)
+	gStatus.Size = UDim2.fromOffset(230, 22)
+	gStatus.BackgroundTransparency = 1
+	gStatus.Font = FONT_BODY
+	gStatus.Text = "ALL-TIME TOP 25  ·  LIVE SYNC"
+	gStatus.TextSize = 9.5
+	gStatus.TextXAlignment = Enum.TextXAlignment.Right
+	gStatus.TextColor3 = C_ASH
+	gStatus.Parent = gPanel
+	globalStatusLbl = gStatus
+
+	local gScroll = Instance.new("ScrollingFrame")
+	gScroll.Name = "GlobalRankScroll"
+	gScroll.Position = UDim2.fromOffset(0, 38)
+	gScroll.Size = UDim2.new(1, 0, 1, -40)
+	gScroll.BackgroundColor3 = C_OBS
+	gScroll.BackgroundTransparency = 0.08
+	gScroll.BorderSizePixel = 0
+	gScroll.ScrollBarThickness = 5
+	gScroll.ScrollBarImageColor3 = C_GOLD_DIM
+	gScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	gScroll.Parent = gPanel
+	makeCorner(gScroll, 9)
+	makeStroke(gScroll, C_GOLD_DIM, 1.1, 0.25)
+	globalScroll = gScroll
+
+	local gList = Instance.new("UIListLayout")
+	gList.SortOrder = Enum.SortOrder.LayoutOrder
+	gList.Padding = UDim.new(0, 5)
+	gList.Parent = gScroll
+
+	local gPad = Instance.new("UIPadding")
+	gPad.PaddingTop = UDim.new(0, 8)
+	gPad.PaddingBottom = UDim.new(0, 8)
+	gPad.PaddingLeft = UDim.new(0, 10)
+	gPad.PaddingRight = UDim.new(0, 10)
+	gPad.Parent = gScroll
+
+	local function renderGlobalBoard(): ()
+		if not globalScroll then
+			return
+		end
+		for _, ch in ipairs(globalScroll:GetChildren()) do
+			if ch:IsA("Frame") or ch:IsA("TextLabel") then
+				ch:Destroy()
+			end
+		end
+
+		for catId, btn in pairs(globalCatBtns) do
+			local isAct = (catId == currentGlobalCat)
+			btn.BackgroundColor3 = if isAct
+				then (if catId == "Playtime" then C_TIME_BG elseif catId == "Level" then Color3.fromRGB(44, 30, 68) else Color3.fromRGB(58, 22, 28))
+				else C_INNER
+			btn.TextColor3 = if isAct
+				then (if catId == "Playtime" then C_TIME_TEXT elseif catId == "Level" then C_LEVEL_TEXT else C_REP_TEXT)
+				else C_ASH
+			local st = btn:FindFirstChildOfClass("UIStroke")
+			if st then
+				st.Color = if isAct
+					then (if catId == "Playtime" then C_TIME_TEXT elseif catId == "Level" then C_LEVEL_TEXT else C_REP_TEXT)
+					else C_BORDER
+				st.Transparency = if isAct then 0.1 else 0.45
+			end
+		end
+
+		local snap = latestGlobalSnap
+		local list: { any } = if snap and typeof(snap[currentGlobalCat]) == "table" then snap[currentGlobalCat] else {}
+		if globalStatusLbl then
+			local cloudTag = if snap and snap.IsCloudSynced then "CLOUD ORDEREDDATASTORE" else "LIVE SERVER RANKING"
+			globalStatusLbl.Text = string.format("TOP %d  ·  %s", math.max(1, #list), cloudTag)
+		end
+
+		if #list == 0 then
+			local empty = Instance.new("TextLabel")
+			empty.Size = UDim2.new(1, 0, 0, 48)
+			empty.BackgroundTransparency = 1
+			empty.Font = FONT_BODY
+			empty.Text = "Loading All-Time Global Leaderboard..."
+			empty.TextSize = 12
+			empty.TextColor3 = C_ASH
+			empty.Parent = globalScroll
+			globalScroll.CanvasSize = UDim2.fromOffset(0, 64)
+			return
+		end
+
+		local localUid = Players.LocalPlayer.UserId
+		local valCol = if currentGlobalCat == "Playtime"
+			then C_TIME_TEXT
+			elseif currentGlobalCat == "Level" then C_LEVEL_TEXT
+			else C_GOLD_TEXT
+
+		for idx, entry in ipairs(list) do
+			local rank = tonumber(entry.Rank) or idx
+			local uid = tonumber(entry.UserId) or 0
+			local isMe = (uid == localUid)
+			local isOnline = entry.IsOnline == true
+			local medalCol = if rank == 1
+				then Color3.fromRGB(252, 206, 74)
+				elseif rank == 2 then Color3.fromRGB(204, 214, 226)
+				elseif rank == 3 then Color3.fromRGB(214, 138, 76)
+				else C_ASH
+
+			local rFrame = Instance.new("Frame")
+			rFrame.Name = "GlobalRow_" .. tostring(rank)
+			rFrame.LayoutOrder = rank
+			rFrame.Size = UDim2.new(1, 0, 0, 36)
+			rFrame.BackgroundColor3 = if isMe then C_LOCAL_BG elseif rank <= 3 then Color3.fromRGB(26, 28, 38) else C_INNER
+			rFrame.BackgroundTransparency = 0.06
+			rFrame.BorderSizePixel = 0
+			rFrame.Parent = globalScroll
+			makeCorner(rFrame, 7)
+			makeStroke(rFrame, if isMe then C_GOLD elseif rank <= 3 then medalCol else C_BORDER, if isMe or rank == 1 then 1.4 else 1, if isMe or rank <= 3 then 0.2 else 0.5)
+
+			local rankBadge = Instance.new("TextLabel")
+			rankBadge.Position = UDim2.new(0, 8, 0.5, -12)
+			rankBadge.Size = UDim2.fromOffset(38, 24)
+			rankBadge.BackgroundColor3 = if rank <= 3 then medalCol else C_OBS_DEEP
+			rankBadge.Font = FONT_TITLE
+			rankBadge.Text = "#" .. tostring(rank)
+			rankBadge.TextSize = 11
+			rankBadge.TextColor3 = if rank <= 3 then C_OBS_DEEP else C_ASH
+			rankBadge.Parent = rFrame
+			makeCorner(rankBadge, 5)
+
+			local nameTxt = Instance.new("TextLabel")
+			nameTxt.Position = UDim2.new(0, 56, 0, 0)
+			nameTxt.Size = UDim2.new(1, -240, 1, 0)
+			nameTxt.BackgroundTransparency = 1
+			nameTxt.Font = FONT_TITLE
+			nameTxt.Text = tostring(entry.Name or "Player")
+			nameTxt.TextSize = 12.5
+			nameTxt.TextXAlignment = Enum.TextXAlignment.Left
+			nameTxt.TextColor3 = if isMe then C_GOLD_TEXT else C_BONE
+			nameTxt.TextTruncate = Enum.TextTruncate.AtEnd
+			nameTxt.Parent = rFrame
+
+			if isMe then
+				local youTag = Instance.new("TextLabel")
+				youTag.AnchorPoint = Vector2.new(1, 0.5)
+				youTag.Position = UDim2.new(1, -138, 0.5, 0)
+				youTag.Size = UDim2.fromOffset(36, 16)
+				youTag.BackgroundColor3 = C_GOLD
+				youTag.Font = FONT_TITLE
+				youTag.Text = "YOU"
+				youTag.TextSize = 8.5
+				youTag.TextColor3 = C_OBS_DEEP
+				youTag.Parent = rFrame
+				makeCorner(youTag, 4)
+			elseif isOnline then
+				local onTag = Instance.new("TextLabel")
+				onTag.AnchorPoint = Vector2.new(1, 0.5)
+				onTag.Position = UDim2.new(1, -138, 0.5, 0)
+				onTag.Size = UDim2.fromOffset(48, 16)
+				onTag.BackgroundColor3 = C_ONLINE_BG
+				onTag.Font = FONT_TITLE
+				onTag.Text = "ONLINE"
+				onTag.TextSize = 8
+				onTag.TextColor3 = C_ONLINE
+				onTag.Parent = rFrame
+				makeCorner(onTag, 4)
+			end
+
+			local valLbl = Instance.new("TextLabel")
+			valLbl.AnchorPoint = Vector2.new(1, 0.5)
+			valLbl.Position = UDim2.new(1, -12, 0.5, 0)
+			valLbl.Size = UDim2.fromOffset(118, 24)
+			valLbl.BackgroundColor3 = C_OBS_DEEP
+			valLbl.Font = FONT_TITLE
+			valLbl.Text = tostring(entry.Formatted or tostring(entry.Value or 0))
+			valLbl.TextSize = 11.5
+			valLbl.TextColor3 = valCol
+			valLbl.Parent = rFrame
+			makeCorner(valLbl, 6)
+			makeStroke(valLbl, valCol, 1, 0.55)
+		end
+
+		globalScroll.CanvasSize = UDim2.fromOffset(0, #list * 41 + 18)
+	end
+
+	local function applyBoardMode(mode: "Roster" | "Global"): ()
+		currentBoardMode = mode
+		local isGlobal = (mode == "Global")
+		if gridScroll then gridScroll.Visible = not isGlobal end
+		if legendBarRef then legendBarRef.Visible = not isGlobal end
+		if globalPanel then globalPanel.Visible = isGlobal end
+
+		if modeRosterBtn then
+			modeRosterBtn.BackgroundColor3 = if not isGlobal then C_GOLD else C_OBS_DEEP
+			modeRosterBtn.TextColor3 = if not isGlobal then C_OBS_DEEP else C_ASH
+		end
+		if modeGlobalBtn then
+			modeGlobalBtn.BackgroundColor3 = if isGlobal then C_GOLD else C_OBS_DEEP
+			modeGlobalBtn.TextColor3 = if isGlobal then C_OBS_DEEP else C_ASH
+		end
+
+		if isGlobal then
+			renderGlobalBoard()
+			if requestGlobalFn then
+				task.spawn(function()
+					local ok, snap = pcall(function()
+						return (requestGlobalFn :: RemoteFunction):InvokeServer()
+					end)
+					if ok and typeof(snap) == "table" then
+						latestGlobalSnap = snap
+						if currentBoardMode == "Global" then
+							renderGlobalBoard()
+						end
+					end
+				end)
+			end
+		end
+	end
+
+	local catSpecs: { { Id: "Playtime" | "Level" | "Reputation", Label: string, Width: number } } = {
+		{ Id = "Playtime", Label = "PLAYTIME (HOURS)", Width = 144 },
+		{ Id = "Level", Label = "HIGHEST LEVEL", Width = 128 },
+		{ Id = "Reputation", Label = "TOP REPUTATION", Width = 136 },
+	}
+	for cIdx, cs in ipairs(catSpecs) do
+		local cBtn = Instance.new("TextButton")
+		cBtn.Name = "GlobalCat_" .. cs.Id
+		cBtn.LayoutOrder = cIdx
+		cBtn.Size = UDim2.fromOffset(cs.Width, 28)
+		cBtn.BackgroundColor3 = C_INNER
+		cBtn.Font = FONT_TITLE
+		cBtn.Text = cs.Label
+		cBtn.TextSize = 10
+		cBtn.TextColor3 = C_ASH
+		cBtn.AutoButtonColor = false
+		cBtn.Parent = gCatBar
+		makeCorner(cBtn, 7)
+		makeStroke(cBtn, C_BORDER, 1, 0.4)
+		globalCatBtns[cs.Id] = cBtn
+		cBtn.MouseButton1Click:Connect(function()
+			if onClickSfx then onClickSfx() end
+			currentGlobalCat = cs.Id
+			renderGlobalBoard()
+		end)
+	end
+
+	mRoster.MouseButton1Click:Connect(function()
+		if onClickSfx then onClickSfx() end
+		applyBoardMode("Roster")
+	end)
+	mGlobal.MouseButton1Click:Connect(function()
+		if onClickSfx then onClickSfx() end
+		applyBoardMode("Global")
+	end)
+	applyBoardMode("Roster")
+
 	-- Optional bottom strip for newly joined players awaiting base assignment
 	local unBar = Instance.new("Frame")
 	unBar.Name = "UnassignedBar"
@@ -1641,6 +2012,21 @@ function ScoreboardController.Init(parentGui: ScreenGui, clickSfxCallback: (() -
 		if aEv and aEv:IsA("RemoteEvent") then
 			activityRemoteRef = aEv
 			aEv:FireServer(true, isWindowFocused)
+		end
+		local gEv = remotes:WaitForChild("GlobalLeaderboardSync", 15)
+		if gEv and gEv:IsA("RemoteEvent") then
+			gEv.OnClientEvent:Connect(function(snap: any)
+				if typeof(snap) == "table" then
+					latestGlobalSnap = snap
+					if currentBoardMode == "Global" then
+						renderGlobalBoard()
+					end
+				end
+			end)
+		end
+		local gFn = remotes:WaitForChild("RequestGlobalLeaderboard", 15)
+		if gFn and gFn:IsA("RemoteFunction") then
+			requestGlobalFn = gFn
 		end
 	end)
 

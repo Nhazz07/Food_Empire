@@ -54,6 +54,7 @@ export type PlayerProfile = {
 	LastDailyClaimDay: number,
 	PrestigeLevel: number,
 	TotalDishesServed: number,
+	TotalPlaytimeSeconds: number,
 	RedeemedCodes: { [string]: boolean },
 }
 
@@ -68,11 +69,55 @@ local EXP_PER_LEVEL = 120
 local dataStore: GlobalDataStore? = nil
 local profiles: { [Player]: PlayerProfile } = {}
 local loadedSafely: { [Player]: boolean } = {}
+local sessionJoinClock: { [Player]: number } = {}
 local listeners: { ProfileChangedCallback } = {}
 local isRunning = false
 local autoSaveThread: thread? = nil
+local playtimeRefreshThread: thread? = nil
 local playerAddedConn: RBXScriptConnection? = nil
 local playerRemovingConn: RBXScriptConnection? = nil
+
+local function formatPlaytimeHours(totalSeconds: number): string
+	local hrs = math.max(0, totalSeconds) / 3600
+	if hrs >= 100 then
+		return string.format("%.0fh", hrs)
+	elseif hrs >= 10 then
+		return string.format("%.1fh", hrs)
+	end
+	return string.format("%.2fh", hrs)
+end
+
+function PlayerDataService.FormatPlaytimeHours(totalSeconds: number): string
+	return formatPlaytimeHours(totalSeconds)
+end
+
+local function flushSessionPlaytime(player: Player): number
+	local profile = profiles[player]
+	if not profile then
+		return 0
+	end
+	local now = os.clock()
+	local joinedAt = sessionJoinClock[player]
+	if joinedAt then
+		local delta = math.max(0, now - joinedAt)
+		profile.TotalPlaytimeSeconds = math.max(0, (profile.TotalPlaytimeSeconds or 0) + delta)
+		sessionJoinClock[player] = now
+	else
+		sessionJoinClock[player] = now
+	end
+	return profile.TotalPlaytimeSeconds or 0
+end
+
+function PlayerDataService.GetTotalPlaytimeSeconds(player: Player): number
+	local profile = profiles[player]
+	if not profile then
+		return 0
+	end
+	local baseSec = math.max(0, profile.TotalPlaytimeSeconds or 0)
+	local joinedAt = sessionJoinClock[player]
+	local liveDelta = if joinedAt then math.max(0, os.clock() - joinedAt) else 0
+	return baseSec + liveDelta
+end
 
 local function initDataStore(): ()
 	local ok, store = pcall(function()
@@ -138,6 +183,7 @@ local function createDefaultProfile(): PlayerProfile
 		LastDailyClaimDay = 0,
 		PrestigeLevel = 0,
 		TotalDishesServed = 0,
+		TotalPlaytimeSeconds = 0,
 		RedeemedCodes = {},
 	}
 end
@@ -161,6 +207,11 @@ local function updateLeaderstats(player: Player, profile: PlayerProfile): ()
 		local lvlVal = Instance.new("IntValue")
 		lvlVal.Name = "Level"
 		lvlVal.Parent = folder
+
+		local timeVal = Instance.new("StringValue")
+		timeVal.Name = "Playtime"
+		timeVal.Value = "0.00h"
+		timeVal.Parent = folder
 	end
 
 	local c = ls:FindFirstChild("Coins")
@@ -174,6 +225,16 @@ local function updateLeaderstats(player: Player, profile: PlayerProfile): ()
 	local l = ls:FindFirstChild("Level")
 	if l and l:IsA("IntValue") then
 		l.Value = math.floor(profile.Level)
+	end
+	local pt = ls:FindFirstChild("Playtime")
+	if not (pt and pt:IsA("StringValue")) then
+		local created = Instance.new("StringValue")
+		created.Name = "Playtime"
+		created.Parent = ls
+		pt = created
+	end
+	if pt and pt:IsA("StringValue") then
+		pt.Value = formatPlaytimeHours(PlayerDataService.GetTotalPlaytimeSeconds(player))
 	end
 end
 
@@ -945,6 +1006,7 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.LastDailyClaimDay) == "number" then profile.LastDailyClaimDay = math.floor(saved.LastDailyClaimDay) end
 			if typeof(saved.PrestigeLevel) == "number" then profile.PrestigeLevel = math.max(0, math.floor(saved.PrestigeLevel)) end
 			if typeof(saved.TotalDishesServed) == "number" then profile.TotalDishesServed = math.max(0, math.floor(saved.TotalDishesServed)) end
+			if typeof(saved.TotalPlaytimeSeconds) == "number" then profile.TotalPlaytimeSeconds = math.max(0, math.floor(saved.TotalPlaytimeSeconds)) end
 			if typeof(saved.WaiterCount) == "number" then profile.WaiterCount = math.clamp(math.floor(saved.WaiterCount), 0, 5) end
 			if typeof(saved.CourierCount) == "number" then profile.CourierCount = math.clamp(math.floor(saved.CourierCount), 0, 2) end
 			if typeof(saved.OwnsCentralParkBranch) == "boolean" then profile.OwnsCentralParkBranch = saved.OwnsCentralParkBranch end
@@ -970,6 +1032,7 @@ local function loadPlayer(player: Player): ()
 	end
 
 	profiles[player] = profile
+	sessionJoinClock[player] = os.clock()
 	WarehouseService.LoadPlayerState(player, savedWarehouseLevels, savedWarehouseStock)
 
 	local slot = BaseService.GetPlayerBaseSlot(player)
@@ -986,6 +1049,7 @@ local function savePlayer(player: Player): ()
 		return
 	end
 
+	local totalPlaytimeSec = math.floor(flushSessionPlaytime(player))
 	local snapshot = WarehouseService.GetInventorySnapshot(player)
 	local payload = {
 		Coins = profile.Coins,
@@ -1030,6 +1094,7 @@ local function savePlayer(player: Player): ()
 		LastDailyClaimDay = profile.LastDailyClaimDay,
 		PrestigeLevel = profile.PrestigeLevel,
 		TotalDishesServed = profile.TotalDishesServed,
+		TotalPlaytimeSeconds = totalPlaytimeSec,
 		RedeemedCodes = profile.RedeemedCodes,
 		HasKevlarVest = profile.HasKevlarVest,
 		Armor = profile.Armor,
@@ -1088,6 +1153,23 @@ function PlayerDataService.Start(): ()
 		savePlayer(player)
 		profiles[player] = nil
 		loadedSafely[player] = nil
+		sessionJoinClock[player] = nil
+	end)
+
+	-- Periodic 15-second leaderstats Playtime (hours) refresh
+	playtimeRefreshThread = task.spawn(function()
+		while isRunning do
+			task.wait(15)
+			if not isRunning then
+				break
+			end
+			for _, player in ipairs(Players:GetPlayers()) do
+				local prof = profiles[player]
+				if prof then
+					updateLeaderstats(player, prof)
+				end
+			end
+		end
 	end)
 
 	-- Periodic 90-second autosave loop to prevent data loss during long sessions
@@ -1134,6 +1216,10 @@ function PlayerDataService.Stop(): ()
 	if autoSaveThread then
 		task.cancel(autoSaveThread)
 		autoSaveThread = nil
+	end
+	if playtimeRefreshThread then
+		task.cancel(playtimeRefreshThread)
+		playtimeRefreshThread = nil
 	end
 	if playerAddedConn then
 		playerAddedConn:Disconnect()

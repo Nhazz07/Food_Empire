@@ -16,6 +16,7 @@ local PlayerDataService = require("./PlayerDataService")
 local BlackMarketService = require("./BlackMarketService")
 local MonetizationService = require("./MonetizationService")
 local CombatLockService = require("./CombatLockService")
+local WarehouseService = require("./WarehouseService")
 
 export type BlockStatus = "Controlled" | "Contested" | "Capturing"
 
@@ -29,6 +30,7 @@ export type TurfBlockState = {
 	UnderAttackUntil: number,
 	AttackerName: string?,
 	DefendersAlive: number,
+	HiredGuardQuota: number,
 }
 
 type TurfAgent = {
@@ -69,12 +71,17 @@ local EXTRA_UNIT_SPEED_BONUS = 0.25
 local DECAY_PER_SECOND = 0.18
 local VAULT_COOLDOWN = 45
 local KIOSK_COOLDOWN = 20
+local HIRE_TURF_GUARDS_COST = 600
+local HIRE_TURF_GUARDS_COUNT = 3
+local TURF_STOCK_MIN = 10
+local TURF_STOCK_MAX = 70
 
 local isRunning = false
 local blockStates: { [string]: TurfBlockState } = {}
 local blockColorParts: { [string]: { BasePart } } = {}
 local blockBillboards: { [string]: BillboardGui } = {}
 local blockZones: { [string]: BasePart } = {}
+local blockGuardPrompts: { [string]: ProximityPrompt } = {}
 
 local npcFolder: Folder? = nil
 local activeAgents: { TurfAgent } = {}
@@ -274,7 +281,8 @@ local function buildTurfAgentModel(
 	if isMafia then
 		rig = MafiaVisualBuilder.BuildSyndicateSpecialistRig(modelName, specialistKind, scale, CFrame.new(spawnPos), false)
 	else
-		rig = MafiaVisualBuilder.BuildBodyguardRig(modelName, "BasicGuard", scale, CFrame.new(spawnPos), {
+		local guardArchetype = if isBoss then "HeavyGuard" else "BasicGuard"
+		rig = MafiaVisualBuilder.BuildBodyguardRig(modelName, guardArchetype, if isBoss then 1.08 else scale, CFrame.new(spawnPos), {
 			OutfitColor = factionCol,
 			IsRanged = true,
 		}, false)
@@ -284,9 +292,9 @@ local function buildTurfAgentModel(
 	local root = rig.Root
 	local head = rig.Head
 
-	-- Balanced stats: tough 4-man rival clan, intentionally weaker than Player's Hired 5-Min Samurai/Ninja Mafia so hired mercenaries dominate!
+	-- Balanced stats: Hired Elite Turf Bodyguards (isBoss=true for PlayerGuard) have 440 HP & gold-rimmed nameplates!
 	local isNinja = (bladeStyle == "Ninja")
-	local maxHp = if not isMafia then 220
+	local maxHp = if not isMafia then (if isBoss then 440 else 220)
 		elseif isBoss then (if isNinja then 420 else 480)
 		elseif kind == "MafiaRaider" then (if isNinja then 280 else 320)
 		else (if isNinja then 260 else 310)
@@ -300,6 +308,8 @@ local function buildTurfAgentModel(
 		else
 			titleText = mafiaSpec.GuardTitle
 		end
+	elseif isBoss then
+		titleText = TurfConfig.GetFactionDisplayName(factionId) .. " TURF BODYGUARD"
 	else
 		titleText = TurfConfig.GetFactionDisplayName(factionId) .. " GUARD"
 	end
@@ -485,11 +495,11 @@ local function populateBlockGarrison(blockId: string): ()
 	local isMafia = TurfConfig.IsMafiaFaction(st.Owner)
 
 	local existingNormal = 0
-	local existingBoss = false
+	local existingBoss = 0
 	for _, a in ipairs(activeAgents) do
 		if a.HomeBlockId == blockId and a.FactionId == st.Owner and a.Kind ~= "MafiaRaider" and a.Model.Parent and a.Humanoid.Health > 0 then
 			if a.IsBoss then
-				existingBoss = true
+				existingBoss += 1
 			else
 				existingNormal += 1
 			end
@@ -508,7 +518,6 @@ local function populateBlockGarrison(blockId: string): ()
 		existingNormal += 1
 		local sp: Vector3
 		if isMini and #pts >= 3 then
-			-- Spawn directly on curated open-courtyard patrol points so guards never clip outpost walls!
 			sp = pts[math.min(#pts, existingNormal + 1)]
 		else
 			local offset = PLAZA_GUARD_OFFSETS[((existingNormal - 1) % #PLAZA_GUARD_OFFSETS) + 1]
@@ -517,12 +526,34 @@ local function populateBlockGarrison(blockId: string): ()
 		table.insert(activeAgents, buildTurfAgentModel(kind, st.Owner, blockId, blockId, sp, false, pts))
 	end
 
-	if isMafia and spec.IsHQ and not existingBoss then
+	if isMafia and spec.IsHQ and existingBoss < 1 then
 		local bossPos = spec.PlazaPos + PLAZA_GUARD_OFFSETS[4]
 		table.insert(activeAgents, buildTurfAgentModel("Mafia", st.Owner, blockId, blockId, bossPos, true, pts))
+	elseif not isMafia and st.HiredGuardQuota > 0 then
+		while existingBoss < st.HiredGuardQuota do
+			existingBoss += 1
+			local offset = PLAZA_GUARD_OFFSETS[((existingBoss - 1) % #PLAZA_GUARD_OFFSETS) + 1] + Vector3.new(2, 0, -2)
+			table.insert(activeAgents, buildTurfAgentModel("PlayerGuard", st.Owner, blockId, blockId, spec.PlazaPos + offset, true, pts))
+		end
 	end
 
 	st.DefendersAlive = countLivingDefendersForBlock(blockId, st.Owner)
+
+	-- Update 3D Turf Guard Hiring Prompt visibility & live garrison count
+	local gp = blockGuardPrompts[blockId]
+	if gp and gp.Parent then
+		if isMafia then
+			gp.Enabled = false
+		else
+			gp.Enabled = true
+			if existingBoss >= HIRE_TURF_GUARDS_COUNT then
+				gp.ActionText = string.format("Turf Bodyguards Active (%d/%d)", existingBoss, HIRE_TURF_GUARDS_COUNT)
+			else
+				gp.ActionText = string.format("Hire %d Turf Bodyguards (%dG)", HIRE_TURF_GUARDS_COUNT, HIRE_TURF_GUARDS_COST)
+			end
+			gp.ObjectText = spec.DisplayName .. " Defense Post"
+		end
+	end
 end
 
 local function isInsideSafePlayerBase(pos: Vector3): boolean
@@ -766,6 +797,7 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 	st.CapturingFaction = nil
 	st.UnderAttackUntil = 0
 	st.AttackerName = nil
+	st.HiredGuardQuota = 0
 
 	-- Replace old garrison with new owner's garrison!
 	clearBlockGarrison(blockId, oldOwner)
@@ -792,11 +824,12 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 	spawnCaptureBurst(st.Spec.PlazaPos, newColor)
 	BlackMarketService.BroadcastSFX("MeleeHit", st.Spec.PlazaPos)
 
-	-- Reward all Co-op teammates in winning faction & notify all teammates of former owner!
+	-- Reward all Co-op teammates in winning faction with Gold + Rep + 10-70 Random Storage Haul (unlocked warehouses, fallback to Fish)!
 	local winnerPlayers = getPlayersFromFaction(newOwner)
 	if #winnerPlayers > 0 then
 		local bestGold = st.Spec.CaptureBountyGold
 		local bestRep = st.Spec.CaptureBountyRep
+		local firstStockSummary = ""
 		for _, wp in ipairs(winnerPlayers) do
 			local passMult = MonetizationService.GetPayoutMultiplier(wp)
 			local repMult = MonetizationService.GetRepMultiplier(wp)
@@ -805,8 +838,22 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 			bestGold = math.max(bestGold, gold)
 			bestRep = math.max(bestRep, rep)
 			PlayerDataService.AddRewards(wp, gold, 45, rep)
+			local _, stockSummary = WarehouseService.AddRandomStorageHaul(wp, TURF_STOCK_MIN, TURF_STOCK_MAX)
+			if firstStockSummary == "" then
+				firstStockSummary = stockSummary
+			end
+			sendToast(
+				wp,
+				string.format(
+					"📦 %s STOLEN! +%dG, %s • Press [E] at Defense Post to hire 3 Turf Bodyguards (%dG)!",
+					st.Spec.DisplayName,
+					gold,
+					stockSummary,
+					HIRE_TURF_GUARDS_COST
+				)
+			)
 		end
-		broadcastToast(string.format("🏙️ %s captured %s from %s! (+%dG, +%d Rep)", newName, st.Spec.DisplayName, oldName, bestGold, bestRep))
+		broadcastToast(string.format("🏙️ %s captured %s from %s! (+%dG, +%d Rep, %s)", newName, st.Spec.DisplayName, oldName, bestGold, bestRep, firstStockSummary))
 	else
 		broadcastToast(string.format("🕶️ %s seized %s from %s!", newName, st.Spec.DisplayName, oldName))
 	end
@@ -1136,8 +1183,57 @@ local function payPassiveTurfIncome(): ()
 			local finalGold = math.floor(totalGold * monopolyMult * passMult)
 			local finalRep = math.floor(totalRep * monopolyMult * repMult)
 			PlayerDataService.AddRewards(player, finalGold, ownedCount * 4, finalRep)
+
+			-- Every owned Turf Block generates 10-70 total random ingredients split across unlocked warehouses (fallback to Fish)!
+			local totalStockAdded = 0
+			local blocksToRoll = math.min(ownedCount, 8)
+			for _ = 1, blocksToRoll do
+				local added = WarehouseService.AddRandomStorageHaul(player, TURF_STOCK_MIN, TURF_STOCK_MAX)
+				totalStockAdded += added
+			end
+			if ownedCount > blocksToRoll then
+				local extra = WarehouseService.AddRandomStorageHaul(player, (ownedCount - blocksToRoll) * TURF_STOCK_MIN, (ownedCount - blocksToRoll) * TURF_STOCK_MAX)
+				totalStockAdded += extra
+			end
+			if totalStockAdded > 0 then
+				sendToast(
+					player,
+					string.format("🏙️ TURF SUPPLY (%d Block%s): +%dG & +%d Ingredients delivered to Warehouses!", ownedCount, if ownedCount == 1 then "" else "s", finalGold, totalStockAdded)
+				)
+			end
 		end
 	end
+end
+
+-- Hire 3 Elite Syndicate Bodyguards to permanently defend a captured Turf Block!
+function TurfService.HireTurfGuards(player: Player, blockId: string): (boolean, string)
+	local st = blockStates[blockId]
+	if not st then
+		return false, "Turf block not found!"
+	end
+	local myFaction = BaseService.GetPlayerFactionId(player)
+	if st.Owner ~= myFaction then
+		return false, "Steal " .. st.Spec.DisplayName .. " first before hiring Turf Bodyguards!"
+	end
+
+	local aliveHired = 0
+	for _, a in ipairs(activeAgents) do
+		if a.HomeBlockId == blockId and a.FactionId == myFaction and a.Kind == "PlayerGuard" and a.IsBoss and a.Model.Parent and a.Humanoid.Health > 0 then
+			aliveHired += 1
+		end
+	end
+	if aliveHired >= HIRE_TURF_GUARDS_COUNT then
+		return false, string.format("%s already has all %d Hired Turf Bodyguards on duty!", st.Spec.DisplayName, HIRE_TURF_GUARDS_COUNT)
+	end
+
+	if not PlayerDataService.SpendCoins(player, HIRE_TURF_GUARDS_COST) then
+		return false, string.format("Need %d Gold to hire %d Turf Bodyguards for %s!", HIRE_TURF_GUARDS_COST, HIRE_TURF_GUARDS_COUNT, st.Spec.DisplayName)
+	end
+
+	st.HiredGuardQuota = HIRE_TURF_GUARDS_COUNT
+	populateBlockGarrison(blockId)
+	notifyChanged(true)
+	return true, string.format("🛡️ Deployed %d Elite Turf Bodyguards to defend %s!", HIRE_TURF_GUARDS_COUNT, st.Spec.DisplayName)
 end
 
 -- Wire All 16 Interactive Tribute Vaults & Neighborhood Street Food / Buff Kiosks!
@@ -1250,6 +1346,59 @@ local function wireInteractivePOIs(): ()
 			)
 		end
 	end
+
+	-- 3. Physical 3D Turf Defense Command Post on every block (Hire 3 Elite Turf Bodyguards once captured!)
+	table.clear(blockGuardPrompts)
+	local postsParent = npcFolder or Workspace
+	for _, blockId in ipairs(TurfConfig.BlockOrder) do
+		local st = blockStates[blockId]
+		if st then
+			local post = Instance.new("Part")
+			post.Name = "TurfDefensePost_" .. blockId
+			post.Size = Vector3.new(2.2, 4.4, 2.2)
+			post.CFrame = CFrame.new(st.Spec.PlazaPos + Vector3.new(11, 2.2, -11))
+			post.Color = Color3.fromRGB(32, 36, 46)
+			post.Material = Enum.Material.Metal
+			post.Anchored = true
+			post.CanCollide = false
+			post.CanQuery = false
+			post.TopSurface = Enum.SurfaceType.Smooth
+			post.BottomSurface = Enum.SurfaceType.Smooth
+			post.Parent = postsParent
+
+			local cap = Instance.new("Part")
+			cap.Name = "PostShieldCap"
+			cap.Size = Vector3.new(2.6, 0.5, 2.6)
+			cap.CFrame = post.CFrame * CFrame.new(0, 2.35, 0)
+			cap.Color = Color3.fromRGB(238, 192, 68)
+			cap.Material = Enum.Material.Metal
+			cap.Anchored = true
+			cap.CanCollide = false
+			cap.CanQuery = false
+			cap.Parent = post
+
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "HireTurfGuardsPrompt"
+			prompt.ActionText = string.format("Hire %d Turf Bodyguards (%dG)", HIRE_TURF_GUARDS_COUNT, HIRE_TURF_GUARDS_COST)
+			prompt.ObjectText = st.Spec.DisplayName .. " Defense Post"
+			prompt.KeyboardKeyCode = Enum.KeyCode.E
+			prompt.HoldDuration = 0.25
+			prompt.MaxActivationDistance = 14
+			prompt.RequiresLineOfSight = false
+			prompt.Enabled = not TurfConfig.IsMafiaFaction(st.Owner)
+			prompt.Parent = post
+			blockGuardPrompts[blockId] = prompt
+
+			local bidCopy = blockId
+			table.insert(
+				conns,
+				prompt.Triggered:Connect(function(player: Player)
+					local _, msg = TurfService.HireTurfGuards(player, bidCopy)
+					sendToast(player, msg)
+				end)
+			)
+		end
+	end
 end
 
 -- Public API for RaiderChefService & RestaurantService
@@ -1320,6 +1469,7 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 				CapturingName = if st.CapturingFaction then TurfConfig.GetFactionDisplayName(st.CapturingFaction) else nil,
 				UnderAttack = isUnderAttack,
 				DefendersAlive = st.DefendersAlive,
+				HiredGuards = st.HiredGuardQuota,
 				IsHQ = st.Spec.IsHQ,
 				IsMiniOutpost = st.Spec.IsMiniOutpost == true,
 				PlazaX = st.Spec.PlazaPos.X,
@@ -1342,6 +1492,9 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 		TotalBlocks = #TurfConfig.BlockOrder,
 		IncomePerCycle = math.floor(totalIncome * (1 + monopolies * 0.5)),
 		Monopolies = monopolies,
+		MyFaction = myFaction,
+		GuardHireCost = HIRED_TURF_GUARD_COST,
+		MaxHiredGuards = MAX_HIRED_TURF_GUARDS,
 	}
 end
 
@@ -1422,6 +1575,7 @@ function TurfService.Start(): ()
 				UnderAttackUntil = 0,
 				AttackerName = nil,
 				DefendersAlive = 0,
+				HiredGuardQuota = 0,
 			}
 			lastGuardDiedAt[blockId] = 0
 			populateBlockGarrison(blockId)

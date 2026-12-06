@@ -12,6 +12,7 @@ local MafiaVisualBuilder = require(
 )
 local WarehouseService = require("./WarehouseService")
 local PlayerDataService = require("./PlayerDataService")
+local GlobalLeaderboardService = require("./GlobalLeaderboardService")
 
 export type RushEventSpec = {
 	Id: string,
@@ -251,15 +252,17 @@ local function refreshPlazaLeaderboard(): ()
 	if #boardRankLabels == 0 then
 		return
 	end
-	local entries: { { Player: Player, Name: string, Rep: number, Level: number, Coins: number } } = {}
+	local entries: { { Player: Player, Name: string, Rep: number, Level: number, Coins: number, PlaytimeStr: string } } = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		local prof = PlayerDataService.GetProfile(p)
+		local ptSec = PlayerDataService.GetTotalPlaytimeSeconds(p)
 		table.insert(entries, {
 			Player = p,
 			Name = p.DisplayName,
 			Rep = prof.Reputation,
 			Level = prof.Level,
 			Coins = prof.Coins,
+			PlaytimeStr = PlayerDataService.FormatPlaytimeHours(ptSec),
 		})
 	end
 	table.sort(entries, function(a, b)
@@ -278,10 +281,22 @@ local function refreshPlazaLeaderboard(): ()
 		end
 	end
 
+	local globalSnap = GlobalLeaderboardService.GetSnapshot()
+	local globalRep = globalSnap.Reputation
+	local ptByUser: { [number]: string } = {}
+	for _, pe in ipairs(globalSnap.Playtime) do
+		ptByUser[pe.UserId] = pe.Formatted
+	end
+
 	for i, lbl in ipairs(boardRankLabels) do
+		local ge = if globalSnap.IsCloudSynced and #globalRep > 0 then globalRep[i] else nil
 		local e = entries[i]
-		if e then
-			lbl.Text = string.format("#%d  %s [%s] — %d Rep | %dG", i, e.Name, getRankTitleForRep(e.Rep), e.Rep, e.Coins)
+		if ge then
+			local hrsStr = ptByUser[ge.UserId] or ""
+			local hrsSuffix = if hrsStr ~= "" then (" | " .. hrsStr) else ""
+			lbl.Text = string.format("#%d  %s [%s] — %s%s", i, ge.Name, getRankTitleForRep(ge.Value), ge.Formatted, hrsSuffix)
+		elseif e then
+			lbl.Text = string.format("#%d  %s [%s] — %d Rep | %dG | %s", i, e.Name, getRankTitleForRep(e.Rep), e.Rep, e.Coins, e.PlaytimeStr)
 		else
 			lbl.Text = string.format("#%d  ---", i)
 		end

@@ -154,11 +154,12 @@ function NightController.Init(parentGui: ScreenGui, onSkip: () -> ()): ()
 			pillStroke.Color = Color3.fromRGB(82, 92, 110):Lerp(Color3.fromRGB(158, 130, 72), nf)
 		end
 
-		-- Personal lantern glow so the player never gets lost in the dark
+		-- Subtle personal lantern glow at night (never blows out bright restaurant interiors!)
 		local pl = ensurePersonalLight()
 		if pl then
-			pl.Brightness = 1.25 * nf
-			pl.Enabled = nf > 0.05
+			pl.Brightness = 0.42 * nf
+			pl.Range = 20
+			pl.Enabled = nf > 0.25
 		end
 
 		-- Fade cricket ambience in/out

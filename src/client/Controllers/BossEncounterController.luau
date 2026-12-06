@@ -15,7 +15,7 @@ local FeedbackController = require("./FeedbackController")
 
 local BossEncounterController = {}
 
-local BOSS_DETECT_RANGE = 155
+local BOSS_DETECT_RANGE = 225
 local BOSS_TAGS = {
 	"PenthouseBossUnit",
 	"MafiaUnit",

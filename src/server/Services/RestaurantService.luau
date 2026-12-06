@@ -1102,11 +1102,44 @@ local function startCustomerPatience(player: Player, wc: WalkingCustomer, zoneTa
 	wc.Model:SetAttribute("PatienceExpiresAt", wc.PatienceExpiresAt)
 	wc.Model:SetAttribute("PatienceExpired", false)
 
-	wc.BubbleText.Text = string.format("%s (%s): 1x %s please!", wc.Name, zoneTag, order.DishName)
+	wc.BubbleText.Text = string.format("%s (%s): 1x %s (+%dG)!", wc.Name, zoneTag, order.DishName, math.floor(order.RewardCoins or 0))
 	wc.PatienceBarBg.Visible = true
 	wc.PatienceBarFill.Size = UDim2.fromScale(1, 1)
 	wc.PatienceBarFill.BackgroundColor3 = Color3.fromRGB(56, 158, 102)
-	wc.PatienceTimeLabel.Text = string.format("WAIT %ds", dur)
+	wc.PatienceTimeLabel.Text = string.format("WAIT %ds • [E] SERVE", dur)
+
+	-- Direct interactive [E] prompt right on the ordering NPC so players can take & serve their order right at the table!
+	local custRoot = wc.Model:FindFirstChild("HumanoidRootPart") or wc.Model.PrimaryPart
+	if custRoot and custRoot:IsA("BasePart") then
+		local oldP = custRoot:FindFirstChild("DirectCustomerOrderPrompt")
+		if oldP then oldP:Destroy() end
+		local orderPrompt = Instance.new("ProximityPrompt")
+		orderPrompt.Name = "DirectCustomerOrderPrompt"
+		orderPrompt.ActionText = "Take Order & Serve " .. order.DishName
+		orderPrompt.ObjectText = string.format("%s (%s)", wc.Name, zoneTag)
+		orderPrompt.KeyboardKeyCode = Enum.KeyCode.E
+		orderPrompt.HoldDuration = 0.25
+		orderPrompt.MaxActivationDistance = 12
+		orderPrompt.RequiresLineOfSight = false
+		orderPrompt.Parent = custRoot
+
+		local baseSlotForNpc = BaseService.GetPlayerBaseSlot(player)
+		orderPrompt.Triggered:Connect(function(triggerPlr: Player)
+			if wc.IsServed or wc.IsExpired or wc.IsBeingCooked then
+				return
+			end
+			if baseSlotForNpc and BaseService.GetPlayerBaseSlot(triggerPlr) ~= baseSlotForNpc then
+				sendCustomerToast(triggerPlr, "This guest is dining at a rival's restaurant!")
+				return
+			end
+			local okServe, msgServe = RestaurantService.ServeWaitingCustomerOrder(triggerPlr, nil)
+			if okServe then
+				orderPrompt.Enabled = false
+			elseif typeof(msgServe) == "string" and msgServe ~= "" then
+				sendCustomerToast(triggerPlr, msgServe)
+			end
+		end)
+	end
 
 	syncPrimaryWaitingOrder(player)
 	pushStateToBase(player)
@@ -1376,6 +1409,41 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
 			moveCustomerTo(wc, seatPos, 9)
 			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+		elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
+			wc.BubbleText.Text = displayName .. ": Heading up to the 5th Floor Penthouse!"
+			moveCustomerTo(wc, doorPos, 7)
+			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			for _, wpKey in ipairs({
+				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
+				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
+				"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding",
+				"Floor4StairStart", "Floor4StairMid", "Floor5TopLanding", "Floor5Entry",
+			}) do
+				local pt = (wp :: any)[wpKey]
+				if typeof(pt) == "Vector3" then
+					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
+					if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+				end
+			end
+			moveCustomerTo(wc, seatPos, 8)
+			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+		elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
+			wc.BubbleText.Text = displayName .. ": Heading up to the 4th Floor Lounge!"
+			moveCustomerTo(wc, doorPos, 7)
+			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			for _, wpKey in ipairs({
+				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
+				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
+				"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding", "Floor4Entry",
+			}) do
+				local pt = (wp :: any)[wpKey]
+				if typeof(pt) == "Vector3" then
+					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
+					if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+				end
+			end
+			moveCustomerTo(wc, seatPos, 8)
+			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
 		elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 			wc.BubbleText.Text = displayName .. ": Heading up to the 3rd Floor!"
 			moveCustomerTo(wc, doorPos, 7)
@@ -1433,6 +1501,8 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 			elseif spot.Zone == "WestWing" then "West Wing"
 			elseif spot.Zone == "SecondFloor" then "2nd Floor"
 			elseif spot.Zone == "ThirdFloor" then "3rd Floor"
+			elseif spot.Zone == "FourthFloor" then "4th Floor"
+			elseif spot.Zone == "FifthFloor" then "5th Floor"
 			else "Indoor"
 		local activeMember = resolveActiveBaseMember(player, slot)
 		if activeMember then
@@ -1604,6 +1674,31 @@ local function dispatchCustomerToEatAndLeave(
 			elseif spot.Zone == "WestWing" then
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.WestWingArchway)).Position, 5, 4.2)
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
+			elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
+				for _, wpKey in ipairs({
+					"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
+					"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
+					"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding",
+					"Floor4StairStart", "Floor4StairMid", "Floor5TopLanding", "Floor5Entry",
+				}) do
+					local pt = (wp :: any)[wpKey]
+					if typeof(pt) == "Vector3" then
+						moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(pt)).Position, 4, 4.2)
+					end
+				end
+				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
+			elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
+				for _, wpKey in ipairs({
+					"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
+					"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
+					"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding", "Floor4Entry",
+				}) do
+					local pt = (wp :: any)[wpKey]
+					if typeof(pt) == "Vector3" then
+						moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(pt)).Position, 4, 4.2)
+					end
+				end
+				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
 			elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 4, 4.2)
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.BottomLobby)).Position, 4, 4.2)
@@ -1659,6 +1754,29 @@ local function dispatchCustomerToEatAndLeave(
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.EastWingArchway)).Position, 5, 4.2)
 						elseif spot.Zone == "WestWing" then
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.WestWingArchway)).Position, 5, 4.2)
+						elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
+							for _, wpKey in ipairs({
+								"Floor5Entry", "Floor5TopLanding", "Floor4StairMid", "Floor4StairStart",
+								"Floor4TopLanding", "Floor3StairMid", "Floor3StairStart",
+								"Floor3TopLanding", "Floor2StairMid", "Floor2StairStart",
+								"TopLanding", "MidStairs", "BottomLobby", "RearAtriumDoor",
+							}) do
+								local pt = (wpBack :: any)[wpKey]
+								if typeof(pt) == "Vector3" then
+									moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(pt)).Position, 4, 4.2)
+								end
+							end
+						elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
+							for _, wpKey in ipairs({
+								"Floor4Entry", "Floor4TopLanding", "Floor3StairMid", "Floor3StairStart",
+								"Floor3TopLanding", "Floor2StairMid", "Floor2StairStart",
+								"TopLanding", "MidStairs", "BottomLobby", "RearAtriumDoor",
+							}) do
+								local pt = (wpBack :: any)[wpKey]
+								if typeof(pt) == "Vector3" then
+									moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(pt)).Position, 4, 4.2)
+								end
+							end
 						elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor3Entry)).Position, 4, 4.2)
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor3TopLanding)).Position, 4, 4.2)
@@ -2909,18 +3027,25 @@ function RestaurantService.ServeWaitingCustomerOrder(player: Player, chefOverrid
 		return false, "Chef is already cooking for " .. targetCust.Name .. "!"
 	end
 
+	local usedRecipeId: string? = nil
+	if order.RecipeId then
+		local spec = RecipeConfig.Recipes[order.RecipeId]
+		if spec then
+			if not WarehouseService.ConsumeIngredients(player, spec.Ingredients) then
+				-- Strict 0-storage enforcement: cannot cook ANY dish without warehouse ingredients!
+				if MonetizationService.HasPass(player, "MasterProChef") then
+					MonetizationService.SetProChefStatus(player, "⚠️ OUT OF STOCK (" .. order.DishName .. ") — Steal Turf/Storage!", false)
+				end
+				return false, string.format("OUT OF STOCK! Storage hit 0 for %s — harvest Warehouses or steal Turf/Central Park Storage!", order.DishName)
+			end
+			usedRecipeId = order.RecipeId
+		end
+	end
+
 	local orderId = targetCust.OrderId
 	targetCust.IsBeingCooked = true
 	order.IsBeingCooked = true
 	waitingOrders[bKey] = order
-
-	local usedRecipeId: string? = nil
-	if order.RecipeId then
-		local spec = RecipeConfig.Recipes[order.RecipeId]
-		if spec and WarehouseService.ConsumeIngredients(player, spec.Ingredients) then
-			usedRecipeId = order.RecipeId
-		end
-	end
 
 	local chefName = chefOverride or (if MonetizationService.HasPass(player, "MasterProChef")
 		then "Master Pro Chef"
@@ -3145,14 +3270,105 @@ local function wireRestaurantPrompts(): ()
 		end
 	end
 
+	local rivalCounterCooldowns: { [string]: number } = {}
+	local function tryRaidRivalFoodCounter(attacker: Player, targetSlot: BaseService.BaseSlot): ()
+		local defenders = BaseService.GetBasePlayers(targetSlot)
+		if #defenders == 0 then
+			sendCustomerToast(attacker, string.format("%s Base has no active rival owner!", targetSlot))
+			return
+		end
+		local atkFam = attacker:GetAttribute("FamilyId")
+		for _, def in ipairs(defenders) do
+			local defFam = def:GetAttribute("FamilyId")
+			if def == attacker or (typeof(atkFam) == "string" and atkFam ~= "" and atkFam == defFam) then
+				sendCustomerToast(attacker, "Cannot steal food from your own Syndicate Family ally!")
+				return
+			end
+		end
+
+		local now = os.clock()
+		local cdKey = string.format("%d_%s", attacker.UserId, targetSlot)
+		local readyAt = rivalCounterCooldowns[cdKey] or 0
+		if now < readyAt then
+			sendCustomerToast(attacker, string.format("⏳ Rival Restaurant food heist on cooldown (%ds left)!", math.ceil(readyAt - now)))
+			return
+		end
+
+		local targetLead = defenders[1]
+		local bKey = targetSlot
+		local readyList = readyDishesByPlayer[bKey]
+		local stolenCount = 0
+		local stolenGold = 0
+		local stolenNames: { string } = {}
+
+		if readyList and #readyList > 0 then
+			for _ = 1, math.min(2, #readyList) do
+				local dishId = table.remove(readyList, 1)
+				if dishId then
+					local recipe = RecipeConfig.Recipes[dishId]
+					local val = if recipe then math.max(45, math.floor(recipe.SellPrice * 1.15)) else 75
+					stolenGold += val
+					stolenCount += 1
+					table.insert(stolenNames, if recipe then recipe.DisplayName else dishId)
+				end
+			end
+			syncCounterFoodVisuals(targetLead)
+		end
+
+		rivalCounterCooldowns[cdKey] = now + 45
+
+		if stolenCount > 0 then
+			PlayerDataService.AddRewards(attacker, stolenGold, 65, 35)
+			sendCustomerToast(
+				attacker,
+				string.format("🍽️ RIVAL FOOD HEIST! Stole %dx %s from %s Base (+%dG & +35 Rep)!", stolenCount, table.concat(stolenNames, ", "), targetSlot, stolenGold)
+			)
+			for _, def in ipairs(defenders) do
+				if def.Parent then
+					sendCustomerToast(def, string.format("🚨 RIVAL INVASION! %s stole %d cooked dish(es) from your Restaurant Counter!", attacker.DisplayName, stolenCount))
+					RestaurantService.PushStateToClient(def)
+				end
+			end
+		else
+			-- No cooked plates waiting -> snatch 10-25 random warehouse ingredients + counter cash tip!
+			local cashTake = PlayerDataService.DeductCoinsClamped(targetLead, math.random(60, 180))
+			local stolenMap, stolenStock = WarehouseService.StealRandomStoredIngredients(targetLead, 20, 0.2, true)
+			local given = 0
+			for ingId, qty in pairs(stolenMap) do
+				given += WarehouseService.AddIngredient(attacker, ingId, qty)
+			end
+			if cashTake > 0 then
+				PlayerDataService.AddRewards(attacker, cashTake, 45, 25)
+			elseif given > 0 then
+				PlayerDataService.AddRewards(attacker, 40, 35, 20)
+			end
+			if cashTake > 0 or stolenStock > 0 then
+				sendCustomerToast(
+					attacker,
+					string.format("🏴‍☠️ RIVAL COUNTER RAID! Snatched +%dG & +%d ingredients from %s Base!", cashTake, given, targetSlot)
+				)
+				for _, def in ipairs(defenders) do
+					if def.Parent then
+						sendCustomerToast(def, string.format("🚨 RIVAL INVASION! %s raided your Restaurant Counter (-%dG & -%d stock)!", attacker.DisplayName, cashTake, stolenStock))
+						RestaurantService.PushStateToClient(def)
+					end
+				end
+			else
+				sendCustomerToast(attacker, string.format("🍽️ %s Base has no ready food or stock to steal right now!", targetSlot))
+			end
+		end
+		RestaurantService.PushStateToClient(attacker)
+	end
+
 	for _, servePart in ipairs(CollectionService:GetTagged("ServeCounter")) do
 		if servePart:IsA("BasePart") then
 			local slotAttr = servePart:GetAttribute("BaseSlot")
-			local prompt = ensurePrompt(servePart, "ServePrompt", "Sell Ready Food", "Serve Counter")
+			local prompt = ensurePrompt(servePart, "ServePrompt", "Sell / Steal Rival Food", "Serve Counter")
 			table.insert(
 				promptConnections,
 				prompt.Triggered:Connect(function(player)
 					if typeof(slotAttr) == "string" and BaseService.GetPlayerBaseSlot(player) ~= slotAttr then
+						tryRaidRivalFoodCounter(player, slotAttr :: BaseService.BaseSlot)
 						return
 					end
 					RestaurantService.ServeAllReadyDishes(player)
@@ -3400,6 +3616,8 @@ local function setupRemotes(): ()
 				ok, msg = RetentionService.ClaimPlaytimeReward(player, arg)
 			elseif action == "RedeemPromoCode" then
 				ok, msg = RetentionService.RedeemPromoCode(player, arg)
+			elseif action == "HireTurfGuards" and typeof(arg) == "string" then
+				ok, msg = TurfService.HireTurfGuards(player, arg)
 			elseif action == "BuyArmoredVan" then
 				ok, msg = ScooterService.BuyArmoredVan(player)
 			elseif action == "ToggleArmoredVan" then

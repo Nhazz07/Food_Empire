@@ -37,6 +37,22 @@ local playerRemovingConn: RBXScriptConnection? = nil
 local unsubscribeBaseAssigned: (() -> ())? = nil
 local unsubscribeBaseReleased: (() -> ())? = nil
 local promptConnections: { RBXScriptConnection } = {}
+local rivalRaidCooldowns: { [string]: number } = {}
+local RIVAL_RAID_COOLDOWN_SEC = 45
+
+local function sendWarehouseToast(player: Player, text: string): ()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local ev = if remotes then remotes:FindFirstChild("MilestoneToast") else nil
+	if ev and ev:IsA("RemoteEvent") then
+		ev:FireClient(player, text)
+	end
+end
+
+local function isSameSyndicateFamily(a: Player, b: Player): boolean
+	local fa = a:GetAttribute("FamilyId")
+	local fb = b:GetAttribute("FamilyId")
+	return typeof(fa) == "string" and fa ~= "" and fa == fb
+end
 
 local function createDefaultState(): PlayerWarehouseState
 	-- Players start with ONLY the Fish Warehouse unlocked (Lv.1); Meat, Vegetable & Fruit start locked (Lv.0)
@@ -318,6 +334,97 @@ function WarehouseService.AddIngredient(player: Player, ingredient: string, amou
 	return added
 end
 
+-- Distributes a random TOTAL haul (minTotal..maxTotal across ALL items combined) across the player's
+-- unlocked warehouses (Fish, Meat, Vegetable, Fruit). Any share rolled for a locked warehouse
+-- automatically redirects into Fish so every player always gets their full haul!
+function WarehouseService.AddRandomStorageHaul(
+	player: Player,
+	minTotal: number,
+	maxTotal: number
+): (number, string, { [string]: number })
+	local lo = math.max(1, math.floor(minTotal))
+	local hi = math.max(lo, math.floor(maxTotal))
+	local totalRoll = math.random(lo, hi)
+
+	local state = ensureState(player)
+	local categories: { WarehouseCategory } = { "Fish", "Meat", "Vegetable", "Fruit" }
+	local rolledByCat: { [WarehouseCategory]: number } = {
+		Fish = 0,
+		Meat = 0,
+		Vegetable = 0,
+		Fruit = 0,
+	}
+
+	-- Random weighted split summing to EXACTLY totalRoll (10-70 total for Turf, 100-300 total for Central Park!)
+	local weights: { number } = {}
+	local wSum = 0
+	for i = 1, 4 do
+		local w = math.random(15, 100)
+		weights[i] = w
+		wSum += w
+	end
+
+	local assigned = 0
+	for i, cat in ipairs(categories) do
+		local share = if i == 4 then (totalRoll - assigned) else math.floor((weights[i] / wSum) * totalRoll)
+		assigned += share
+		local targetCat: WarehouseCategory = if WarehouseService.IsUnlocked(player, cat) then cat else "Fish"
+		rolledByCat[targetCat] += share
+	end
+
+	local addedTotal = 0
+	local addedByCat: { [string]: number } = {}
+
+	for _, cat in ipairs(categories) do
+		local qty = rolledByCat[cat] or 0
+		if qty > 0 then
+			local cap = WarehouseService.GetCapacity(player, cat)
+			local cur = WarehouseService.GetCategoryTotal(player, cat)
+			local room = math.max(0, cap - cur)
+			local grant = math.min(qty, room)
+			if grant > 0 then
+				local spec = WarehouseConfig.Specs[cat]
+				local stdIngs: { string } = {}
+				for _, ing in ipairs(spec.Ingredients) do
+					if ing ~= "golden_tuna" and ing ~= "king_crab" then
+						table.insert(stdIngs, ing)
+					end
+				end
+				if #stdIngs == 0 then
+					stdIngs = { spec.Ingredients[1] }
+				end
+				local rem = grant
+				for idx, ing in ipairs(stdIngs) do
+					local partQty = if idx == #stdIngs then rem else math.floor(rem / (#stdIngs - idx + 1))
+					if partQty > 0 then
+						state.Stock[ing] = (state.Stock[ing] or 0) + partQty
+						rem -= partQty
+					end
+				end
+				addedTotal += grant
+				addedByCat[cat] = (addedByCat[cat] or 0) + grant
+			end
+		end
+	end
+
+	if addedTotal > 0 then
+		notifyChanged(player)
+	end
+
+	local parts: { string } = {}
+	for _, cat in ipairs(categories) do
+		local n = addedByCat[cat]
+		if n and n > 0 then
+			table.insert(parts, string.format("%d %s", n, cat))
+		end
+	end
+	local summary = if #parts > 0
+		then string.format("+%d Stock (%s)", addedTotal, table.concat(parts, ", "))
+		else "Warehouses Full (Upgrade Storage [B]!)"
+
+	return addedTotal, summary, addedByCat
+end
+
 function WarehouseService.HasIngredients(player: Player, required: { [string]: number }): boolean
 	local state = ensureState(player)
 	for ingredient, needed in pairs(required) do
@@ -557,6 +664,139 @@ function WarehouseService.LoadPlayerState(
 	notifyChanged(player)
 end
 
+-- PvP Rival Base Warehouse Raid: Invading rival players can steal 20%-35% (5..40 units)
+-- of Fish, Meat, Vegetable, or Fruit straight out of another player's Warehouse!
+function WarehouseService.TryRaidRivalWarehouse(
+	attacker: Player,
+	targetSlot: BaseService.BaseSlot,
+	category: WarehouseCategory
+): (boolean, string)
+	local attackerSlot = BaseService.GetPlayerBaseSlot(attacker)
+	if attackerSlot == targetSlot then
+		return false, "You cannot raid your own base warehouse!"
+	end
+
+	local defenders = BaseService.GetBasePlayers(targetSlot)
+	if #defenders == 0 then
+		return false, string.format("%s Base has no rival owner to raid!", targetSlot)
+	end
+	for _, def in ipairs(defenders) do
+		if def == attacker or isSameSyndicateFamily(attacker, def) then
+			return false, "Cannot raid your own Syndicate Family ally's warehouse!"
+		end
+	end
+
+	local now = os.clock()
+	local cdKey = string.format("%d_%s_%s", attacker.UserId, targetSlot, category)
+	local readyAt = rivalRaidCooldowns[cdKey] or 0
+	if now < readyAt then
+		local waitSec = math.ceil(readyAt - now)
+		local msg = string.format("⏳ Rival %s Warehouse raid on cooldown (%ds left)!", category, waitSec)
+		sendWarehouseToast(attacker, msg)
+		return false, msg
+	end
+
+	local targetState = slotStates[targetSlot]
+	local spec = WarehouseConfig.Specs[category]
+	if not targetState or not spec then
+		return false, "Rival warehouse unavailable."
+	end
+	if (targetState.Levels[category] or 0) <= 0 then
+		local msg = string.format("🔒 %s Base hasn't unlocked their %s Warehouse yet!", targetSlot, category)
+		sendWarehouseToast(attacker, msg)
+		return false, msg
+	end
+
+	local totalAvail = getCategoryTotalFromState(targetState, category)
+	if totalAvail <= 0 then
+		local msg = string.format("📦 %s Base's %s Warehouse is empty (0 stock)!", targetSlot, category)
+		sendWarehouseToast(attacker, msg)
+		return false, msg
+	end
+
+	-- Steal 20%-35% of that rival warehouse's stored ingredients (clamped 5..40, up to totalAvail)
+	local stealTarget = math.min(totalAvail, math.clamp(math.floor(totalAvail * (0.20 + math.random() * 0.15) + 0.5), 5, 40))
+	local stolenItems: { [string]: number } = {}
+	local totalStolen = 0
+	local remaining = stealTarget
+	for _, ingId in ipairs(spec.Ingredients) do
+		if remaining <= 0 then break end
+		local avail = targetState.Stock[ingId] or 0
+		if avail > 0 then
+			local take = math.min(avail, math.max(1, math.ceil(remaining * (avail / math.max(1, totalAvail)))))
+			take = math.min(take, remaining)
+			targetState.Stock[ingId] = avail - take
+			stolenItems[ingId] = (stolenItems[ingId] or 0) + take
+			totalStolen += take
+			remaining -= take
+		end
+	end
+	if remaining > 0 then
+		for _, ingId in ipairs(spec.Ingredients) do
+			if remaining <= 0 then break end
+			local avail = targetState.Stock[ingId] or 0
+			if avail > 0 then
+				local take = math.min(avail, remaining)
+				targetState.Stock[ingId] = avail - take
+				stolenItems[ingId] = (stolenItems[ingId] or 0) + take
+				totalStolen += take
+				remaining -= take
+			end
+		end
+	end
+
+	if totalStolen <= 0 then
+		return false, "No stock could be stolen."
+	end
+
+	rivalRaidCooldowns[cdKey] = now + RIVAL_RAID_COOLDOWN_SEC
+
+	-- Transfer stolen items to attacker's warehouse (if attacker hasn't unlocked this category, convert to Fish!)
+	local attackerState = ensureState(attacker)
+	local destCat: WarehouseCategory = if (attackerState.Levels[category] or 0) > 0 then category else "Fish"
+	local addedTotal = 0
+	if destCat == category then
+		for ingId, qty in pairs(stolenItems) do
+			addedTotal += WarehouseService.AddIngredient(attacker, ingId, qty)
+		end
+	else
+		local fishSpec = WarehouseConfig.Specs.Fish
+		if fishSpec and #fishSpec.Ingredients > 0 then
+			local perIng = math.max(1, math.floor(totalStolen / #fishSpec.Ingredients))
+			local remGive = totalStolen
+			for i, fIng in ipairs(fishSpec.Ingredients) do
+				local give = if i == #fishSpec.Ingredients then remGive else math.min(remGive, perIng)
+				if give > 0 then
+					addedTotal += WarehouseService.AddIngredient(attacker, fIng, give)
+					remGive -= give
+				end
+			end
+		end
+	end
+
+	-- Refresh visuals & HUD for defenders!
+	updateWarehouseVisualsForSlot(targetSlot, targetState)
+	local defAlert = string.format(
+		"🚨 BASE INVASION! %s raided your %s Warehouse and stole %d %s! Defend your base!",
+		attacker.DisplayName,
+		category,
+		totalStolen,
+		category
+	)
+	for _, def in ipairs(defenders) do
+		if def.Parent then
+			sendWarehouseToast(def, defAlert)
+			notifyChanged(def)
+		end
+	end
+
+	local atkMsg = if destCat ~= category
+		then string.format("🏴‍☠️ RIVAL HEIST! Stole %d %s from %s Base -> stored as +%d Fish!", totalStolen, category, targetSlot, addedTotal)
+		else string.format("🏴‍☠️ RIVAL HEIST! Stole +%d %s from %s Base's Warehouse!", addedTotal, category, targetSlot)
+	sendWarehouseToast(attacker, atkMsg)
+	return true, atkMsg
+end
+
 local function wireWarehousePrompts(): ()
 	for _, plot in ipairs(CollectionService:GetTagged("WarehousePlot")) do
 		local catAttr = plot:GetAttribute("Category")
@@ -571,6 +811,7 @@ local function wireWarehousePrompts(): ()
 			and WarehouseConfig.Specs[catAttr :: WarehouseCategory]
 		then
 			local category = catAttr :: WarehouseCategory
+			local targetSlot = slotAttr :: BaseService.BaseSlot
 			local existing = door:FindFirstChild("WarehouseUpgradePrompt")
 			local prompt: ProximityPrompt
 			if existing and existing:IsA("ProximityPrompt") then
@@ -583,18 +824,41 @@ local function wireWarehousePrompts(): ()
 				prompt.HoldDuration = 0.35
 				prompt.MaxActivationDistance = 18
 				prompt.RequiresLineOfSight = false
-				prompt.ActionText = "Upgrade Warehouse"
+				prompt.ActionText = "Upgrade / Raid Rival Stock"
 				prompt.ObjectText = WarehouseConfig.Specs[category].DisplayName
 				prompt.Parent = door
 			end
 
 			local conn = prompt.Triggered:Connect(function(triggerPlayer)
-				if BaseService.GetPlayerBaseSlot(triggerPlayer) ~= slotAttr then
-					return
+				if BaseService.GetPlayerBaseSlot(triggerPlayer) == targetSlot then
+					WarehouseService.TryUpgradeWarehouse(triggerPlayer, category)
+				else
+					WarehouseService.TryRaidRivalWarehouse(triggerPlayer, targetSlot, category)
 				end
-				WarehouseService.TryUpgradeWarehouse(triggerPlayer, category)
 			end)
 			table.insert(promptConnections, conn)
+
+			-- Dedicated PvP Raid prompt ([F]) so invading rival players clearly see they can steal Fish/Meat/Veg/Fruit!
+			local existingRaid = door:FindFirstChild("StealRivalWarehousePrompt")
+			local raidPrompt: ProximityPrompt
+			if existingRaid and existingRaid:IsA("ProximityPrompt") then
+				raidPrompt = existingRaid
+			else
+				raidPrompt = Instance.new("ProximityPrompt")
+				raidPrompt.Name = "StealRivalWarehousePrompt"
+				raidPrompt.KeyboardKeyCode = Enum.KeyCode.F
+				raidPrompt.HoldDuration = 1.4
+				raidPrompt.MaxActivationDistance = 18
+				raidPrompt.RequiresLineOfSight = false
+				raidPrompt.ActionText = "Steal Rival " .. category .. " Stock"
+				raidPrompt.ObjectText = "PvP Base Invasion (" .. targetSlot .. " Base)"
+				raidPrompt.UIOffset = Vector2.new(0, 62)
+				raidPrompt.Parent = door
+			end
+			local raidConn = raidPrompt.Triggered:Connect(function(triggerPlayer)
+				WarehouseService.TryRaidRivalWarehouse(triggerPlayer, targetSlot, category)
+			end)
+			table.insert(promptConnections, raidConn)
 		end
 	end
 end

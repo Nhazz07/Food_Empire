@@ -94,7 +94,26 @@ local function getFrontGatePos(player: Player): Vector3?
 	return nil
 end
 
+local function getHighestServerPlayerLevel(): number
+	local topLv = 1
+	for _, p in ipairs(Players:GetPlayers()) do
+		local lv = PlayerDataService.GetProfile(p).Level or 1
+		if lv > topLv then
+			topLv = lv
+		end
+	end
+	return math.max(1, math.floor(topLv))
+end
+
+local function getScaledMaxEnforcers(): number
+	local topLv = getHighestServerPlayerLevel()
+	-- Scales from 4 enforcers (Lv.1) up to 10 enforcers (Lv.60+) as empires grow!
+	return math.clamp(MAX_ENFORCERS + math.floor((topLv - 1) / 10), MAX_ENFORCERS, 10)
+end
+
 local function buildMafiaModel(index: number, spawnPos: Vector3, isBoss: boolean): MafiaAgent
+	local serverLv = getHighestServerPlayerLevel()
+	local hpMult = 1.0 + math.clamp(serverLv - 1, 0, 100) * 0.04
 	local scale = if isBoss then 1.18 else 1.02
 	local modelName = if isBoss then "MafiaCapoBoss" else ("MafiaEnforcer_" .. tostring(index))
 	local rig = MafiaVisualBuilder.BuildRivalRig(modelName, "CrimsonDonEmpire", not isBoss, scale, CFrame.new(spawnPos), false)
@@ -127,7 +146,7 @@ local function buildMafiaModel(index: number, spawnPos: Vector3, isBoss: boolean
 	st.Thickness = 1.2
 	st.Parent = label
 
-	local maxHp = if isBoss then 320 else 200
+	local maxHp = math.floor((if isBoss then 320 else 200) * hpMult + 0.5)
 
 	local hpBg = Instance.new("Frame")
 	hpBg.Name = "HPBarBg"
@@ -216,7 +235,8 @@ local function ensureSyndicate(): ()
 		end
 	end
 
-	while enforcerCount < MAX_ENFORCERS do
+	local targetEnforcers = getScaledMaxEnforcers()
+	while enforcerCount < targetEnforcers do
 		enforcerCount += 1
 		local sp = SPAWN_POINTS[((enforcerCount - 1) % 4) + 1]
 		table.insert(activeAgents, buildMafiaModel(enforcerCount, sp, false))
@@ -391,35 +411,49 @@ function MafiaService.Start(): ()
 				ensureSyndicate()
 			end
 
-			-- Trigger periodic Protection Racket Shakedown at a player's Restaurant Front Gate!
+			-- Trigger periodic Protection Racket Shakedown at a player's Restaurant Front Gate (Lv.10+ only, scales with level!)
 			shakedownTimer += DECISION_INTERVAL
 			if shakedownTimer >= SHAKEDOWN_INTERVAL then
 				shakedownTimer = 0
 				local eligiblePlayers: { Player } = {}
 				for _, slot in ipairs(BaseService.GetSlotOrder()) do
 					local lead = BaseService.GetBaseLeadPlayer(slot)
-					if lead
-						and not NightMafiaRaidService.IsRaidActive(lead)
-						and PlayerDataService.GetProfile(lead).Coins >= 60
-					then
-						table.insert(eligiblePlayers, lead)
+					if lead and not NightMafiaRaidService.IsRaidActive(lead) then
+						local maxBaseLv = math.max(1, math.floor(PlayerDataService.GetProfile(lead).Level or 1))
+						for _, m in ipairs(BaseService.GetBasePlayers(slot)) do
+							maxBaseLv = math.max(maxBaseLv, math.floor(PlayerDataService.GetProfile(m).Level or 1))
+						end
+						if maxBaseLv >= 10 and PlayerDataService.GetProfile(lead).Coins >= 60 then
+							table.insert(eligiblePlayers, lead)
+						end
 					end
 				end
 				if #eligiblePlayers > 0 then
 					local victim = eligiblePlayers[math.random(1, #eligiblePlayers)]
+					local victimLv = math.max(10, math.floor(PlayerDataService.GetProfile(victim).Level or 10))
+					-- Scale shakedown squad count by player level: Lv.10 = 2, Lv.25 = 3, Lv.45 = 4, Lv.65+ = 5 (+ Capo Boss at Lv.25+!)
+					local desiredShakedownCount = math.clamp(2 + math.floor((victimLv - 10) / 16), 2, 5)
+					local sent = 0
 					for _, agent in ipairs(activeAgents) do
-						if not agent.IsBoss and not agent.ShakedownTarget and agent.Humanoid.Health > 0 then
+						local canSendBoss = agent.IsBoss and victimLv >= 25
+						if (not agent.IsBoss or canSendBoss) and not agent.ShakedownTarget and agent.Humanoid.Health > 0 then
 							agent.ShakedownTarget = victim
 							agent.ShakedownDeadline = os.clock() + SHAKEDOWN_WINDOW
-							local vSlot = BaseService.GetPlayerBaseSlot(victim)
-							if vSlot then
-								for _, m in ipairs(BaseService.GetBasePlayers(vSlot)) do
-									sendToast(m, "🕶️ FOOD MAFIA heading to your front gate for Protection Tax! Defend together!")
-								end
-							else
-								sendToast(victim, "🕶️ FOOD MAFIA heading to your front gate for Protection Tax! Fight them off!")
+							sent += 1
+							if sent >= desiredShakedownCount then
+								break
 							end
-							break
+						end
+					end
+					if sent > 0 then
+						local vSlot = BaseService.GetPlayerBaseSlot(victim)
+						local msg = string.format("🕶️ %d FOOD MAFIA ENFORCERS (LV.%d THREAT) heading to your front gate for Protection Tax! Defend together!", sent, victimLv)
+						if vSlot then
+							for _, m in ipairs(BaseService.GetBasePlayers(vSlot)) do
+								sendToast(m, msg)
+							end
+						else
+							sendToast(victim, msg)
 						end
 					end
 				end

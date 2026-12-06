@@ -8,7 +8,7 @@
 
 export type ExpansionDiningSpot = {
 	Space: "HQ" | "Base",
-	Zone: "Indoor" | "EastWing" | "WestWing" | "RearAtrium" | "SecondFloor" | "ThirdFloor" | "VIP" | "Patio",
+	Zone: "Indoor" | "EastWing" | "WestWing" | "RearAtrium" | "SecondFloor" | "ThirdFloor" | "FourthFloor" | "FifthFloor" | "VIP" | "Patio",
 	Floor: number,
 	MinLevel: number,
 	TableOffset: Vector3,
@@ -54,7 +54,7 @@ RestaurantExpansionConfig.SAFE_BOUNDS = {
 	MaxX = 156,
 	MinZ = -82.0,
 	MaxZ = 38.0,
-	MaxY = 132.0,
+	MaxY = 215.0,
 } :: SafeBoundsSpec
 
 RestaurantExpansionConfig.MAX_PHYSICAL_TIER = 15
@@ -223,14 +223,14 @@ RestaurantExpansionConfig.TIERS = {
 	[11] = {
 		Tier = 11,
 		DisplayName = "Grand Imperial Veranda Palace",
-		Subtitle = "LEVEL 11  •  OUTER IMPERIAL WINGS & TWIN WOOD ARCADES",
-		Summary = "Expands outer Imperial Banquet Arcades (280 studs wide, +4 VIP tables) & Twin Cedar Courtyard Bridges.",
+		Subtitle = "LEVEL 11  •  4TH FLOOR SKY-LOUNGE & OUTER ARCADES",
+		Summary = "Unlocks Walkable 4th-Floor Imperial Sky-Lounge (+8 VIP seats) + Outer Imperial Banquet Arcades!",
 		FrontPavilionName = "Imperial Cedar Arcade Restaurant",
 		FrontPavilionSummary = "Connected cedar timber arcades, warm hanging chandeliers & VIP host podiums.",
 		WidthStuds = 280,
-		HeightStuds = 108,
+		HeightStuds = 128,
 		DepthStuds = 114,
-		Floors = 3,
+		Floors = 4,
 		MaxCustomers = 20,
 		KitchenReadyCapacity = 31,
 		MaxConcurrentOrders = 5,
@@ -239,14 +239,14 @@ RestaurantExpansionConfig.TIERS = {
 	[12] = {
 		Tier = 12,
 		DisplayName = "Twin Sky-Tower Brasserie",
-		Subtitle = "LEVEL 12  •  ROOFTOP SKY-TOWERS & ROYAL WOOD WINGS",
-		Summary = "Crowned with Dual 3F Glass Sky-Pavilions + Outer Royal Wood Restaurant Wings (+4 VIP wood tables)!",
+		Subtitle = "LEVEL 12  •  4-FLOOR PALACE & TWIN WING SKY-TOWERS",
+		Summary = "4-Floor Imperial Palace crowned with Dual Wing Sky-Pavilions + Outer Royal Wood Restaurant Wings!",
 		FrontPavilionName = "Royal Three-Bay Wood Pavilion",
 		FrontPavilionSummary = "Expands wood restaurant wings out to 157 studs with pitched roofs & +4 VIP wood tables!",
 		WidthStuds = 286,
-		HeightStuds = 112,
+		HeightStuds = 132,
 		DepthStuds = 116,
-		Floors = 3,
+		Floors = 4,
 		MaxCustomers = 21,
 		KitchenReadyCapacity = 34,
 		MaxConcurrentOrders = 5,
@@ -255,14 +255,14 @@ RestaurantExpansionConfig.TIERS = {
 	[13] = {
 		Tier = 13,
 		DisplayName = "Gilded Syndicate Palazzo",
-		Subtitle = "LEVEL 13  •  GOLDEN FACADE & TEPPANYAKI WOOD ROTUNDAS",
-		Summary = "Illuminated Golden Pilaster Colonnades, 3F Sky-Lounge VIPs & Outdoor Cedar Teppanyaki Chef Bars.",
+		Subtitle = "LEVEL 13  •  4-FLOOR GILDED FACADE & TEPPANYAKI",
+		Summary = "Illuminated Golden Pilaster Colonnades, 4F Executive Alcoves & Outdoor Cedar Teppanyaki Chef Bars.",
 		FrontPavilionName = "Gilded Cedar Teppanyaki Pavilion",
 		FrontPavilionSummary = "Gilded cedar gables, live outdoor teppanyaki counters & warm amber lanterns.",
 		WidthStuds = 292,
-		HeightStuds = 116,
+		HeightStuds = 136,
 		DepthStuds = 116,
-		Floors = 3,
+		Floors = 4,
 		MaxCustomers = 23,
 		KitchenReadyCapacity = 37,
 		MaxConcurrentOrders = 5,
@@ -270,15 +270,15 @@ RestaurantExpansionConfig.TIERS = {
 	},
 	[14] = {
 		Tier = 14,
-		DisplayName = "Four-Spire Culinary Citadel",
-		Subtitle = "LEVEL 14  •  FOUR IMPERIAL SPIRES & GRAND WOOD BANQUET",
-		Summary = "Four soaring Golden Corner Spire Towers + Full Royal Wood Banquet Pavilions (+2 VIP wood tables)!",
+		DisplayName = "Five-Story Culinary Citadel",
+		Subtitle = "LEVEL 14  •  5TH FLOOR OBSERVATORY & FOUR SPIRES",
+		Summary = "Unlocks Walkable 5th-Floor Godfather Penthouse Observatory (+8 VIP seats) & Four Corner Spire Towers!",
 		FrontPavilionName = "Grand Imperial Wood Banquet Hall",
 		FrontPavilionSummary = "Twin golden roof finials, ornate cedar rafters & full 44-seat outdoor wood dining!",
 		WidthStuds = 298,
-		HeightStuds = 122,
+		HeightStuds = 158,
 		DepthStuds = 118,
-		Floors = 3,
+		Floors = 5,
 		MaxCustomers = 24,
 		KitchenReadyCapacity = 40,
 		MaxConcurrentOrders = 6,
@@ -286,15 +286,15 @@ RestaurantExpansionConfig.TIERS = {
 	},
 	[15] = {
 		Tier = 15,
-		DisplayName = "Supreme Food Empire Citadel",
-		Subtitle = "LEVEL 15 MAX  •  STRONGEST FOOD EMPIRE IN THE CITY",
-		Summary = "Monumental 304-stud Supreme Citadel with 128-stud Golden Crown Beacon & Imperial Wood Restaurant Complex!",
+		DisplayName = "Supreme 5-Floor Sky Bar Citadel",
+		Subtitle = "LEVEL 15 MAX  •  5-FLOOR EMPIRE & ROOFTOP SKY BAR",
+		Summary = "Monumental 5-Floor Supreme Citadel crowned with a walkable 360° Panoramic Rooftop Sky Bar, VIP Lounge & Golden Crown Canopy!",
 		FrontPavilionName = "Supreme Golden-Roof Wood Empire",
-		FrontPavilionSummary = "Gilded multi-tier cedar roofs, golden crest marquees & maximum city customer draw!",
+		FrontPavilionSummary = "Gilded multi-tier cedar roofs, rooftop skyline lounge & maximum city customer draw!",
 		WidthStuds = 304,
-		HeightStuds = 128,
+		HeightStuds = 192,
 		DepthStuds = 118,
-		Floors = 3,
+		Floors = 5,
 		MaxCustomers = 26,
 		KitchenReadyCapacity = 44,
 		MaxConcurrentOrders = 6,
@@ -306,7 +306,7 @@ RestaurantExpansionConfig.TIERS = {
 -- floorY: Floor 1 = 0.80, Floor 2 = 16.70, Floor 3 = 33.10
 local function addTablePair(
 	list: { ExpansionDiningSpot },
-	zone: "Indoor" | "EastWing" | "WestWing" | "RearAtrium" | "SecondFloor" | "ThirdFloor" | "VIP",
+	zone: "Indoor" | "EastWing" | "WestWing" | "RearAtrium" | "SecondFloor" | "ThirdFloor" | "FourthFloor" | "FifthFloor" | "VIP",
 	floor: number,
 	minLevel: number,
 	tx: number,
@@ -372,9 +372,10 @@ addTablePair(extraSpots, "WestWing", 1, 6, -84.0, 0.80, -6.0, false)
 addTablePair(extraSpots, "WestWing", 1, 6, -84.0, 0.80, -20.0, false)
 
 -- LEVEL 7+: Walkable 3rd Floor Sky-Terrace (Floor 3 top = 43.60!) -> +6 seats
-addTablePair(extraSpots, "ThirdFloor", 3, 7, 24.0, 43.60, 8.0, false)
-addTablePair(extraSpots, "ThirdFloor", 3, 7, -24.0, 43.60, 8.0, false)
-addTablePair(extraSpots, "ThirdFloor", 3, 7, 0.0, 43.60, 8.0, false)
+-- LEVEL 7+: Walkable 3rd-Floor Stepped Palace Mezzanine (Floor 3 top = 43.60) -> +6 seats
+addTablePair(extraSpots, "ThirdFloor", 3, 7, 20.0, 43.60, 4.0, false)
+addTablePair(extraSpots, "ThirdFloor", 3, 7, -20.0, 43.60, 4.0, false)
+addTablePair(extraSpots, "ThirdFloor", 3, 7, 0.0, 43.60, 4.0, false)
 
 -- LEVEL 8+: Imperial East & West Colonnade Pavilions (Floor 1, X = +/-106) -> +6 seats
 addTablePair(extraSpots, "EastWing", 1, 8, 106.0, 0.80, 4.0, true)
@@ -382,14 +383,14 @@ addTablePair(extraSpots, "EastWing", 1, 8, 106.0, 0.80, -14.0, true)
 addTablePair(extraSpots, "WestWing", 1, 8, -106.0, 0.80, -4.0, true)
 
 -- LEVEL 9+: 3rd-Floor Royal Grand Ballroom (Floor 3 top = 43.60) -> +6 seats
-addTablePair(extraSpots, "ThirdFloor", 3, 9, 24.0, 43.60, -14.0, true)
-addTablePair(extraSpots, "ThirdFloor", 3, 9, -24.0, 43.60, -14.0, true)
+addTablePair(extraSpots, "ThirdFloor", 3, 9, 20.0, 43.60, -14.0, true)
+addTablePair(extraSpots, "ThirdFloor", 3, 9, -20.0, 43.60, -14.0, true)
 addTablePair(extraSpots, "ThirdFloor", 3, 9, 0.0, 43.60, -14.0, true)
 
 -- LEVEL 10: Imperial Palace Penthouse & Grand Wing Banquet -> +6 seats
 addTablePair(extraSpots, "EastWing", 1, 10, 124.0, 0.80, -4.0, true)
 addTablePair(extraSpots, "WestWing", 1, 10, -124.0, 0.80, -4.0, true)
-addTablePair(extraSpots, "ThirdFloor", 3, 10, 0.0, 43.60, -28.0, true)
+addTablePair(extraSpots, "ThirdFloor", 3, 10, 0.0, 43.60, -24.0, true)
 
 -- LEVEL 11+: Outer Imperial Banquet Arcades (Floor 1, X = +/-138) -> +8 seats
 addTablePair(extraSpots, "EastWing", 1, 11, 138.0, 0.80, 6.0, true)
@@ -397,9 +398,21 @@ addTablePair(extraSpots, "EastWing", 1, 11, 138.0, 0.80, -14.0, true)
 addTablePair(extraSpots, "WestWing", 1, 11, -138.0, 0.80, 6.0, true)
 addTablePair(extraSpots, "WestWing", 1, 11, -138.0, 0.80, -14.0, true)
 
+-- LEVEL 11+: 4th-Floor Art-Deco Arched Sky-Lounge (Floor 4 top = 65.00!) -> +8 VIP seats
+addTablePair(extraSpots, "FourthFloor", 4, 11, 17.5, 65.00, 1.0, true)
+addTablePair(extraSpots, "FourthFloor", 4, 11, -17.5, 65.00, 1.0, true)
+addTablePair(extraSpots, "FourthFloor", 4, 11, 17.5, 65.00, -15.0, true)
+addTablePair(extraSpots, "FourthFloor", 4, 11, -17.5, 65.00, -15.0, true)
+
 -- LEVEL 13+: 3rd-Floor Gilded Palazzo VIP Alcoves -> +4 seats
-addTablePair(extraSpots, "ThirdFloor", 3, 13, 24.0, 43.60, -28.0, true)
-addTablePair(extraSpots, "ThirdFloor", 3, 13, -24.0, 43.60, -28.0, true)
+addTablePair(extraSpots, "ThirdFloor", 3, 13, 20.0, 43.60, -24.0, true)
+addTablePair(extraSpots, "ThirdFloor", 3, 13, -20.0, 43.60, -24.0, true)
+
+-- LEVEL 14+: 5th-Floor Chamfered Penthouse Rotunda (Floor 5 top = 86.40!) -> +8 VIP seats
+addTablePair(extraSpots, "FifthFloor", 5, 14, 13.5, 86.40, -2.5, true)
+addTablePair(extraSpots, "FifthFloor", 5, 14, -13.5, 86.40, -2.5, true)
+addTablePair(extraSpots, "FifthFloor", 5, 14, 13.5, 86.40, -16.5, true)
+addTablePair(extraSpots, "FifthFloor", 5, 14, -13.5, 86.40, -16.5, true)
 
 -- LEVEL 15 (MAX): Supreme Food Empire Royal Throne Banquet -> +4 seats
 addTablePair(extraSpots, "EastWing", 1, 15, 124.0, 0.80, 10.0, true)
@@ -481,6 +494,16 @@ RestaurantExpansionConfig.STAIR_WAYPOINTS = {
 	Floor2StairMid = Vector3.new(-1.0, 35.8, -50.5),
 	Floor3TopLanding = Vector3.new(-15.5, 46.5, -50.5),
 	Floor3Entry = Vector3.new(-10.0, 46.5, -27.5),
+	-- 3F -> 4F Grand Staircase (climbing X = -14 -> +12, Y = 43.6 -> 65.0!)
+	Floor3StairStart = Vector3.new(-15.5, 46.5, -40.5),
+	Floor3StairMid = Vector3.new(-1.0, 57.2, -40.5),
+	Floor4TopLanding = Vector3.new(13.5, 67.9, -40.5),
+	Floor4Entry = Vector3.new(10.0, 67.9, -27.5),
+	-- 4F -> 5F Godfather Penthouse Staircase (climbing X = +12 -> -14, Y = 65.0 -> 86.4!)
+	Floor4StairStart = Vector3.new(13.5, 67.9, -50.5),
+	Floor4StairMid = Vector3.new(-1.0, 78.6, -50.5),
+	Floor5TopLanding = Vector3.new(-15.5, 89.3, -50.5),
+	Floor5Entry = Vector3.new(-10.0, 89.3, -27.5),
 }
 
 function RestaurantExpansionConfig.GetTierSpec(restaurantLevel: number): ExpansionTierSpec

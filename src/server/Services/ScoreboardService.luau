@@ -23,6 +23,7 @@ export type ScoreboardPlayerEntry = {
 	Level: number,
 	Reputation: number,
 	Coins: number,
+	PlaytimeSeconds: number,
 	DisconnectedSecondsAgo: number?,
 }
 
@@ -62,6 +63,7 @@ type DisconnectedRecord = {
 	Level: number,
 	Reputation: number,
 	Coins: number,
+	PlaytimeSeconds: number,
 	DisconnectedAt: number,
 	ExpiresAt: number,
 }
@@ -203,6 +205,7 @@ local function recordPlayerDisconnect(player: Player, slot: BaseService.BaseSlot
 		Level = math.max(1, math.floor(profile.Level or 1)),
 		Reputation = math.max(0, math.floor(profile.Reputation or 0)),
 		Coins = math.max(0, math.floor(profile.Coins or 0)),
+		PlaytimeSeconds = math.max(0, math.floor(PlayerDataService.GetTotalPlaytimeSeconds(player))),
 		DisconnectedAt = now,
 		ExpiresAt = now + DISCONNECT_RETENTION_SECONDS,
 	})
@@ -260,6 +263,7 @@ local function buildLiveEntry(player: Player, now: number): ScoreboardPlayerEntr
 		Level = math.max(1, math.floor(profile.Level or 1)),
 		Reputation = math.max(0, math.floor(profile.Reputation or 0)),
 		Coins = math.max(0, math.floor(profile.Coins or 0)),
+		PlaytimeSeconds = math.max(0, math.floor(PlayerDataService.GetTotalPlaytimeSeconds(player))),
 		DisconnectedSecondsAgo = nil,
 	}
 end
@@ -317,6 +321,7 @@ function ScoreboardService.GetSnapshot(): ScoreboardSnapshot
 					Level = g.Level,
 					Reputation = g.Reputation,
 					Coins = g.Coins,
+					PlaytimeSeconds = g.PlaytimeSeconds,
 					DisconnectedSecondsAgo = math.max(0, math.floor(now - g.DisconnectedAt)),
 				})
 			end
