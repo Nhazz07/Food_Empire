@@ -43,11 +43,11 @@ local CFG = {
 	SLIDE_JUMP_FWD = 42.0,
 	SLIDE_JUMP_UP = 58.0,
 
-	-- 8-Way Combat Arena Dash Tuning
-	DASH_START_SPEED = 56.0,
-	DASH_END_SPEED = 22.0,
-	DASH_DURATION = 0.22,
-	DASH_COOLDOWN = 0.32,
+	-- 8-Way Natural Athletic Dash Tuning (smooth push-off -> glide -> natural momentum carry!)
+	DASH_START_SPEED = 52.0,
+	DASH_END_SPEED = 24.0,
+	DASH_DURATION = 0.26,
+	DASH_COOLDOWN = 0.34,
 
 	-- Parkour Jumping Tuning
 	COYOTE_TIME = 0.14,
@@ -180,13 +180,16 @@ local function getCharScale(char: Model): number
 	return 1.0
 end
 
-local function getMotor(char: Model, partName: string, motorName: string): Motor6D?
+local function getMotor(char: Model, partName: string, motorName: string): (Motor6D | AnimationConstraint)?
 	local part = char:FindFirstChild(partName)
 	if not part then
 		return nil
 	end
 	local m = part:FindFirstChild(motorName)
-	return if m and m:IsA("Motor6D") then m else nil
+	if m and (m:IsA("Motor6D") or m:IsA("AnimationConstraint")) then
+		return m
+	end
+	return nil
 end
 
 local function getOrCreateRootAttachment(root: BasePart): Attachment
@@ -453,17 +456,21 @@ local function tryStartDash(): boolean
 	end
 
 	local dir = getInputMoveDirection(char, hum, root)
+	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	cancelManeuvers(false)
 	STATE.isDashing = true
 	STATE.dashStartAt = now
 	STATE.dashDir = dir
 	STATE.dashAfterimageStep = 0
 
-	setHorizontalVelocity(root, dir * CFG.DASH_START_SPEED, 28000)
+	setHorizontalVelocity(root, dir * (CFG.DASH_START_SPEED * 0.78), 26000)
 	spawnDashAfterimage(char)
-	local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.5 * STATE.activeScale, 0)
-	spawnAirRing(bootPos, COLORS.GOLD, 1.4, 5.2, 0.24)
-	AudioController.PlayMovementDash()
+	local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.65 * STATE.activeScale, 0)
+	if grounded then
+		spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 0.9, 2.8, 0.28)
+	end
+	spawnAirRing(bootPos, COLORS.GOLD, 1.1, 4.2, 0.22)
+	AudioController.PlayMovementDash(grounded)
 	return true
 end
 
@@ -569,33 +576,7 @@ local function handleJumpInput(): ()
 		return
 	end
 
-	-- 5. Crisp Mid-Air Double Jump!
-	if not STATE.airJumpUsed and (now - STATE.lastJumpAt) >= 0.15 and not STATE.isDashing then
-		STATE.airJumpUsed = true
-		STATE.lastJumpAt = now
-		STATE.doubleJumpPoseUntil = now + 0.30
-		STATE.lastAgilityActivityAt = now
-
-		local md = hum.MoveDirection
-		local flatMd = Vector3.new(md.X, 0, md.Z)
-		local vel = root.AssemblyLinearVelocity
-		local newX = vel.X
-		local newZ = vel.Z
-		if flatMd.Magnitude > 0.12 then
-			local steer = flatMd.Unit * math.max(CFG.DOUBLE_JUMP_STEER, Vector3.new(vel.X, 0, vel.Z).Magnitude)
-			newX = steer.X
-			newZ = steer.Z
-		end
-		hum:ChangeState(Enum.HumanoidStateType.Jumping)
-		root.AssemblyLinearVelocity = Vector3.new(newX, CFG.DOUBLE_JUMP_UP, newZ)
-
-		local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.7 * STATE.activeScale, 0)
-		spawnAirRing(bootPos, COLORS.CYAN, 1.3, 5.0, 0.26)
-		AudioController.PlayMovementDoubleJump()
-		return
-	end
-
-	-- 6. Buffer Jump Input for exact landing frame!
+	-- 5. Buffer Jump Input for exact landing frame (Double Jump removed per user request)
 	STATE.jumpBufferUntil = now + CFG.JUMP_BUFFER_TIME
 end
 
@@ -623,17 +604,38 @@ local function bindCharacter(char: Model): ()
 	STATE.activeHum = hum
 	STATE.activeRoot = root
 
-	-- Silence Roblox's default Jumping & FreeFalling (wind) character sounds cleanly
+	-- Completely silence Roblox's default Jumping, FreeFalling & Landing sounds (clears SoundId so
+	-- RbxCharacterSounds cannot emit even a 1-frame audio blip when jumping or landing!).
+	-- Running / Climbing / Swimming / Splash sounds remain intact.
+	local mutedSounds: { [Sound]: boolean } = {}
 	local function muteDefaultJumpSound(inst: Instance): ()
-		if inst:IsA("Sound") and (inst.Name == "Jumping" or inst.Name == "FreeFalling") then
-			inst.Volume = 0
-			inst.PlaybackSpeed = 1
+		if not inst:IsA("Sound") or mutedSounds[inst] then
+			return
 		end
+		if inst.Name ~= "Jumping" and inst.Name ~= "FreeFalling" and inst.Name ~= "Landing" then
+			return
+		end
+		mutedSounds[inst] = true
+		local function silence()
+			if inst.SoundId ~= "" then
+				inst.SoundId = ""
+			end
+			if inst.Volume ~= 0 then
+				inst.Volume = 0
+			end
+			if inst.Playing then
+				inst:Stop()
+			end
+		end
+		silence()
+		table.insert(STATE.charConns, inst:GetPropertyChangedSignal("SoundId"):Connect(silence))
+		table.insert(STATE.charConns, inst:GetPropertyChangedSignal("Volume"):Connect(silence))
+		table.insert(STATE.charConns, inst:GetPropertyChangedSignal("Playing"):Connect(silence))
 	end
-	for _, ch in ipairs(root:GetChildren()) do
-		muteDefaultJumpSound(ch)
+	for _, d in ipairs(char:GetDescendants()) do
+		muteDefaultJumpSound(d)
 	end
-	table.insert(STATE.charConns, root.ChildAdded:Connect(muteDefaultJumpSound))
+	table.insert(STATE.charConns, char.DescendantAdded:Connect(muteDefaultJumpSound))
 
 	table.insert(STATE.charConns, char:GetAttributeChangedSignal("CharacterVisualScale"):Connect(function()
 		STATE.activeScale = getCharScale(char)
@@ -650,10 +652,10 @@ local function bindCharacter(char: Model): ()
 			STATE.airJumpUsed = false
 			STATE.lastGroundedAt = now
 
-			-- Weighted landing impact squash, dust & SFX!
+			-- Weighted landing impact squash, dust & SFX (only on high drops >72 studs/s, never normal flat jumps!)
 			local fallSpd = STATE.peakFallSpeed
 			STATE.peakFallSpeed = 0
-			if fallSpd > 22 and not isRidingVehicle(char, hum) then
+			if fallSpd > 72 and not isRidingVehicle(char, hum) then
 				local norm = math.clamp((fallSpd - 20) / 55, 0.15, 1.0)
 				STATE.landVel = math.max(STATE.landVel, 4.8 + 5.2 * norm)
 				local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.7 * STATE.activeScale, 0)
@@ -944,8 +946,17 @@ local function stepRender(dt: number): ()
 			clearLinearVelocity()
 		else
 			local t = math.clamp(elapsed / CFG.DASH_DURATION, 0, 1)
-			local curSpeed = CFG.DASH_START_SPEED + (CFG.DASH_END_SPEED - CFG.DASH_START_SPEED) * (t * t)
-			setHorizontalVelocity(root, STATE.dashDir * curSpeed, 28000)
+			-- Natural athletic velocity curve: brisk 15% push-off acceleration -> smooth cubic ease-out glide into run speed
+			local curSpeed: number
+			if t < 0.15 then
+				local p = t / 0.15
+				curSpeed = CFG.DASH_START_SPEED * (0.76 + 0.24 * p)
+			else
+				local p = (t - 0.15) / 0.85
+				local easeOut = 1 - (1 - p) * (1 - p) * (1 - p)
+				curSpeed = CFG.DASH_START_SPEED + (CFG.DASH_END_SPEED - CFG.DASH_START_SPEED) * easeOut
+			end
+			setHorizontalVelocity(root, STATE.dashDir * curSpeed, 26000)
 
 			-- Spawn 2 extra glowing Noir-Gold afterimages mid-dash
 			local stepTarget = math.floor(t * 3)
@@ -1272,7 +1283,7 @@ function MovementController.Init(hudGui: ScreenGui): ()
 				end
 			end
 			tryStartDash()
-		elseif input.KeyCode == Enum.KeyCode.LeftAlt then
+		elseif input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
 			-- Alternate Combat Dash key (works even while carrying a Sniper Rifle!)
 			tryStartDash()
 		end

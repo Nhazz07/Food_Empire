@@ -21,6 +21,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+local Debris = game:GetService("Debris")
 
 local RestaurantSecurityConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RestaurantSecurityConfig")
@@ -97,12 +98,15 @@ type RaiderUnit = {
 	Template: RestaurantSecurityConfig.RaidUnitTemplate,
 	ObjectivePos: Vector3,
 	PassedGate: boolean,
+	IsDead: boolean,
 	LastAttackAt: number,
 	LastPos: Vector3,
 	StuckTime: number,
+	TotalStuckTime: number,
 	PathWaypoints: { Vector3 }?,
 	PathIndex: number,
 	LastPathAt: number,
+	Connections: { RBXScriptConnection },
 }
 
 type ActiveRaid = {
@@ -630,14 +634,37 @@ local function spawnRaiderUnit(
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = model
 
-	hum.HealthChanged:Connect(function(hp: number)
+	local unitRecord: RaiderUnit = {
+		Model = model,
+		Humanoid = hum,
+		Root = root,
+		Template = tpl,
+		ObjectivePos = objectivePos,
+		PassedGate = false,
+		IsDead = false,
+		LastAttackAt = 0,
+		LastPos = root.Position,
+		StuckTime = 0,
+		TotalStuckTime = 0,
+		PathWaypoints = nil,
+		PathIndex = 1,
+		LastPathAt = 0,
+		Connections = {},
+	}
+
+	table.insert(unitRecord.Connections, hum.HealthChanged:Connect(function(hp: number)
 		local cur = math.max(0, math.ceil(hp))
 		local maxH = math.max(1, math.ceil(hum.MaxHealth))
 		hpFill.Size = UDim2.fromScale(math.clamp(hp / maxH, 0, 1), 1)
 		hpText.Text = string.format("%d / %d HP", cur, maxH)
-	end)
+	end))
 
-	hum.Died:Connect(function()
+	table.insert(unitRecord.Connections, hum.Died:Connect(function()
+		if unitRecord.IsDead then
+			return
+		end
+		unitRecord.IsDead = true
+		model:SetAttribute("IsDead", true)
 		CollectionService:RemoveTag(model, "NightRaidMafiaUnit")
 		CollectionService:RemoveTag(model, "MafiaUnit")
 		local deathPos = if root.Parent then root.Position else spawnCF.Position
@@ -648,7 +675,7 @@ local function spawnRaiderUnit(
 		MafiaVisualBuilder.PlayDeathSequence(model, tpl.IsBoss, function(impactPos: Vector3)
 			BlackMarketService.BroadcastSFX("BodyDrop", impactPos)
 		end)
-	end)
+	end))
 
 	model.PrimaryPart = root
 	model:SetAttribute("RaidId", raidId)
@@ -673,20 +700,7 @@ local function spawnRaiderUnit(
 	CollectionService:AddTag(model, "MafiaUnit")
 	model.Parent = raidFolder or Workspace
 
-	return {
-		Model = model,
-		Humanoid = hum,
-		Root = root,
-		Template = tpl,
-		ObjectivePos = objectivePos,
-		PassedGate = false,
-		LastAttackAt = 0,
-		LastPos = root.Position,
-		StuckTime = 0,
-		PathWaypoints = nil,
-		PathIndex = 1,
-		LastPathAt = 0,
-	}
+	return unitRecord
 end
 
 local function pickPenaltyResource(groupSpec: RestaurantSecurityConfig.RaidGroupSpec): RaidPenaltyResource
@@ -701,18 +715,27 @@ end
 
 local function destroyRemainingRaidUnits(raid: ActiveRaid): ()
 	for _, u in ipairs(raid.Units) do
+		u.IsDead = true
+		for _, conn in ipairs(u.Connections) do
+			conn:Disconnect()
+		end
+		table.clear(u.Connections)
 		if u.Model and u.Model.Parent then
+			CollectionService:RemoveTag(u.Model, "NightRaidMafiaUnit")
+			CollectionService:RemoveTag(u.Model, "MafiaUnit")
 			if u.Humanoid.Health > 0 then
 				u.Model:Destroy()
 			else
-				task.delay(4, function()
-					if u.Model and u.Model.Parent then
-						u.Model:Destroy()
+				local mRef = u.Model
+				task.delay(3.5, function()
+					if mRef and mRef.Parent then
+						mRef:Destroy()
 					end
 				end)
 			end
 		end
 	end
+	table.clear(raid.Units)
 end
 
 local function finalizeRaid(raid: ActiveRaid, summary: RaidResultSummary, setCooldown: boolean): ()
@@ -723,9 +746,15 @@ local function finalizeRaid(raid: ActiveRaid, summary: RaidResultSummary, setCoo
 	warningStateBySlot[slot] = nil
 	syncBaseRaidAttributes(raid.BaseModel, nil, 0)
 
-	if setCooldown and BaseService.GetBasePlayerCount(slot) > 0 then
-		lastRaidEndedAt[slot] = os.clock()
-		lastRaidNightCycle[slot] = raid.NightCycleId
+	if BaseService.GetBasePlayerCount(slot) > 0 then
+		-- Prevent a cancelled/ended raid from re-rolling a second raid during the same night cycle
+		if nightCycleId > 0 then
+			lastEvaluatedNightCycle[slot] = nightCycleId
+		end
+		if setCooldown then
+			lastRaidEndedAt[slot] = os.clock()
+			lastRaidNightCycle[slot] = raid.NightCycleId
+		end
 	end
 
 	destroyRemainingRaidUnits(raid)
@@ -774,19 +803,50 @@ local function resolveRaidDefeated(raid: ActiveRaid): ()
 	local members = BaseService.GetBasePlayers(slot)
 	local lead = members[1] or raid.Owner
 	local rGold, rExp, rRep = 0, 0, 0
+	local bonusIngPerCat = 0
 	if #members > 0 then
 		rGold = g.DefenseRewardGold
 		rExp = g.DefenseRewardExp
 		rRep = g.DefenseRewardRep
+		-- Raid Repelled Victory Supply Crate: bonus stock for all 4 Warehouses scaled by raid threat!
+		bonusIngPerCat = if g.Id == "EliteMafia" then 14 elseif g.Id == "StrongMafia" then 10 elseif g.Id == "NinjaMafia" then 8 else 6
+		for _, cat in ipairs({ "Fish", "Vegetable", "Fruit", "Meat" }) do
+			WarehouseService.AddIngredient(lead, cat, bonusIngPerCat)
+		end
+		-- Golden victory fireworks burst above the protected Restaurant HQ!
+		local baseModel = BaseService.GetBaseModel(slot)
+		local hq = if baseModel then baseModel:FindFirstChild("RestaurantHQ") else nil
+		if hq and hq:IsA("Model") and hq.PrimaryPart then
+			local fw = Instance.new("Part")
+			fw.Name = "RaidVictoryFirework"
+			fw.Size = Vector3.new(0.2, 0.2, 0.2)
+			fw.Transparency = 1
+			fw.Anchored = true
+			fw.CanCollide = false; fw.CanTouch = false; fw.CanQuery = false
+			fw.CFrame = hq.PrimaryPart.CFrame * CFrame.new(0, 24, 22)
+			fw.Parent = Workspace
+			local pe = Instance.new("ParticleEmitter")
+			pe.Color = ColorSequence.new(Color3.fromRGB(255, 224, 88), Color3.fromRGB(255, 112, 56))
+			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 0) })
+			pe.Lifetime = NumberRange.new(1.0, 1.8)
+			pe.Speed = NumberRange.new(18, 36)
+			pe.SpreadAngle = Vector2.new(180, 180)
+			pe.LightEmission = 1
+			pe.Rate = 0
+			pe.Parent = fw
+			pe:Emit(48)
+			Debris:AddItem(fw, 2.5)
+		end
 		for _, member in ipairs(members) do
 			PlayerDataService.AddRewards(member, rGold, rExp, rRep)
 			sendToast(
 				member,
 				string.format(
-					"RESTAURANT PROTECTED! Your team defeated the %s Night Raid! (+%dG, +%d Rep)",
+					"🏆 RAID REPELLED CRATE! Defeated %s! (+%dG, +%d Rep & +%d ALL Ingredients!)",
 					g.DisplayName,
 					rGold,
-					rRep
+					rRep,
+					bonusIngPerCat
 				)
 			)
 		end
@@ -958,18 +1018,51 @@ local function resolveRaidRetreated(raid: ActiveRaid, outcome: "RetreatedDawn" |
 	}, outcome == "RetreatedDawn")
 end
 
+local function isFriendlyRestaurantNPC(model: Model): boolean
+	return model:GetAttribute("IsWaiterStaff") == true
+		or model:GetAttribute("SeatIndex") ~= nil
+		or model:GetAttribute("DiningZone") ~= nil
+		or model:GetAttribute("IsChefNPC") == true
+		or model:GetAttribute("IsCustomerNPC") == true
+end
+
 local function findNearestDefender(
 	raid: ActiveRaid,
-	raiderPos: Vector3,
-	searchRadius: number
+	raiderUnit: RaiderUnit,
+	searchRadius: number,
+	now: number
 ): (Humanoid?, Vector3?, Player?)
+	local raiderPos = raiderUnit.Root.Position
 	local bestHum: Humanoid? = nil
 	local bestPos: Vector3? = nil
 	local bestPlayer: Player? = nil
 	local bestDist = searchRadius
 
-	-- 1. Defending Players inside/near the raided base
-	for _, plr in ipairs(Players:GetPlayers()) do
+	-- Build owner/co-op defender set for THIS raided base so raiders NEVER target unrelated bases!
+	local baseMembers = BaseService.GetBasePlayers(raid.BaseSlot)
+	local baseMemberIds: { [number]: boolean } = {}
+	for _, m in ipairs(baseMembers) do
+		baseMemberIds[m.UserId] = true
+	end
+
+	-- 0. Retaliation Priority: if a player attacked this raider within the last 10s, fight back!
+	local lastAtkUid = raiderUnit.Model:GetAttribute("LastAttackerUserId")
+	local lastAtkAt = raiderUnit.Model:GetAttribute("LastAttackedAt")
+	if typeof(lastAtkUid) == "number" and typeof(lastAtkAt) == "number" and (now - lastAtkAt) <= 10.0 then
+		local atkPlr = Players:GetPlayerByUserId(lastAtkUid)
+		if atkPlr and atkPlr.Character then
+			local aHum = atkPlr.Character:FindFirstChildOfClass("Humanoid")
+			local aRoot = atkPlr.Character:FindFirstChild("HumanoidRootPart")
+			if aHum and aHum.Health > 0 and aRoot and aRoot:IsA("BasePart") then
+				if (aRoot.Position - raid.BaseCenterPos).Magnitude <= 230 then
+					return aHum, aRoot.Position, atkPlr
+				end
+			end
+		end
+	end
+
+	-- 1. Defending Base Owners / Co-op Partners inside or near THIS raided base
+	for _, plr in ipairs(baseMembers) do
 		local char = plr.Character
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
@@ -987,19 +1080,26 @@ local function findNearestDefender(
 		end
 	end
 
-	-- 2. Friendly Base Defenders (Personal Bodyguards & Hired Mercenaries / Companions)
+	-- 2. Friendly Base Defenders belonging to THIS raided base (Bodyguards, Mercenaries, Defense Companions)
 	for _, tagName in ipairs({ "PlayerBodyguardUnit", "MercenaryMafiaUnit", "HiredDefenseCompanion" }) do
 		for _, unit in ipairs(CollectionService:GetTagged(tagName)) do
-			if unit:IsA("Model") and unit.Parent then
+			if unit:IsA("Model") and unit.Parent and not isFriendlyRestaurantNPC(unit) then
+				local ownerUid = unit:GetAttribute("OwnerUserId")
+				local unitSlot = unit:GetAttribute("BaseSlot")
+				local belongsHere = (typeof(unitSlot) == "string" and unitSlot == raid.BaseSlot)
+					or (typeof(ownerUid) == "number" and baseMemberIds[ownerUid] == true)
 				local hum = unit:FindFirstChildOfClass("Humanoid")
 				local root = unit:FindFirstChild("HumanoidRootPart")
 				if hum and hum.Health > 0 and root and root:IsA("BasePart") then
-					local d = (root.Position - raiderPos).Magnitude
-					if d < bestDist then
-						bestDist = d
-						bestHum = hum
-						bestPos = root.Position
-						bestPlayer = nil
+					local withinThisBase = (root.Position - raid.BaseCenterPos).Magnitude <= 165
+					if belongsHere or (unitSlot == nil and ownerUid == nil and withinThisBase) then
+						local d = (root.Position - raiderPos).Magnitude
+						if d < bestDist then
+							bestDist = d
+							bestHum = hum
+							bestPos = root.Position
+							bestPlayer = nil
+						end
 					end
 				end
 			end
@@ -1010,18 +1110,38 @@ local function findNearestDefender(
 end
 
 local function moveUnitSmart(u: RaiderUnit, dest: Vector3, now: number, dt: number): ()
+	if u.IsDead or not u.Root.Parent or u.Humanoid.Health <= 0 then
+		return
+	end
 	local pos = u.Root.Position
 	local moved = (pos - u.LastPos).Magnitude
 	u.LastPos = pos
 
-	if moved < 0.75 then
+	if moved < 0.75 and (Vector3.new(dest.X - pos.X, 0, dest.Z - pos.Z)).Magnitude > 5.0 then
 		u.StuckTime += dt
+		u.TotalStuckTime += dt
 	else
 		u.StuckTime = 0
+		u.TotalStuckTime = 0
 	end
 
-	-- If stuck for >2.6s, compute a Roblox Pathfinding detour or step slightly sideways
-	if u.StuckTime >= 2.6 and (now - u.LastPathAt) >= 3.2 then
+	-- Anti-freeze rescue: if genuinely wedged on a wall/post for >5.2s, step smoothly past the corner
+	if u.TotalStuckTime >= 5.2 then
+		u.TotalStuckTime = 0
+		u.StuckTime = 0
+		u.PathWaypoints = nil
+		local flatDir = Vector3.new(dest.X - pos.X, 0, dest.Z - pos.Z)
+		if flatDir.Magnitude > 1 then
+			local stepPos = pos + flatDir.Unit * 5.0 + Vector3.new(0, 1.0, 0)
+			u.Root.CFrame = CFrame.lookAt(stepPos, Vector3.new(dest.X, stepPos.Y, dest.Z))
+			u.Humanoid.Jump = true
+			u.Humanoid:MoveTo(dest)
+			return
+		end
+	end
+
+	-- If stuck for >2.2s, compute a Roblox Pathfinding detour or step slightly sideways
+	if u.StuckTime >= 2.2 and (now - u.LastPathAt) >= 2.8 then
 		u.LastPathAt = now
 		u.StuckTime = 0
 		local path = PathfindingService:CreatePath({
@@ -1037,6 +1157,9 @@ local function moveUnitSmart(u: RaiderUnit, dest: Vector3, now: number, dt: numb
 			local pts: { Vector3 } = {}
 			for idx, wp in ipairs(path:GetWaypoints()) do
 				if idx > 1 then
+					if wp.Action == Enum.PathWaypointAction.Jump then
+						u.Humanoid.Jump = true
+					end
 					table.insert(pts, wp.Position)
 				end
 			end
@@ -1049,6 +1172,7 @@ local function moveUnitSmart(u: RaiderUnit, dest: Vector3, now: number, dt: numb
 			local toDest = Vector3.new(dest.X - pos.X, 0, dest.Z - pos.Z)
 			if toDest.Magnitude > 1 then
 				local side = Vector3.new(-toDest.Z, 0, toDest.X).Unit
+				u.Humanoid.Jump = true
 				u.Humanoid:MoveTo(pos + side * 6 + toDest.Unit * 4)
 				return
 			end
@@ -1104,22 +1228,25 @@ local function stepActiveRaid(raid: ActiveRaid, now: number, dt: number): ()
 	local onObjectiveCount = 0
 
 	for _, u in ipairs(raid.Units) do
-		if u.Model.Parent and u.Humanoid.Health > 0 and u.Root.Parent then
+		if not u.IsDead and u.Model.Parent and u.Root.Parent and u.Humanoid.Health > 0 and u.Humanoid:GetState() ~= Enum.HumanoidStateType.Dead then
 			aliveCount += 1
 			local pos = u.Root.Position
 			local tpl = u.Template
+			local distRest = (Vector3.new(pos.X - raid.RestaurantTargetPos.X, 0, pos.Z - raid.RestaurantTargetPos.Z)).Magnitude
+			local distWh = (Vector3.new(pos.X - raid.WarehouseTargetPos.X, 0, pos.Z - raid.WarehouseTargetPos.Z)).Magnitude
+			local gateToRest = (Vector3.new(raid.GatePos.X - raid.RestaurantTargetPos.X, 0, raid.GatePos.Z - raid.RestaurantTargetPos.Z)).Magnitude
 
 			if not u.PassedGate then
-				if (Vector3.new(pos.X - raid.GatePos.X, 0, pos.Z - raid.GatePos.Z)).Magnitude <= 14 then
+				if (Vector3.new(pos.X - raid.GatePos.X, 0, pos.Z - raid.GatePos.Z)).Magnitude <= 22 or distRest < gateToRest then
 					u.PassedGate = true
 					u.PathWaypoints = nil
 				end
 			end
 
 			local aggroDist = if tpl.CombatStyle == "Melee" then ENGAGE_RADIUS_MELEE else ENGAGE_RADIUS_RANGED
-			local targetHum, targetPos, targetPlayer = findNearestDefender(raid, pos, aggroDist)
+			local targetHum, targetPos, targetPlayer = findNearestDefender(raid, u, aggroDist, now)
 
-			-- Combat engagement against nearby players & defenders
+			-- Combat engagement against nearby owners, retaliated attackers & base defenders
 			if targetHum and targetPos then
 				local distToTarget = (targetPos - pos).Magnitude
 				if distToTarget <= tpl.AttackRange and (now - u.LastAttackAt) >= tpl.AttackCooldown then
@@ -1145,8 +1272,9 @@ local function stepActiveRaid(raid: ActiveRaid, now: number, dt: number): ()
 					end
 				end
 
-				-- Ninja Mafia rush straight at defenders; ranged raiders advance toward objective if far, or engage close threats
-				if tpl.CombatStyle == "Melee" or distToTarget <= 24 then
+				-- Ninja Mafia rush straight at defenders; ranged raiders pursue retaliated targets or advance toward objective
+				local isRetaliating = (typeof(u.Model:GetAttribute("LastAttackedAt")) == "number" and (now - (u.Model:GetAttribute("LastAttackedAt") :: number)) <= 10.0)
+				if tpl.CombatStyle == "Melee" or distToTarget <= 24 or isRetaliating then
 					moveUnitSmart(u, targetPos, now, dt)
 				else
 					local navDest = if u.PassedGate then u.ObjectivePos else raid.GatePos
@@ -1158,8 +1286,6 @@ local function stepActiveRaid(raid: ActiveRaid, now: number, dt: number): ()
 			end
 
 			-- Check if this living raider is actively pressuring the Restaurant or Warehouse zone
-			local distRest = (Vector3.new(pos.X - raid.RestaurantTargetPos.X, 0, pos.Z - raid.RestaurantTargetPos.Z)).Magnitude
-			local distWh = (Vector3.new(pos.X - raid.WarehouseTargetPos.X, 0, pos.Z - raid.WarehouseTargetPos.Z)).Magnitude
 			if u.PassedGate and (distRest <= OBJECTIVE_PRESSURE_RADIUS or distWh <= OBJECTIVE_PRESSURE_RADIUS) then
 				onObjectiveCount += 1
 			end
@@ -1684,6 +1810,10 @@ function NightMafiaRaidService.StartRaidForPlayer(
 		end
 		pendingRaidBySlot[slot] = task.delay(warningPayload.LeadSeconds, function()
 			pendingRaidBySlot[slot] = nil
+			-- Only spawn if this exact warning is still active (never spawn after cancel/daybreak!)
+			if warningStateBySlot[slot] ~= warningPayload then
+				return
+			end
 			spawnSquadNow()
 		end)
 		return true, string.format("Warning active (%ds) for %s raid", warningPayload.LeadSeconds, groupSpec.DisplayName)

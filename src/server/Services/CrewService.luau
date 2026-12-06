@@ -24,6 +24,22 @@ local CrewService = {}
 CrewService.MAX_WAITERS = 5
 CrewService.WAITER_COSTS = { [1] = 1000, [2] = 1800, [3] = 2700, [4] = 3800, [5] = 5250 }
 
+CrewService.CHEF_TIERS = {
+	[1] = { Title = "LINE COOK", Cost = 0, SpeedBonus = 0.00, ProfitBonus = 0.00 },
+	[2] = { Title = "SOUS CHEF", Cost = 2500, SpeedBonus = 0.15, ProfitBonus = 0.15 },
+	[3] = { Title = "HEAD CHEF", Cost = 6500, SpeedBonus = 0.30, ProfitBonus = 0.30 },
+	[4] = { Title = "EXECUTIVE CHEF", Cost = 14000, SpeedBonus = 0.48, ProfitBonus = 0.48 },
+	[5] = { Title = "MICHELIN MASTER", Cost = 28000, SpeedBonus = 0.68, ProfitBonus = 0.70 },
+}
+
+CrewService.WAITER_TIERS = {
+	[1] = { Title = "DINING WAITER", Cost = 0, WalkSpeed = 32, TipBonus = 0.00 },
+	[2] = { Title = "SENIOR WAITER", Cost = 2200, WalkSpeed = 36, TipBonus = 0.15 },
+	[3] = { Title = "MAITRE D'", Cost = 5800, WalkSpeed = 40, TipBonus = 0.30 },
+	[4] = { Title = "CHIEF SOMMELIER", Cost = 12500, WalkSpeed = 44, TipBonus = 0.48 },
+	[5] = { Title = "GRAND STEWARD", Cost = 25000, WalkSpeed = 50, TipBonus = 0.70 },
+}
+
 local CREW_SPEED_BONUS_PER_MEMBER = 0.15
 local AUTO_COOK_INTERVAL = 4.2
 local AUTO_WAITER_INTERVAL = 2.6
@@ -89,6 +105,66 @@ function CrewService.GetWaiterCount(player: Player): number
 	return PlayerDataService.GetProfile(player).WaiterCount
 end
 
+function CrewService.GetSlotCrewCount(slot: BaseService.BaseSlot): number
+	local best = 0
+	for _, member in ipairs(BaseService.GetBasePlayers(slot)) do
+		local c = PlayerDataService.GetProfile(member).CrewCount or 0
+		if c > best then
+			best = c
+		end
+	end
+	return best
+end
+
+function CrewService.GetSlotWaiterCount(slot: BaseService.BaseSlot): number
+	local best = 0
+	for _, member in ipairs(BaseService.GetBasePlayers(slot)) do
+		local w = PlayerDataService.GetProfile(member).WaiterCount or 0
+		if w > best then
+			best = w
+		end
+	end
+	return best
+end
+
+function CrewService.GetChefTier(player: Player): number
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	if slot then
+		local best = 1
+		for _, member in ipairs(BaseService.GetBasePlayers(slot)) do
+			local t = PlayerDataService.GetProfile(member).ChefTier or 1
+			if t > best then best = t end
+		end
+		return best
+	end
+	return math.clamp(PlayerDataService.GetProfile(player).ChefTier or 1, 1, 5)
+end
+
+function CrewService.GetWaiterTier(player: Player): number
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	if slot then
+		local best = 1
+		for _, member in ipairs(BaseService.GetBasePlayers(slot)) do
+			local t = PlayerDataService.GetProfile(member).WaiterTier or 1
+			if t > best then best = t end
+		end
+		return best
+	end
+	return math.clamp(PlayerDataService.GetProfile(player).WaiterTier or 1, 1, 5)
+end
+
+function CrewService.GetChefProfitMultiplier(player: Player): number
+	local tier = CrewService.GetChefTier(player)
+	local spec = CrewService.CHEF_TIERS[tier] or CrewService.CHEF_TIERS[1]
+	return 1 + spec.ProfitBonus
+end
+
+function CrewService.GetWaiterWalkSpeed(player: Player): number
+	local tier = CrewService.GetWaiterTier(player)
+	local spec = CrewService.WAITER_TIERS[tier] or CrewService.WAITER_TIERS[1]
+	return spec.WalkSpeed
+end
+
 function CrewService.GetNextWaiterCost(player: Player): number?
 	local count = CrewService.GetWaiterCount(player)
 	if count >= CrewService.MAX_WAITERS then
@@ -98,7 +174,9 @@ function CrewService.GetNextWaiterCost(player: Player): number?
 end
 
 function CrewService.GetWaiterTipMultiplier(player: Player): number
-	return 1 + CrewService.GetWaiterCount(player) * 0.10
+	local tier = CrewService.GetWaiterTier(player)
+	local spec = CrewService.WAITER_TIERS[tier] or CrewService.WAITER_TIERS[1]
+	return 1 + CrewService.GetWaiterCount(player) * 0.10 + spec.TipBonus
 end
 
 function CrewService.GetNextHireCost(player: Player): number
@@ -114,7 +192,9 @@ end
 
 function CrewService.GetCookSpeedMultiplier(player: Player): number
 	local count = CrewService.GetCrewCount(player)
-	return 1 + count * CREW_SPEED_BONUS_PER_MEMBER
+	local tier = CrewService.GetChefTier(player)
+	local spec = CrewService.CHEF_TIERS[tier] or CrewService.CHEF_TIERS[1]
+	return 1 + count * CREW_SPEED_BONUS_PER_MEMBER + spec.SpeedBonus
 end
 
 local function clearCrewVisualsForSlot(slot: BaseService.BaseSlot): ()
@@ -130,7 +210,7 @@ local function clearCrewVisualsForSlot(slot: BaseService.BaseSlot): ()
 	crewModels[slot] = nil
 end
 
-local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, accentColor: Color3, initialAction: string, initialLabel: string): Model
+local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, accentColor: Color3, initialAction: string, initialLabel: string, chefTier: number): Model
 	local rig = MafiaVisualBuilder.BuildChefRig("CrewChef_" .. tostring(index), accentColor, 1.04, worldCF * CFrame.new(0, 3.05, 0), false)
 	local npc = rig.Model
 
@@ -189,10 +269,35 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 
 	npc:SetAttribute("ChefAction", initialAction)
 	npc:SetAttribute("ChefIndex", index)
+	npc:SetAttribute("ChefTier", chefTier)
+	npc:SetAttribute("IsFriendlyRestaurantNPC", true)
+	npc:SetAttribute("IsCrewChef", true)
+
+	local tierSpec = CrewService.CHEF_TIERS[chefTier] or CrewService.CHEF_TIERS[1]
+	-- Visual Staff Mastery upgrades: Tier 4+ gold trim, Tier 5 Golden Michelin Toque + culinary sparkle aura!
+	if chefTier >= 5 then
+		for _, desc in ipairs(npc:GetDescendants()) do
+			if desc:IsA("BasePart") and (string.find(desc.Name, "Hat") or string.find(desc.Name, "Toque")) then
+				desc.Color = Color3.fromRGB(246, 204, 72)
+				desc.Material = Enum.Material.Metal
+			end
+		end
+		local aura = Instance.new("ParticleEmitter")
+		aura.Name = "MichelinAura"
+		aura.Color = ColorSequence.new(Color3.fromRGB(255, 224, 102), Color3.fromRGB(255, 186, 56))
+		aura.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(1, 0) })
+		aura.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		aura.Lifetime = NumberRange.new(0.8, 1.4)
+		aura.Rate = 6
+		aura.Speed = NumberRange.new(1.0, 2.2)
+		aura.SpreadAngle = Vector2.new(35, 35)
+		aura.LightEmission = 0.85
+		aura.Parent = rig.Head
+	end
 
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "ChefBadge"
-	bb.Size = UDim2.fromOffset(142, 22)
+	bb.Size = UDim2.fromOffset(172, 22)
 	bb.StudsOffset = Vector3.new(0, 2.6, 0)
 	bb.MaxDistance = 42
 	bb.Parent = rig.Head
@@ -203,14 +308,19 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 	lbl.BackgroundColor3 = Color3.fromRGB(16, 18, 22)
 	lbl.BackgroundTransparency = 0.08
 	lbl.Font = Enum.Font.GothamBlack
-	lbl.Text = string.format("CHEF #%d  |  %s", index, initialLabel)
-	lbl.TextSize = 10
-	lbl.TextColor3 = Color3.fromRGB(234, 231, 224)
+	lbl.Text = if chefTier >= 2
+		then string.format("★ %s #%d | %s", tierSpec.Title, index, initialLabel)
+		else string.format("CHEF #%d  |  %s", index, initialLabel)
+	lbl.TextSize = 9
+	lbl.TextColor3 = if chefTier >= 5
+		then Color3.fromRGB(255, 224, 96)
+		elseif chefTier >= 3 then Color3.fromRGB(244, 212, 132)
+		else Color3.fromRGB(234, 231, 224)
 	lbl.Parent = bb
 	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 4)
 	local st = Instance.new("UIStroke")
-	st.Color = Color3.fromRGB(168, 138, 76)
-	st.Thickness = 1.1
+	st.Color = if chefTier >= 5 then Color3.fromRGB(255, 206, 68) else Color3.fromRGB(168, 138, 76)
+	st.Thickness = if chefTier >= 4 then 1.5 else 1.1
 	st.Parent = lbl
 
 	npc.PrimaryPart = rig.Root
@@ -219,25 +329,54 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 	return npc
 end
 
-function CrewService.SyncCrewVisuals(player: Player): ()
-	local slot = BaseService.GetPlayerBaseSlot(player)
-	if not slot then
-		return
+local function countAliveChefs(slot: BaseService.BaseSlot, hq: Instance): number
+	local existing = crewModels[slot]
+	if not existing then
+		return 0
 	end
-	clearCrewVisualsForSlot(slot)
-
-	local count = CrewService.GetCrewCount(player)
-	if count <= 0 then
-		return
+	local alive = 0
+	for _, m in ipairs(existing) do
+		if m and m.Parent == hq and m.PrimaryPart and m.PrimaryPart.Parent then
+			alive += 1
+		end
 	end
+	return alive
+end
 
+function CrewService.EnsureCrewVisualsForSlot(slot: BaseService.BaseSlot, forceRebuild: boolean?): ()
 	local baseModel = BaseService.GetBaseModel(slot)
 	if not baseModel then
 		return
 	end
-
 	local hq = baseModel:FindFirstChild("RestaurantHQ")
 	if not hq or not hq:IsA("Model") or not hq.PrimaryPart then
+		return
+	end
+
+	local targetCount = math.min(CrewService.GetSlotCrewCount(slot), #CREW_STATIONS)
+	local leadPlr = BaseService.GetBaseLeadPlayer(slot)
+	local chefTier = if leadPlr then CrewService.GetChefTier(leadPlr) else 1
+	if not forceRebuild then
+		local existing = crewModels[slot]
+		local aliveCount = countAliveChefs(slot, hq)
+		if targetCount == 0 and (not existing or #existing == 0) then
+			return
+		end
+		local tierMatches = existing and existing[1] and (existing[1]:GetAttribute("ChefTier") == chefTier)
+		if existing and #existing == targetCount and aliveCount == targetCount and tierMatches then
+			return
+		end
+	end
+
+	clearCrewVisualsForSlot(slot)
+	-- Also clean any orphaned CrewChef_* models inside HQ before spawning fresh
+	for _, child in ipairs(hq:GetChildren()) do
+		if child:IsA("Model") and string.sub(child.Name, 1, 9) == "CrewChef_" then
+			child:Destroy()
+		end
+	end
+
+	if targetCount <= 0 then
 		return
 	end
 
@@ -245,13 +384,21 @@ function CrewService.SyncCrewVisuals(player: Player): ()
 	local accentColor = if typeof(accentAttr) == "Color3" then accentAttr else Color3.fromRGB(74, 188, 86)
 
 	local spawned: { Model } = {}
-	for i = 1, math.min(count, #CREW_STATIONS) do
+	for i = 1, targetCount do
 		local st = CREW_STATIONS[i]
 		-- Face directly toward the sizzling commercial stove range (-Z in HQ local space)!
 		local worldCF = hq.PrimaryPart.CFrame * CFrame.new(st.Pos)
-		table.insert(spawned, spawnCrewChef(hq, i, worldCF, accentColor, st.Action, st.Label))
+		table.insert(spawned, spawnCrewChef(hq, i, worldCF, accentColor, st.Action, st.Label, chefTier))
 	end
 	crewModels[slot] = spawned
+end
+
+function CrewService.SyncCrewVisuals(player: Player): ()
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	if not slot then
+		return
+	end
+	CrewService.EnsureCrewVisualsForSlot(slot, false)
 end
 
 function CrewService.TryHireCrew(player: Player, bypassGold: boolean?): (boolean, string)
@@ -293,6 +440,53 @@ function CrewService.TryHireWaiter(player: Player, bypassGold: boolean?): (boole
 	return true, string.format("Hired Dining Waiter #%d! Delivers cooked dishes to customers (+10%% tips).", current + 1)
 end
 
+function CrewService.TryUpgradeChefMastery(player: Player): (boolean, string)
+	if CrewService.GetCrewCount(player) <= 0 then
+		return false, "Hire at least 1 Kitchen Chef before upgrading Chef Mastery!"
+	end
+	local curTier = math.clamp(PlayerDataService.GetProfile(player).ChefTier or 1, 1, 5)
+	if curTier >= 5 then
+		return false, "Your Chefs are already MAX Lv.5 MICHELIN MASTERS!"
+	end
+	local nextTier = curTier + 1
+	local spec = CrewService.CHEF_TIERS[nextTier]
+	if not PlayerDataService.SpendCoins(player, spec.Cost) then
+		return false, string.format("Need %d Gold to promote Chefs to Lv.%d %s!", spec.Cost, nextTier, spec.Title)
+	end
+	PlayerDataService.SetChefTier(player, nextTier)
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	if slot then
+		CrewService.EnsureCrewVisualsForSlot(slot, true)
+	end
+	return true, string.format(
+		"CHEF MASTERY LV.%d: %s! (+%d%% Cook Speed & +%d%% Dish Profit!)",
+		nextTier, spec.Title, math.floor(spec.SpeedBonus * 100), math.floor(spec.ProfitBonus * 100)
+	)
+end
+
+function CrewService.TryUpgradeWaiterMastery(player: Player): (boolean, string)
+	if CrewService.GetWaiterCount(player) <= 0 then
+		return false, "Hire at least 1 Dining Waiter before upgrading Waiter Mastery!"
+	end
+	local curTier = math.clamp(PlayerDataService.GetProfile(player).WaiterTier or 1, 1, 5)
+	if curTier >= 5 then
+		return false, "Your Waiters are already MAX Lv.5 GRAND STEWARDS!"
+	end
+	local nextTier = curTier + 1
+	local spec = CrewService.WAITER_TIERS[nextTier]
+	if not PlayerDataService.SpendCoins(player, spec.Cost) then
+		return false, string.format("Need %d Gold to promote Waiters to Lv.%d %s!", spec.Cost, nextTier, spec.Title)
+	end
+	PlayerDataService.SetWaiterTier(player, nextTier)
+	if waiterChangedHandler then
+		waiterChangedHandler(player)
+	end
+	return true, string.format(
+		"WAITER MASTERY LV.%d: %s! (%d Walk Speed & +%d%% Tip Bonus!)",
+		nextTier, spec.Title, spec.WalkSpeed, math.floor(spec.TipBonus * 100)
+	)
+end
+
 function CrewService.Start(): ()
 	if isRunning then
 		return
@@ -314,11 +508,7 @@ function CrewService.Start(): ()
 		if not slot then
 			return
 		end
-		local existing = crewModels[slot]
-		local targetCount = CrewService.GetCrewCount(player)
-		if (if existing then #existing else 0) ~= targetCount then
-			CrewService.SyncCrewVisuals(player)
-		end
+		CrewService.EnsureCrewVisualsForSlot(slot, false)
 	end)
 
 	-- Hired Chefs loop: run ONCE per occupied Co-op Base (never double-cook for 2 teammates!)
@@ -330,7 +520,7 @@ function CrewService.Start(): ()
 			end
 			for _, slot in ipairs(BaseService.GetSlotOrder()) do
 				local lead = BaseService.GetBaseLeadPlayer(slot)
-				if lead and CrewService.GetCrewCount(lead) > 0 then
+				if lead and CrewService.GetSlotCrewCount(slot) > 0 then
 					if autoCookOnlyHandler then
 						autoCookOnlyHandler(lead)
 					elseif autoServeHandler then
@@ -351,7 +541,7 @@ function CrewService.Start(): ()
 			if autoWaiterHandler then
 				for _, slot in ipairs(BaseService.GetSlotOrder()) do
 					local lead = BaseService.GetBaseLeadPlayer(slot)
-					if lead and CrewService.GetWaiterCount(lead) > 0 then
+					if lead and CrewService.GetSlotWaiterCount(slot) > 0 then
 						autoWaiterHandler(lead)
 					end
 				end
@@ -359,7 +549,7 @@ function CrewService.Start(): ()
 		end
 	end)
 
-	-- Dynamic realistic kitchen choreography: cycle Chef actions & live status callouts!
+	-- Dynamic realistic kitchen choreography + self-healing Chef watchdog!
 	chefChoreoThread = task.spawn(function()
 		local cycleTick = 0
 		while isRunning do
@@ -368,6 +558,11 @@ function CrewService.Start(): ()
 				break
 			end
 			cycleTick += 1
+			for _, slot in ipairs(BaseService.GetSlotOrder()) do
+				if BaseService.GetBaseLeadPlayer(slot) then
+					CrewService.EnsureCrewVisualsForSlot(slot, false)
+				end
+			end
 			for _, list in pairs(crewModels) do
 				for idx, chefModel in ipairs(list) do
 					if chefModel.Parent then

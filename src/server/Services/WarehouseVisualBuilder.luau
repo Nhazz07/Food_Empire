@@ -258,24 +258,23 @@ function WarehouseVisualBuilder.ApplyToPlot(plot: Model, category: WarehouseCate
 		bargeCol: Color3
 	): ()
 		local halfX = spanX * 0.5
-		local slopeLen = math.sqrt(halfX * halfX + riseY * riseY) + 1.4
+		local slopeLen = math.sqrt(halfX * halfX + riseY * riseY) + 0.15
 		local angle = math.atan2(riseY, halfX) -- positive tilt for left slope rising toward center!
 		local midY = eaveY + riseY * 0.5
 
-		-- Left roof slope (rises +X -> +Y, so rotate Z by +angle)
+		-- Left & Right roof slopes meet cleanly beneath RidgeCap (ZERO coplanar ridge intersection!)
 		wPart(
 			prefix .. "_SlopeL",
 			Vector3.new(slopeLen, 0.85, depthZ),
-			CFrame.new(cx - halfX * 0.5 - 0.25, midY, cz) * CFrame.Angles(0, 0, angle),
+			CFrame.new(cx - halfX * 0.5 - 0.18, midY, cz) * CFrame.Angles(0, 0, angle),
 			roofMain,
 			Enum.Material.WoodPlanks,
 			true
 		)
-		-- Right roof slope (falls +X -> -Y, so rotate Z by -angle)
 		wPart(
 			prefix .. "_SlopeR",
 			Vector3.new(slopeLen, 0.85, depthZ),
-			CFrame.new(cx + halfX * 0.5 + 0.25, midY, cz) * CFrame.Angles(0, 0, -angle),
+			CFrame.new(cx + halfX * 0.5 + 0.18, midY, cz) * CFrame.Angles(0, 0, -angle),
 			roofMain,
 			Enum.Material.WoodPlanks,
 			true
@@ -285,10 +284,10 @@ function WarehouseVisualBuilder.ApplyToPlot(plot: Model, category: WarehouseCate
 		local courses = 4
 		for c = 1, courses do
 			local frac = (c - 0.5) / courses
-			local ox = halfX * (1 - frac) + 0.1
+			local ox = halfX * (1 - frac) + 0.28
 			local oy = eaveY + riseY * frac + 0.42
 			local courseCol = if c % 2 == 0 then roofAlt else roofMain
-			local courseW = slopeLen / courses + 0.35
+			local courseW = slopeLen / courses + 0.12
 			wPart(
 				prefix .. "_ShingleL_" .. c,
 				Vector3.new(courseW, 0.36, depthZ + 0.25),
@@ -308,22 +307,22 @@ function WarehouseVisualBuilder.ApplyToPlot(plot: Model, category: WarehouseCate
 		end
 
 		-- Roof Ridge Beam Cap
-		wPart(prefix .. "_RidgeCap", Vector3.new(1.75, 1.15, depthZ + 0.9), CFrame.new(cx, eaveY + riseY + 0.45, cz), roofRidge, Enum.Material.Wood, false)
+		wPart(prefix .. "_RidgeCap", Vector3.new(1.95, 1.20, depthZ + 0.9), CFrame.new(cx, eaveY + riseY + 0.45, cz), roofRidge, Enum.Material.Wood, false)
 
 		-- Front & Rear Timber Bargeboard Fascia Trim along gable triangles
 		for _, fz in ipairs({ cz + depthZ * 0.5 - 0.15, cz - depthZ * 0.5 + 0.15 }) do
 			wPart(
 				prefix .. "_BargeL",
-				Vector3.new(slopeLen + 0.2, 0.95, 0.65),
-				CFrame.new(cx - halfX * 0.5 - 0.25, midY - 0.12, fz) * CFrame.Angles(0, 0, angle),
+				Vector3.new(slopeLen + 0.1, 0.95, 0.65),
+				CFrame.new(cx - halfX * 0.5 - 0.22, midY - 0.12, fz) * CFrame.Angles(0, 0, angle),
 				bargeCol,
 				Enum.Material.Wood,
 				false
 			)
 			wPart(
 				prefix .. "_BargeR",
-				Vector3.new(slopeLen + 0.2, 0.95, 0.65),
-				CFrame.new(cx + halfX * 0.5 + 0.25, midY - 0.12, fz) * CFrame.Angles(0, 0, -angle),
+				Vector3.new(slopeLen + 0.1, 0.95, 0.65),
+				CFrame.new(cx + halfX * 0.5 + 0.22, midY - 0.12, fz) * CFrame.Angles(0, 0, -angle),
 				bargeCol,
 				Enum.Material.Wood,
 				false
@@ -373,14 +372,14 @@ function WarehouseVisualBuilder.ApplyToPlot(plot: Model, category: WarehouseCate
 		return cf
 	end
 
-	-- Reusable sealed slatted butcher cargo crate
+	-- Reusable sealed slatted butcher cargo crate (TrimT proud of Core lid -> ZERO z-fighting!)
 	local function buildClosedCrate(prefix: string, pos: Vector3, sz: number, rotDeg: number?): ()
 		local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(rotDeg or 0), 0)
 		wPart(prefix .. "_Core", Vector3.new(sz, sz, sz), cf * CFrame.new(0, sz * 0.5, 0), crateWood, Enum.Material.WoodPlanks, true)
-		wPart(prefix .. "_TrimT", Vector3.new(sz + 0.22, 0.34, sz + 0.22), cf * CFrame.new(0, sz - 0.16, 0), crateDark, Enum.Material.Wood, false)
-		wPart(prefix .. "_TrimB", Vector3.new(sz + 0.22, 0.34, sz + 0.22), cf * CFrame.new(0, 0.18, 0), crateDark, Enum.Material.Wood, false)
-		wPart(prefix .. "_StrapF", Vector3.new(sz * 0.92, 0.28, 0.16), cf * CFrame.new(0, sz * 0.5, sz * 0.5 + 0.04) * CFrame.Angles(0, 0, math.rad(40)), crateDark, Enum.Material.Wood, false)
-		wPart(prefix .. "_StrapS", Vector3.new(0.16, 0.28, sz * 0.92), cf * CFrame.new(sz * 0.5 + 0.04, sz * 0.5, 0) * CFrame.Angles(math.rad(40), 0, 0), crateDark, Enum.Material.Wood, false)
+		wPart(prefix .. "_TrimT", Vector3.new(sz + 0.24, 0.36, sz + 0.24), cf * CFrame.new(0, sz - 0.08, 0), crateDark, Enum.Material.Wood, false)
+		wPart(prefix .. "_TrimB", Vector3.new(sz + 0.24, 0.34, sz + 0.24), cf * CFrame.new(0, 0.18, 0), crateDark, Enum.Material.Wood, false)
+		wPart(prefix .. "_StrapF", Vector3.new(sz * 0.92, 0.28, 0.16), cf * CFrame.new(0, sz * 0.5, sz * 0.5 + 0.06) * CFrame.Angles(0, 0, math.rad(40)), crateDark, Enum.Material.Wood, false)
+		wPart(prefix .. "_StrapS", Vector3.new(0.16, 0.28, sz * 0.92), cf * CFrame.new(sz * 0.5 + 0.06, sz * 0.5, 0) * CFrame.Angles(math.rad(40), 0, 0), crateDark, Enum.Material.Wood, false)
 	end
 
 	-- =========================================================================
@@ -415,8 +414,8 @@ function WarehouseVisualBuilder.ApplyToPlot(plot: Model, category: WarehouseCate
 			end
 		end
 	end
-	wPart("TopWallPlateF", Vector3.new(wallW + 1.0, 0.9, 1.1), CFrame.new(0, eaveY - 0.35, barnZ + wallD * 0.5 + 0.15), if category == "Meat" then creamTrim else theme.TimberTrim, Enum.Material.Wood, false)
-	wPart("TopWallPlateB", Vector3.new(wallW + 1.0, 0.9, 1.1), CFrame.new(0, eaveY - 0.35, barnZ - wallD * 0.5 - 0.15), if category == "Meat" then creamTrim else theme.TimberTrim, Enum.Material.Wood, false)
+	wPart("TopWallPlateF", Vector3.new(wallW - 1.5, 0.9, 1.1), CFrame.new(0, eaveY - 0.35, barnZ + wallD * 0.5 + 0.15), if category == "Meat" then creamTrim else theme.TimberTrim, Enum.Material.Wood, false)
+	wPart("TopWallPlateB", Vector3.new(wallW - 1.5, 0.9, 1.1), CFrame.new(0, eaveY - 0.35, barnZ - wallD * 0.5 - 0.15), if category == "Meat" then creamTrim else theme.TimberTrim, Enum.Material.Wood, false)
 	wPart("BaseTrimBelt", Vector3.new(wallW + 0.8, 0.75, wallD + 0.8), CFrame.new(0, wallBotY + 0.35, barnZ), theme.TimberTrim, Enum.Material.Wood, false)
 
 	-- 4. True Pitched Shingle Gable Roof (matches all 4 icons' iconic silhouette!)

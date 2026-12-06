@@ -157,6 +157,13 @@ local function fixWorldMapLayout(): ()
 	local bm = map:FindFirstChild("BlackMarketOutpost")
 	if bm and bm:IsA("Model") then
 		bm:PivotTo(CFrame.lookAt(Vector3.new(-295, 1.6, 130), Vector3.new(-204, 1.6, 130)))
+		-- Fix BlackMarket NeonTrimP coplanar z-fighting against Roof
+		for _, d in ipairs(bm:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name == "NeonTrimP" and not d:GetAttribute("ZFightFixed") then
+				d.CFrame = d.CFrame + Vector3.new(0, 0.08, 0)
+				d:SetAttribute("ZFightFixed", true)
+			end
+		end
 		if not bm:FindFirstChild("AlleyDriveway") then
 			local drive = Instance.new("Part")
 			drive.Name = "AlleyDriveway"
@@ -180,6 +187,25 @@ local function fixWorldMapLayout(): ()
 				curb.TopSurface = Enum.SurfaceType.Smooth
 				curb.BottomSurface = Enum.SurfaceType.Smooth
 				curb.Parent = bm
+			end
+		end
+	end
+
+	-- 1B. Fix CentralMarket Walkway intersection, Shop DoorGlass & Awning stripe z-fighting cleanly!
+	local cm = map:FindFirstChild("CentralMarket") or map:FindFirstChild("CentralDistrict")
+	if cm then
+		for _, d in ipairs(cm:GetDescendants()) do
+			if d:IsA("BasePart") and not d:GetAttribute("ZFightFixed") then
+				if d.Name == "Walkway_EW" then
+					d.CFrame = d.CFrame - Vector3.new(0, 0.04, 0)
+					d:SetAttribute("ZFightFixed", true)
+				elseif d.Name == "DoorGlass" then
+					d.Size = Vector3.new(math.max(0.2, d.Size.X - 0.14), math.max(0.2, d.Size.Y - 0.14), math.max(0.12, d.Size.Z * 0.45))
+					d:SetAttribute("ZFightFixed", true)
+				elseif string.sub(d.Name, 1, 7) == "Awning_" then
+					d.Size = Vector3.new(math.max(0.4, d.Size.X - 0.08), d.Size.Y, d.Size.Z)
+					d:SetAttribute("ZFightFixed", true)
+				end
 			end
 		end
 	end

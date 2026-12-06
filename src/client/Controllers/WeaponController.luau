@@ -169,7 +169,10 @@ end
 
 local fireEv: RemoteEvent? = nil
 local reloadEv: RemoteEvent? = nil
+local isStarted = false
 local isMouseDown = false
+local semiAutoBufferUntil = 0
+local SEMI_AUTO_BUFFER_SEC = 0.08
 local lastClientFire = 0
 local lastDryFireAt = 0
 local lastShotgunPumpStart = -10
@@ -958,7 +961,11 @@ end
 
 local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawAimWorldPos: Vector3): ()
 	local char = Players.LocalPlayer.Character
-	if not char or not ensureCharacterGunIK(char) then
+	if not char or char:GetAttribute("RidingMotorbike") == true then
+		disableGunIK()
+		return
+	end
+	if not ensureCharacterGunIK(char) then
 		return
 	end
 	local root = char:FindFirstChild("HumanoidRootPart")
@@ -1519,7 +1526,7 @@ end
 -- Adds: Hip-Torso 8-Way Strafe Counter-Rotation, Weighty Strafe Lean, Grounded Backpedal & Lateral Footwork, and Combat Crouch!
 local function applyProceduralShooterLocomotion(): ()
 	local char = Players.LocalPlayer.Character
-	if not char then
+	if not char or char:GetAttribute("RidingMotorbike") == true then
 		return
 	end
 	local hum = char:FindFirstChildOfClass("Humanoid")
@@ -1926,17 +1933,49 @@ local function startReload(): ()
 	reloadEv:FireServer(wid, "Start")
 end
 
-local function tryShoot(): ()
+local function spawnLocalPredictedTracer(tool: Tool, hitPos: Vector3, accentCol: Color3): ()
+	local muzzle = tool:FindFirstChild("MuzzleTip", true)
+	local origin = if muzzle and muzzle:IsA("BasePart") then muzzle.Position else nil
+	if not origin then
+		return
+	end
+	local delta = hitPos - origin
+	local dist = math.min(delta.Magnitude, 240)
+	if dist < 2 then
+		return
+	end
+	local mid = origin + delta.Unit * (dist * 0.5)
+	local beam = Instance.new("Part")
+	beam.Name = "LocalPredictedTracer"
+	beam.Size = Vector3.new(0.08, 0.08, dist)
+	beam.CFrame = CFrame.lookAt(mid, hitPos)
+	beam.Color = accentCol
+	beam.Material = Enum.Material.Neon
+	beam.Transparency = 0.25
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanTouch = false
+	beam.CanQuery = false
+	beam.CastShadow = false
+	beam.Parent = Workspace
+	task.delay(0.045, function()
+		if beam.Parent then
+			beam:Destroy()
+		end
+	end)
+end
+
+local function tryShoot(): boolean
 	local tool, wid = getEquippedToolAndId()
 	if not tool or not wid or not fireEv then
-		return
+		return false
 	end
 
 	local char = Players.LocalPlayer.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
-		return
+		return false
 	end
 
 	local profile = getProfile(wid)
@@ -1944,12 +1983,13 @@ local function tryShoot(): ()
 	local now = os.clock()
 
 	local mMultAttr = tool:GetAttribute("MasteryReloadMult")
-	local mMult = if typeof(mMultAttr) == "number" then math.clamp(mMultAttr, 0.72, 1.0) else 1.0
+	-- Shared fire-interval formula (identical to server) so client never fires faster than the server accepts
+	local fireInterval = WeaponConfig.GetFireInterval(wid, if typeof(mMultAttr) == "number" then mMultAttr else 1.0)
 
 	-- Melee Blade Swing Path (Combat Arena Knife & Samurai Katana: fluid 3-hit combo chain + authentic SFX!)
 	if profile.IsMelee then
-		if (now - lastClientFire) < (profile.Cooldown * mMult) then
-			return
+		if (now - lastClientFire) < fireInterval then
+			return false
 		end
 		if (now - lastMeleeSlashAt) <= 1.15 then
 			meleeComboStep = (meleeComboStep % 3) + 1
@@ -1962,6 +2002,8 @@ local function tryShoot(): ()
 		aimFaceHoldUntil = now + 0.65
 		sprintBlend = 0
 		runCarryBlend = 0
+		local hitPos = getCleanAimWorldPoint(char, root)
+		fireEv:FireServer(wid, hitPos, 0)
 		if wid == "SamuraiKatana" then
 			AudioController.PlayKatanaSlash(meleeComboStep)
 		elseif wid == "MafiaKnife" then
@@ -1971,9 +2013,7 @@ local function tryShoot(): ()
 		end
 		CombatViewmodelController.OnMeleeSlash(wid, meleeComboStep)
 		AudioController.NotifyCombatThreat(root.Position, "MeleeSwing")
-		local hitPos = getCleanAimWorldPoint(char, root)
-		fireEv:FireServer(wid, hitPos, 0)
-		return
+		return true
 	end
 
 	-- Block firing during magazine reload; allow interrupting shotgun shell-by-shell reload when >= 1 shell loaded
@@ -1981,7 +2021,7 @@ local function tryShoot(): ()
 		if profile.ReloadStyle == "ShellByShell" and st.Mag >= 1 then
 			reloadState = nil
 		else
-			return
+			return false
 		end
 	end
 
@@ -1992,27 +2032,30 @@ local function tryShoot(): ()
 			AudioController.PlayDryFire()
 			emptyFlashUntil = now + 0.45
 		end
-		return
+		return false
 	end
 
-	if (now - lastClientFire) < (profile.Cooldown * mMult) then
-		return
+	if (now - lastClientFire) < fireInterval then
+		return false
 	end
 	lastClientFire = now
+	semiAutoBufferUntil = 0
 
-	-- 1. IMMEDIATE 0ms gunshot audio response! (Preloaded & pooled, zero server-RTT delay!)
-	local hasSuppressor = tool:GetAttribute("Mod_Suppressor") == true
-	AudioController.PlayWeaponFire(wid, if hasSuppressor then 0.65 else 1.0, hasSuppressor)
-	if not hasSuppressor then
-		AudioController.NotifyCombatThreat(root.Position, "Gunshot")
-	end
-
-	-- 2. Optimistic client magazine decrement (sequence-tracked for flicker-free server sync)
+	-- 1. Compute clean aim target BEFORE recoil kicks camera, and dispatch to server IMMEDIATELY!
+	local hitPos, hitDist = getCleanAimWorldPoint(char, root)
 	st.Mag = math.max(0, st.Mag - 1)
 	shotSeqCounter += 1
 	local seq = shotSeqCounter
 	lastSentSeqByWeapon[wid] = seq
 	lastShotTimeByWeapon[wid] = now
+	fireEv:FireServer(wid, hitPos, seq)
+
+	-- 2. Synchronized 0ms gunshot audio + muzzle flash + local tracer + viewmodel kick on the exact same frame!
+	local hasSuppressor = tool:GetAttribute("Mod_Suppressor") == true
+	AudioController.PlayWeaponFire(wid, if hasSuppressor then 0.65 else 1.0, hasSuppressor)
+	if not hasSuppressor then
+		AudioController.NotifyCombatThreat(root.Position, "Gunshot")
+	end
 
 	-- 3. Expressive multi-axis weapon recoil + shoulder kickback impulse (tighter when ADS, Crouched, or Heavy Barrel!)
 	sprintBlend = 0
@@ -2031,8 +2074,9 @@ local function tryShoot(): ()
 	aimFaceHoldUntil = now + 0.65
 	CombatViewmodelController.OnShoot(wid, profile.KickBack * stabilityMult, profile.KickPitchDeg * stabilityMult, profile.KickYawDeg * stabilityMult)
 
-	-- 4. Immediate Muzzle Flash + Shell Ejection (Shotguns pump & eject red shell on backstroke!)
+	-- 4. Immediate Muzzle Flash + Local Predicted Tracer + Shell Ejection
 	playMuzzleFlash(tool, wid)
+	spawnLocalPredictedTracer(tool, hitPos, Color3.fromRGB(255, 224, 108))
 	if profile.ReloadStyle == "ShellByShell" then
 		lastShotgunPumpStart = now
 		local capturedTool = tool
@@ -2049,8 +2093,6 @@ local function tryShoot(): ()
 		ejectShellCasing(tool, wid)
 	end
 
-	-- 5. Fire authoritative shot to server using clean filtered aim target (exact crosshair center when scoped!)
-	local hitPos, hitDist = getCleanAimWorldPoint(char, root)
 	if hitDist and hitDist < 420 then
 		spawnBulletImpactSparks(hitPos)
 	end
@@ -2061,7 +2103,7 @@ local function tryShoot(): ()
 			cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(1.15), math.rad((math.random() - 0.5) * 0.35), 0)
 		end
 	end
-	fireEv:FireServer(wid, hitPos, seq)
+	return true
 end
 
 local function handleAmmoSync(payload: any): ()
@@ -3317,6 +3359,10 @@ function WeaponController.ExitScope(): ()
 end
 
 function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
+	if isStarted then
+		return
+	end
+	isStarted = true
 	AudioController.Preload()
 	buildAimUI()
 
@@ -3458,7 +3504,9 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		if gp then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isMouseDown = true
-			tryShoot()
+			if not tryShoot() then
+				semiAutoBufferUntil = os.clock() + SEMI_AUTO_BUFFER_SEC
+			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local _, wid = getEquippedToolAndId()
 			if isScopeRifle(wid) or isScoped then
@@ -3682,8 +3730,29 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		end
 
 		local activeProf = getProfile(wid)
-		if isMouseDown and activeProf.AutoFire then
+		-- (Auto-fire moved to a dedicated Heartbeat loop below so heavy per-frame IK/aim work can't delay shots)
+		local _ = activeProf
+	end)
+
+	-- Dedicated, lightweight firing loop: fires automatic weapons smoothly at configured rate,
+	-- and consumes a single buffered semi-auto click (max 80ms) on the exact frame cooldown expires.
+	RunService.Heartbeat:Connect(function()
+		local _, curWid = getEquippedToolAndId()
+		if not curWid then
+			semiAutoBufferUntil = 0
+			return
+		end
+		local prof = getProfile(curWid)
+		if isMouseDown and prof.AutoFire then
 			tryShoot()
+		elseif (not prof.AutoFire) and semiAutoBufferUntil > 0 then
+			if os.clock() <= semiAutoBufferUntil then
+				if tryShoot() then
+					semiAutoBufferUntil = 0
+				end
+			else
+				semiAutoBufferUntil = 0
+			end
 		end
 	end)
 end

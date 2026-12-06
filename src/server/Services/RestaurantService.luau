@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local RecipeConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RecipeConfig")
@@ -258,84 +260,10 @@ local HAIR_COLORS: { Color3 } = {
 	Color3.fromRGB(132, 62, 34),
 }
 
-type DiningSpot = {
-	Space: "HQ" | "Base",
-	Zone: "Indoor" | "Patio" | "VIP" | "EastWing" | "WestWing" | "RearAtrium" | "SecondFloor" | "ThirdFloor",
-	Floor: number?,
-	MinLevel: number?,
-	TableOffset: Vector3,
-	PlateOffset: Vector3,
-	SeatOffset: Vector3,
-	WaiterOffset: Vector3,
-	IsVIP: boolean,
-}
+type DiningSpot = RestaurantExpansionConfig.ExpansionDiningSpot
 
--- Unified Dining Pool: Indoor Restaurant Tables + VIP Private Booth + Outdoor String-Lit Pergola Patio!
-local ALL_DINING_SPOTS: { DiningSpot } = {
-	-- === INDOOR RESTAURANT TABLES (HQ Space) ===
-	-- Table 1 (Right Front: 18, 4.08, 6)
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 7.35), SeatOffset = Vector3.new(18.0, 2.95, 9.25), WaiterOffset = Vector3.new(13.2, 3.6, 6.8), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 4.65), SeatOffset = Vector3.new(18.0, 2.95, 2.75), WaiterOffset = Vector3.new(13.2, 3.6, 5.2), IsVIP = false },
-	-- Table 2 (Right Mid: 18, 4.08, -10)
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -8.65), SeatOffset = Vector3.new(18.0, 2.95, -6.75), WaiterOffset = Vector3.new(13.2, 3.6, -9.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -11.35), SeatOffset = Vector3.new(18.0, 2.95, -13.25), WaiterOffset = Vector3.new(13.2, 3.6, -10.8), IsVIP = false },
-	-- Table 3 (Right Back: 18, 4.08, -22)
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -20.65), SeatOffset = Vector3.new(18.0, 2.95, -18.75), WaiterOffset = Vector3.new(13.2, 3.6, -21.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -23.35), SeatOffset = Vector3.new(18.0, 2.95, -25.25), WaiterOffset = Vector3.new(13.2, 3.6, -22.8), IsVIP = false },
-	-- Table 4 (Left Front: -22, 4.08, 6)
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 7.35), SeatOffset = Vector3.new(-22.0, 2.95, 9.25), WaiterOffset = Vector3.new(-17.0, 3.6, 6.8), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 4.65), SeatOffset = Vector3.new(-22.0, 2.95, 2.75), WaiterOffset = Vector3.new(-17.0, 3.6, 5.2), IsVIP = false },
-
-	-- === OUTDOOR STRING-LIT PERGOLA PATIO (Base Space — FrontDiningPlaza!) ===
-	-- Left Pergola Patio (4 Round Marble Cafe Tables)
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(-69.0, 3.72, 43.0), PlateOffset = Vector3.new(-69.0, 3.72, 44.35), SeatOffset = Vector3.new(-69.0, 2.68, 46.5), WaiterOffset = Vector3.new(-63.5, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(-47.0, 3.72, 43.0), PlateOffset = Vector3.new(-47.0, 3.72, 44.35), SeatOffset = Vector3.new(-47.0, 2.68, 46.5), WaiterOffset = Vector3.new(-41.8, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(-69.0, 3.72, 62.0), PlateOffset = Vector3.new(-69.0, 3.72, 63.35), SeatOffset = Vector3.new(-69.0, 2.68, 65.5), WaiterOffset = Vector3.new(-63.5, 3.6, 63.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(-47.0, 3.72, 62.0), PlateOffset = Vector3.new(-47.0, 3.72, 63.35), SeatOffset = Vector3.new(-47.0, 2.68, 65.5), WaiterOffset = Vector3.new(-41.8, 3.6, 63.5), IsVIP = false },
-	-- Right Pergola Patio (4 Round Marble Cafe Tables)
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(47.0, 3.72, 43.0), PlateOffset = Vector3.new(47.0, 3.72, 44.35), SeatOffset = Vector3.new(47.0, 2.68, 46.5), WaiterOffset = Vector3.new(41.8, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(69.0, 3.72, 43.0), PlateOffset = Vector3.new(69.0, 3.72, 44.35), SeatOffset = Vector3.new(69.0, 2.68, 46.5), WaiterOffset = Vector3.new(63.5, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(47.0, 3.72, 62.0), PlateOffset = Vector3.new(47.0, 3.72, 63.35), SeatOffset = Vector3.new(47.0, 2.68, 65.5), WaiterOffset = Vector3.new(41.8, 3.6, 63.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", TableOffset = Vector3.new(69.0, 3.72, 62.0), PlateOffset = Vector3.new(69.0, 3.72, 63.35), SeatOffset = Vector3.new(69.0, 2.68, 65.5), WaiterOffset = Vector3.new(63.5, 3.6, 63.5), IsVIP = false },
-
-	-- === OUTDOOR FRONT BISTRO TERRACE TABLES (HQ Space, right outside entrance!) ===
-	{ Space = "HQ", Zone = "Patio", TableOffset = Vector3.new(-32.5, 3.92, 28.0), PlateOffset = Vector3.new(-31.2, 3.92, 28.0), SeatOffset = Vector3.new(-29.2, 2.85, 28.0), WaiterOffset = Vector3.new(-26.0, 3.6, 26.5), IsVIP = false },
-	{ Space = "HQ", Zone = "Patio", TableOffset = Vector3.new(33.0, 3.92, 28.0), PlateOffset = Vector3.new(31.7, 3.92, 28.0), SeatOffset = Vector3.new(29.7, 2.85, 28.0), WaiterOffset = Vector3.new(26.5, 3.6, 26.5), IsVIP = false },
-
-	-- === INDOOR VIP PRIVATE BOOTH (HQ Space, unlocked with VIP Booths or HQ Lv.6+) ===
-	{ Space = "HQ", Zone = "VIP", TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -7.85), SeatOffset = Vector3.new(-25.5, 2.95, -9.45), WaiterOffset = Vector3.new(-19.5, 3.6, -7.2), IsVIP = true },
-	{ Space = "HQ", Zone = "VIP", TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -5.15), SeatOffset = Vector3.new(-25.5, 2.95, -3.55), WaiterOffset = Vector3.new(-19.5, 3.6, -5.8), IsVIP = true },
-}
-
--- Append reusable Level 2-15 Physical Expansion dining spots (East/West Wings + 2nd/3rd Floors & VIP Banquet)!
-for _, extraSpot in ipairs(RestaurantExpansionConfig.EXTRA_DINING_SPOTS) do
-	table.insert(ALL_DINING_SPOTS, {
-		Space = extraSpot.Space,
-		Zone = extraSpot.Zone,
-		Floor = extraSpot.Floor,
-		MinLevel = extraSpot.MinLevel,
-		TableOffset = extraSpot.TableOffset,
-		PlateOffset = extraSpot.PlateOffset,
-		SeatOffset = extraSpot.SeatOffset,
-		WaiterOffset = extraSpot.WaiterOffset,
-		IsVIP = extraSpot.IsVIP,
-	})
-end
-
--- Append progressive Lv.2-15 Front Wood Restaurant with Roof (FrontDiningPlaza) outdoor dining spots!
-for _, patioSpot in ipairs(RestaurantExpansionConfig.FRONT_PAVILION_SPOTS) do
-	table.insert(ALL_DINING_SPOTS, {
-		Space = patioSpot.Space,
-		Zone = patioSpot.Zone,
-		Floor = patioSpot.Floor,
-		MinLevel = patioSpot.MinLevel,
-		TableOffset = patioSpot.TableOffset,
-		PlateOffset = patioSpot.PlateOffset,
-		SeatOffset = patioSpot.SeatOffset,
-		WaiterOffset = patioSpot.WaiterOffset,
-		IsVIP = patioSpot.IsVIP,
-	})
-end
+-- Single Source of Truth: ALL dining seats (Lv.1 starter through Lv.15 expansion) come from RestaurantExpansionConfig!
+local ALL_DINING_SPOTS: { DiningSpot } = RestaurantExpansionConfig.ALL_DINING_SPOTS
 
 local function resolveSpotWorldPositions(spot: DiningSpot, bCF: CFrame, hqCF: CFrame): (Vector3, Vector3, Vector3, Vector3)
 	local refCF = if spot.Space == "Base" then bCF else hqCF
@@ -349,12 +277,9 @@ local function getMaxCustomersForHQ(player: Player): number
 	local prof = PlayerDataService.GetProfile(player)
 	local lv = math.clamp(prof.RestaurantLevel or 1, 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
 	local hasVip = prof.HasVIPBooths == true
-	local expTier = RestaurantExpansionConfig.GetTierSpec(lv)
-	local baseCap = expTier.MaxCustomers
-	local vipBonus = if hasVip then 2 else 0
 	local slot = BaseService.GetPlayerBaseSlot(player)
-	local coopBonus = if slot and BaseService.GetBasePlayerCount(slot) >= 2 then 2 else 0
-	return math.clamp(baseCap + vipBonus + coopBonus, 4, #ALL_DINING_SPOTS)
+	local isCoop = slot ~= nil and BaseService.GetBasePlayerCount(slot) >= 2
+	return RestaurantExpansionConfig.GetSeatingCapacity(lv, hasVip, isCoop)
 end
 
 type WalkingCustomer = {
@@ -383,6 +308,7 @@ type WalkingCustomer = {
 	IsSeated: boolean,
 	TableMeal: Model?,
 	EatingFork: Part?,
+	SpawnedAt: number,
 }
 
 type WaiterNPC = {
@@ -399,6 +325,95 @@ type WaiterNPC = {
 
 local activeWalkingCustomers: { [any]: { WalkingCustomer } } = {}
 local activeWaitStaff: { [any]: { WaiterNPC } } = {}
+local occupiedSeatsByBase: { [any]: { [number]: WalkingCustomer } } = {}
+
+local function makeNpcInvincible(model: Model, hum: Humanoid): ()
+	model:SetAttribute("IsFriendlyRestaurantNPC", true)
+	hum.MaxHealth = 100000
+	hum.Health = 100000
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+	end)
+	hum.HealthChanged:Connect(function(newHp: number)
+		if model.Parent and newHp < hum.MaxHealth then
+			hum.Health = hum.MaxHealth
+		end
+	end)
+end
+
+local function getEffectiveWaiterCount(player: Player): number
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	if slot then
+		return CrewService.GetSlotWaiterCount(slot)
+	end
+	return CrewService.GetWaiterCount(player)
+end
+
+local function getSeatOccupancyMap(bKey: any): { [number]: WalkingCustomer }
+	local map = occupiedSeatsByBase[bKey]
+	if not map then
+		map = {}
+		occupiedSeatsByBase[bKey] = map
+	end
+	return map
+end
+
+local function pruneStaleSeatReservations(bKey: any): ()
+	local map = occupiedSeatsByBase[bKey]
+	if not map then
+		return
+	end
+	for seatIdx, ownerWc in pairs(map) do
+		if not ownerWc or not ownerWc.Model or not ownerWc.Model.Parent or ownerWc.Phase == "Leaving" or ownerWc.TableIndex ~= seatIdx then
+			map[seatIdx] = nil
+		end
+	end
+end
+
+local function reserveSeat(bKey: any, seatIdx: number, wc: WalkingCustomer): ()
+	local map = getSeatOccupancyMap(bKey)
+	map[seatIdx] = wc
+	wc.TableIndex = seatIdx
+end
+
+local function releaseCustomerSeat(bKey: any, wc: WalkingCustomer): ()
+	local seatIdx = wc.TableIndex
+	if seatIdx and seatIdx > 0 then
+		local map = occupiedSeatsByBase[bKey]
+		if map and map[seatIdx] == wc then
+			map[seatIdx] = nil
+		end
+	end
+	wc.TableIndex = 0
+end
+
+local function cleanupCustomerRecord(bKey: any, wc: WalkingCustomer, destroyModel: boolean): ()
+	wc.PatienceActive = false
+	wc.IsBeingCooked = false
+	if wc.Order and not wc.IsServed then
+		wc.Order.Cancelled = true
+		wc.Order.IsBeingCooked = false
+	end
+	releaseCustomerSeat(bKey, wc)
+	if wc.TableMeal and wc.TableMeal.Parent then
+		wc.TableMeal:Destroy()
+		wc.TableMeal = nil
+	end
+	if wc.EatingFork and wc.EatingFork.Parent then
+		wc.EatingFork:Destroy()
+		wc.EatingFork = nil
+	end
+	local curList = activeWalkingCustomers[bKey]
+	if curList then
+		local idx = table.find(curList, wc)
+		if idx then
+			table.remove(curList, idx)
+		end
+	end
+	if destroyModel and wc.Model and wc.Model.Parent then
+		wc.Model:Destroy()
+	end
+end
 
 local function buildDistinctFoodOnPlate(
 	parent: Instance,
@@ -608,6 +623,7 @@ local function clearCustomersForKey(bKey: any): ()
 		end
 		activeWalkingCustomers[bKey] = nil
 	end
+	occupiedSeatsByBase[bKey] = nil
 	waitingOrders[bKey] = nil
 	local staff = activeWaitStaff[bKey]
 	if staff then
@@ -705,12 +721,11 @@ local function buildWalkingCustomerModel(
 	pLbl.Parent = pBg
 
 	local hum = Instance.new("Humanoid")
-	hum.MaxHealth = 100
-	hum.Health = 100
 	hum.WalkSpeed = 18 + math.random() * 2.5
 	hum.HipHeight = 2.42
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = cust
+	makeNpcInvincible(cust, hum)
 
 	CollectionService:AddTag(cust, "AnimatedCustomerLimbs")
 	assignModelCollisionGroup(cust, COLLISION_GROUP_NPCS)
@@ -744,6 +759,67 @@ local function setCustomerSeated(wc: WalkingCustomer, seated: boolean, seatWorld
 		wc.Humanoid.WalkSpeed = 19
 		wc.Root.Anchored = false
 	end
+end
+
+local function spawnTableGoldPopup(parent: Instance, worldPos: Vector3, totalGold: number, vipTip: number): ()
+	if not parent or not parent.Parent then
+		return
+	end
+	local anchor = Instance.new("Part")
+	anchor.Name = "TableGoldBurst"
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanTouch = false
+	anchor.CanQuery = false
+	anchor.CFrame = CFrame.new(worldPos + Vector3.new(0, 1.35, 0))
+	anchor.Parent = parent
+
+	-- Crisp shimmering gold sparkle burst over the served plate!
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 224, 96), Color3.fromRGB(255, 174, 42))
+	sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.26), NumberSequenceKeypoint.new(1, 0) })
+	sparkles.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	sparkles.Lifetime = NumberRange.new(0.55, 0.95)
+	sparkles.Speed = NumberRange.new(4, 9)
+	sparkles.SpreadAngle = Vector2.new(65, 65)
+	sparkles.LightEmission = 0.85
+	sparkles.Rate = 0
+	sparkles.Parent = anchor
+	sparkles:Emit(14)
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(148, 28)
+	bb.StudsOffset = Vector3.new(0, 0.4, 0)
+	bb.MaxDistance = 64
+	bb.AlwaysOnTop = false
+	bb.Parent = anchor
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.Text = if vipTip > 0
+		then string.format("+%dG  (+%d VIP TIP!)", totalGold, vipTip)
+		else string.format("+%d GOLD", totalGold)
+	lbl.TextSize = 14
+	lbl.TextColor3 = Color3.fromRGB(255, 218, 88)
+	lbl.TextStrokeColor3 = Color3.fromRGB(24, 18, 10)
+	lbl.TextStrokeTransparency = 0.2
+	lbl.Parent = bb
+
+	TweenService:Create(
+		anchor,
+		TweenInfo.new(1.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = CFrame.new(worldPos + Vector3.new(0, 4.4, 0)) }
+	):Play()
+	TweenService:Create(
+		lbl,
+		TweenInfo.new(1.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+	):Play()
+	Debris:AddItem(anchor, 1.8)
 end
 
 local function attachEatingFork(wc: WalkingCustomer): ()
@@ -854,12 +930,11 @@ local function buildWaiterModel(
 	st.Parent = lbl
 
 	local hum = Instance.new("Humanoid")
-	hum.MaxHealth = 120
-	hum.Health = 120
 	hum.WalkSpeed = 32
 	hum.HipHeight = 2.45
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = npc
+	makeNpcInvincible(npc, hum)
 
 	CollectionService:AddTag(npc, "AnimatedCustomerLimbs")
 	assignModelCollisionGroup(npc, COLLISION_GROUP_NPCS)
@@ -867,13 +942,43 @@ local function buildWaiterModel(
 	return npc, hum, root, lbl
 end
 
-local function spawnWaitStaffForPlayer(player: Player): ()
+local function isWaiterHealthy(w: WaiterNPC): boolean
+	if not w or not w.Model or not w.Model.Parent or not w.Root or not w.Root.Parent or not w.Humanoid then
+		return false
+	end
+	if w.Humanoid.Health <= 0 or w.Root.Position.Y < -20 then
+		return false
+	end
+	return true
+end
+
+local function spawnWaitStaffForPlayer(player: Player, forceRebuild: boolean?): ()
 	local baseModel, _, hq = getBaseGeometry(player)
 	if not baseModel or not hq or not hq.PrimaryPart then
 		return
 	end
 	local bKey = getBaseKey(player)
+	-- Players start with 0 waiters and must hire them with Gold (shared across co-op base!)
+	local hiredCount = getEffectiveWaiterCount(player)
+	local waiterTier = CrewService.GetWaiterTier(player)
+	local waiterWalkSpd = CrewService.GetWaiterWalkSpeed(player)
+	local waiterTierSpec = CrewService.WAITER_TIERS[waiterTier] or CrewService.WAITER_TIERS[1]
 	local existing = activeWaitStaff[bKey]
+
+	-- Non-destructive check: keep healthy active waiters undisturbed if count, tier & health match!
+	if not forceRebuild and existing and #existing == hiredCount then
+		local allHealthy = true
+		for _, w in ipairs(existing) do
+			if not isWaiterHealthy(w) or w.Model:GetAttribute("WaiterTier") ~= waiterTier then
+				allHealthy = false
+				break
+			end
+		end
+		if allHealthy then
+			return
+		end
+	end
+
 	if existing then
 		for _, w in ipairs(existing) do
 			if w.CarriedPlate and w.CarriedPlate.Parent then w.CarriedPlate:Destroy() end
@@ -881,8 +986,6 @@ local function spawnWaitStaffForPlayer(player: Player): ()
 		end
 	end
 
-	-- Players start with 0 waiters and must hire them with Gold!
-	local hiredCount = CrewService.GetWaiterCount(player)
 	if hiredCount <= 0 then
 		activeWaitStaff[bKey] = {}
 		return
@@ -898,13 +1001,32 @@ local function spawnWaitStaffForPlayer(player: Player): ()
 	local list: { WaiterNPC } = {}
 	for i = 1, math.min(hiredCount, #staffDefs) do
 		local def = staffDefs[i]
+		local displayRole = if waiterTier >= 2 then ("★ " .. waiterTierSpec.Title) else def.Title
 		local worldHome = (hq.PrimaryPart.CFrame * CFrame.new(def.Home)).Position
-		local model, hum, root, lbl = buildWaiterModel(baseModel, def.Name, def.Title, def.IsFemale, worldHome)
+		local model, hum, root, lbl = buildWaiterModel(baseModel, def.Name, displayRole, def.IsFemale, worldHome)
+		hum.WalkSpeed = waiterWalkSpd
 		model:SetAttribute("IsWaiterStaff", true)
+		model:SetAttribute("WaiterTier", waiterTier)
 		model:SetAttribute("WaiterState", "Idle")
+		if waiterTier >= 5 then
+			lbl.TextColor3 = Color3.fromRGB(255, 224, 96)
+			local head = model:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then
+				local aura = Instance.new("ParticleEmitter")
+				aura.Name = "StewardGoldAura"
+				aura.Color = ColorSequence.new(Color3.fromRGB(255, 226, 108), Color3.fromRGB(255, 184, 58))
+				aura.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(1, 0) })
+				aura.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+				aura.Lifetime = NumberRange.new(0.7, 1.3)
+				aura.Rate = 5
+				aura.Speed = NumberRange.new(0.8, 1.8)
+				aura.LightEmission = 0.8
+				aura.Parent = head
+			end
+		end
 		table.insert(list, {
 			Name = def.Name,
-			RoleTitle = def.Title,
+			RoleTitle = displayRole,
 			Model = model,
 			Humanoid = hum,
 			Root = root,
@@ -917,23 +1039,35 @@ local function spawnWaitStaffForPlayer(player: Player): ()
 	activeWaitStaff[bKey] = list
 end
 
-local function pickAvailableTableIndex(player: Player): number
+local function isExpandedSeatZone(zone: string): boolean
+	return zone == "EastWing"
+		or zone == "WestWing"
+		or zone == "SecondFloor"
+		or zone == "ThirdFloor"
+		or zone == "FourthFloor"
+		or zone == "FifthFloor"
+end
+
+local function pickAvailableTableIndex(player: Player): number?
 	local prof = PlayerDataService.GetProfile(player)
-	local hqLevel = prof.RestaurantLevel or 1
-	local allowVIP = (prof.HasVIPBooths == true) or (hqLevel >= 5)
+	local hqLevel = math.clamp(prof.RestaurantLevel or 1, 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
+	local hasVIP = prof.HasVIPBooths == true
+	local bKey = getBaseKey(player)
+	pruneStaleSeatReservations(bKey)
+
+	local occMap = getSeatOccupancyMap(bKey)
 	local used: { [number]: boolean } = {}
 	local indoorActive = 0
 	local patioActive = 0
 	local expandedActive = 0
-	local list = activeWalkingCustomers[getBaseKey(player)]
-	if list then
-		for _, wc in ipairs(list) do
-			used[wc.TableIndex] = true
-			local sp = ALL_DINING_SPOTS[wc.TableIndex]
+	for seatIdx, ownerWc in pairs(occMap) do
+		if ownerWc and ownerWc.Model.Parent and ownerWc.Phase ~= "Leaving" then
+			used[seatIdx] = true
+			local sp = ALL_DINING_SPOTS[seatIdx]
 			if sp then
 				if sp.Zone == "Patio" then
 					patioActive += 1
-				elseif sp.Zone == "EastWing" or sp.Zone == "WestWing" or sp.Zone == "SecondFloor" or sp.Zone == "ThirdFloor" then
+				elseif isExpandedSeatZone(sp.Zone) then
 					expandedActive += 1
 				else
 					indoorActive += 1
@@ -942,24 +1076,27 @@ local function pickAvailableTableIndex(player: Player): number
 		end
 	end
 
+	local unlockedIndices = RestaurantExpansionConfig.GetUnlockedSeatIndices(hqLevel, hasVIP)
 	local expandedFree: { number } = {}
 	local preferredFree: { number } = {}
 	local anyFree: { number } = {}
 	local preferPatio = (patioActive <= math.max(2, math.floor((indoorActive + expandedActive) * 0.85)))
-	for i, spot in ipairs(ALL_DINING_SPOTS) do
-		local minLv = spot.MinLevel or 1
-		if hqLevel >= minLv and (not spot.IsVIP or allowVIP) and not used[i] then
-			table.insert(anyFree, i)
-			if spot.Zone == "EastWing" or spot.Zone == "WestWing" or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" then
-				table.insert(expandedFree, i)
-			end
-			if (preferPatio and spot.Zone == "Patio") or ((not preferPatio) and spot.Zone ~= "Patio") then
-				table.insert(preferredFree, i)
+	for _, i in ipairs(unlockedIndices) do
+		if not used[i] then
+			local spot = ALL_DINING_SPOTS[i]
+			if spot then
+				table.insert(anyFree, i)
+				if isExpandedSeatZone(spot.Zone) then
+					table.insert(expandedFree, i)
+				end
+				if (preferPatio and spot.Zone == "Patio") or ((not preferPatio) and spot.Zone ~= "Patio") then
+					table.insert(preferredFree, i)
+				end
 			end
 		end
 	end
 
-	-- Balance seating smoothly across the upgraded Front Wood Restaurant Pavilions & Indoor Multi-Floor Wings!
+	-- Balance seating smoothly across unlocked indoor, patio & multi-floor expansion seats!
 	if preferPatio and #preferredFree > 0 then
 		return preferredFree[math.random(1, #preferredFree)]
 	end
@@ -972,7 +1109,8 @@ local function pickAvailableTableIndex(player: Player): number
 	if #anyFree > 0 then
 		return anyFree[math.random(1, #anyFree)]
 	end
-	return 1
+	-- Strictly NEVER reuse seat 1 when all unlocked seats are occupied!
+	return nil
 end
 
 local spawnSingleCityCustomer: (player: Player, startDistanceZ: number) -> ()
@@ -1209,9 +1347,40 @@ local function handleCustomerPatienceExpired(player: Player, wc: WalkingCustomer
 				local bCF = bp.CFrame
 				local hqCF = hq.PrimaryPart.CFrame
 				local spot = ALL_DINING_SPOTS[wc.TableIndex] or ALL_DINING_SPOTS[1]
+				-- Release seat reservation immediately as soon as the customer stands up to leave!
+				releaseCustomerSeat(bKey, wc)
 				local doorWaypointPos = (hqCF * CFrame.new(0, 3.6, 22.0)).Position
 				local wp = RestaurantExpansionConfig.STAIR_WAYPOINTS
-				if spot.Floor == 3 or spot.Zone == "ThirdFloor" then
+				if spot.Floor == 5 or spot.Zone == "FifthFloor" then
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor5Entry)).Position, 7)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor5TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4StairMid)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4StairStart)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairMid)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairStart)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
+					moveCustomerTo(wc, doorWaypointPos, 7)
+				elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4Entry)).Position, 7)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairMid)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairStart)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
+					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
+					moveCustomerTo(wc, doorWaypointPos, 7)
+				elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3Entry)).Position, 7)
 					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
 					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
@@ -1243,6 +1412,7 @@ local function handleCustomerPatienceExpired(player: Player, wc: WalkingCustomer
 				moveCustomerTo(wc, cityRoadExit, 16)
 			end
 		end
+		releaseCustomerSeat(bKey, wc)
 		if wc.Model.Parent then
 			wc.Model:Destroy()
 		end
@@ -1323,7 +1493,14 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 	local displayName = if isVIPPatron then ("[VIP] " .. custName) else custName
 	local styleIdx = math.random(1, 8)
 	local tableIdx = pickAvailableTableIndex(player)
-	local spot = ALL_DINING_SPOTS[tableIdx] or ALL_DINING_SPOTS[1]
+	if not tableIdx then
+		-- All unlocked seats for this restaurant level are currently occupied; wait for a seat to open!
+		return
+	end
+	local spot = ALL_DINING_SPOTS[tableIdx]
+	if not spot then
+		return
+	end
 
 	-- Spawn out on the City Boulevard approaching your Castle Base Front Gate!
 	local spawnZ = math.clamp(startDistanceZ, 128, 225)
@@ -1339,6 +1516,8 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 	end
 	custModel:SetAttribute("DiningPose", "Standing")
 	custModel:SetAttribute("DiningZone", spot.Zone)
+	custModel:SetAttribute("SeatIndex", tableIdx)
+	custModel:SetAttribute("SeatMinLevel", spot.MinLevel or 1)
 	local wc: WalkingCustomer = {
 		OrderId = 0,
 		Order = nil,
@@ -1365,54 +1544,63 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 		IsSeated = false,
 		TableMeal = nil,
 		EatingFork = nil,
+		SpawnedAt = os.clock(),
 	}
+	reserveSeat(bKey, tableIdx, wc)
 	table.insert(list, wc)
 
-	-- Guarantee timer & order cleanup if customer model is ever destroyed externally
+	-- Guarantee timer, order, seat & list cleanup if customer model is ever destroyed externally!
 	custModel.Destroying:Connect(function()
-		wc.PatienceActive = false
-		if wc.Order and not wc.IsServed then
-			wc.Order.Cancelled = true
-			wc.Order.IsBeingCooked = false
-		end
+		cleanupCustomerRecord(bKey, wc, false)
 	end)
+
+	local function isWalkInvalid(): boolean
+		if not wc.Model.Parent or not isBaseSessionActive(player, slot) then
+			cleanupCustomerRecord(bKey, wc, true)
+			return true
+		end
+		if wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then
+			return true
+		end
+		return false
+	end
 
 	-- Full Living Journey: Walk in from the City -> Front Gate -> Order at Restaurant -> Sit Indoor OR Outdoor Pergola Patio!
 	task.spawn(function()
 		wc.BubbleText.Text = displayName .. ": Heading from the city to eat!"
 		moveCustomerTo(wc, frontGatePos, 15)
-		if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+		if isWalkInvalid() then return end
 
 		-- Walk up to the Restaurant Front to order food first!
 		wc.BubbleText.Text = displayName .. ": Ordering food at the restaurant!"
 		moveCustomerTo(wc, restaurantOrderPos, 14)
-		if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+		if isWalkInvalid() then return end
 
 		local wp = RestaurantExpansionConfig.STAIR_WAYPOINTS
 		if spot.Zone == "Patio" then
 			wc.BubbleText.Text = displayName .. ": Taking an outdoor pavilion table."
 			moveCustomerTo(wc, seatPos, 12)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Zone == "EastWing" then
 			wc.BubbleText.Text = displayName .. ": Heading into the East Wing."
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.EastWingArchway)).Position, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 9)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Zone == "WestWing" then
 			wc.BubbleText.Text = displayName .. ": Heading into the West Wing."
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.WestWingArchway)).Position, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 9)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
 			wc.BubbleText.Text = displayName .. ": Heading up to the 5th Floor Penthouse!"
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			for _, wpKey in ipairs({
 				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
 				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
@@ -1422,15 +1610,15 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 				local pt = (wp :: any)[wpKey]
 				if typeof(pt) == "Vector3" then
 					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
-					if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+					if isWalkInvalid() then return end
 				end
 			end
 			moveCustomerTo(wc, seatPos, 8)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
 			wc.BubbleText.Text = displayName .. ": Heading up to the 4th Floor Lounge!"
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			for _, wpKey in ipairs({
 				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
 				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
@@ -1439,58 +1627,58 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 				local pt = (wp :: any)[wpKey]
 				if typeof(pt) == "Vector3" then
 					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
-					if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+					if isWalkInvalid() then return end
 				end
 			end
 			moveCustomerTo(wc, seatPos, 8)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 			wc.BubbleText.Text = displayName .. ": Heading up to the 3rd Floor!"
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3Entry)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 8)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
 			wc.BubbleText.Text = displayName .. ": Heading up to the 2nd floor!"
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2Entry)).Position, 6)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 8)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		else
 			wc.BubbleText.Text = displayName .. ": Stepping inside for a table."
 			moveCustomerTo(wc, doorPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			local aislePos = (hqCF * CFrame.new(if spot.TableOffset.X > 0 then 9.5 else -11.0, 3.6, math.clamp(spot.TableOffset.Z, -18, 12))).Position
 			moveCustomerTo(wc, aislePos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 7)
-			if not wc.Model.Parent or not isBaseSessionActive(player, slot) or wc.IsServed or wc.IsExpired or wc.Phase == "Eating" or wc.Phase == "Leaving" then return end
+			if isWalkInvalid() then return end
 		end
 
 		setCustomerSeated(wc, true, seatPos, tableLookPos)
@@ -1512,26 +1700,23 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 end
 
 local function pickWaiterForPlayer(player: Player): WaiterNPC?
-	local hiredCount = CrewService.GetWaiterCount(player)
+	local hiredCount = getEffectiveWaiterCount(player)
 	if hiredCount <= 0 then
 		return nil
 	end
+	spawnWaitStaffForPlayer(player, false)
 	local bKey = getBaseKey(player)
 	local staff = activeWaitStaff[bKey]
-	if not staff or #staff ~= hiredCount then
-		spawnWaitStaffForPlayer(player)
-		staff = activeWaitStaff[bKey]
-	end
 	if not staff or #staff == 0 then
 		return nil
 	end
 	for _, w in ipairs(staff) do
-		if not w.IsBusy and w.Model.Parent then
+		if not w.IsBusy and isWaiterHealthy(w) then
 			return w
 		end
 	end
 	for _, w in ipairs(staff) do
-		if w.Model.Parent then
+		if isWaiterHealthy(w) then
 			return w
 		end
 	end
@@ -1741,6 +1926,7 @@ local function dispatchCustomerToEatAndLeave(
 				attachEatingFork(servedCust)
 				servedCust.Model:SetAttribute("DiningPose", "Eating")
 				servedCust.BubbleText.Text = string.format("%s: Eating %s (+%dG)", servedCust.Name, resolvedLabel, totalDisplayedGold)
+				spawnTableGoldPopup(baseModel, platePos, totalDisplayedGold, vipBonusGold)
 			end
 
 			if waiter.Model.Parent then
@@ -1816,6 +2002,7 @@ local function dispatchCustomerToEatAndLeave(
 				attachEatingFork(servedCust)
 				servedCust.Model:SetAttribute("DiningPose", "Eating")
 				servedCust.BubbleText.Text = string.format("%s: Eating %s (+%dG)", servedCust.Name, resolvedLabel, totalDisplayedGold)
+				spawnTableGoldPopup(baseModel, platePos, totalDisplayedGold, vipBonusGold)
 			end
 		end
 
@@ -1836,9 +2023,40 @@ local function dispatchCustomerToEatAndLeave(
 		if servedCust.Model.Parent then
 			setCustomerSeated(servedCust, false, nil, nil)
 			servedCust.Phase = "Leaving"
+			-- Immediately release this seat so another walk-in guest can sit down!
+			releaseCustomerSeat(bKey, servedCust)
 			servedCust.BubbleText.Text = servedCust.Name .. ": Incredible food! Heading back to the city!"
 			local wpExit = RestaurantExpansionConfig.STAIR_WAYPOINTS
-			if spot.Floor == 3 or spot.Zone == "ThirdFloor" then
+			if spot.Floor == 5 or spot.Zone == "FifthFloor" then
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor5Entry)).Position, 7)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor5TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4StairMid)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4StairStart)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairMid)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairStart)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairStart)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
+				moveCustomerTo(servedCust, doorWaypointPos, 7)
+			elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4Entry)).Position, 7)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairMid)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairStart)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairStart)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
+				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
+				moveCustomerTo(servedCust, doorWaypointPos, 7)
+			elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
 				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3Entry)).Position, 7)
 				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
 				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
@@ -2353,12 +2571,50 @@ local function syncRestaurantVisuals(player: Player): ()
 		return
 	end
 
-	local level = PlayerDataService.GetProfile(player).RestaurantLevel
+	local prof = PlayerDataService.GetProfile(player)
+	local level = math.clamp(prof.RestaurantLevel or 1, 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
+	local hasVIP = prof.HasVIPBooths == true
 	local result = RestaurantExpansionBuilder.BuildTierForHQ(baseModel, hq, slot, level)
 	RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel, slot, level)
 	if result.BoundsViolations > 0 then
 		warn(string.format("[RestaurantService] %s HQ Tier %d reported %d bounds clamp(s)", slot, result.Tier, result.BoundsViolations))
 	end
+
+	-- Recalculate unlocked seating & capacity immediately whenever restaurant level/visuals sync!
+	local unlockedSeats = RestaurantExpansionConfig.GetAvailableSeatCount(level, hasVIP)
+	local seatCapacity = getMaxCustomersForHQ(player)
+	hq:SetAttribute("UnlockedSeatCount", unlockedSeats)
+	hq:SetAttribute("SeatingCapacity", seatCapacity)
+	pruneStaleSeatReservations(slot)
+	local occMap = occupiedSeatsByBase[slot]
+	if occMap then
+		for seatIdx, ownerWc in pairs(occMap) do
+			if not RestaurantExpansionConfig.IsSeatUnlocked(seatIdx, level, hasVIP) then
+				releaseCustomerSeat(slot, ownerWc)
+			end
+		end
+	end
+
+	-- Re-verify hired Chefs & Waiters are intact after any HQ upgrade / visual rebuild!
+	CrewService.EnsureCrewVisualsForSlot(slot, false)
+	spawnWaitStaffForPlayer(player, false)
+end
+
+local hqUpgradeLockByBase: { [any]: boolean } = {}
+
+local function formatRequiredIngredients(reqMap: { [string]: number }?): string
+	if not reqMap then
+		return ""
+	end
+	local parts: { string } = {}
+	for ingId, qty in pairs(reqMap) do
+		if qty > 0 then
+			local nice = WarehouseConfig.IngredientDisplayNames[ingId] or ingId
+			table.insert(parts, string.format("%dx %s", qty, nice))
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ", ")
 end
 
 function RestaurantService.CheckHQUpgradeRequirements(player: Player): (boolean, string, number, number, number, number)
@@ -2366,38 +2622,36 @@ function RestaurantService.CheckHQUpgradeRequirements(player: Player): (boolean,
 	local curRestLv = profile.RestaurantLevel or 1
 	local nextTier = RecipeConfig.RestaurantTiers[curRestLv + 1]
 	if not nextTier then
-		return false, "Restaurant HQ is already at Max Level 15!", 20, profile.Level or 1, 2250, profile.TotalDishesServed or 0
+		return false, "Restaurant HQ is already at Max Level 15!", 28, profile.Level or 1, 2600, profile.TotalDishesServed or 0
 	end
+	if nextTier.PreviousLevel ~= curRestLv then
+		return false, string.format("LOCKED: Complete Restaurant Lv.%d before upgrading to Lv.%d!", nextTier.PreviousLevel, nextTier.Level), nextTier.RequiredPlayerLevel or 1, profile.Level or 1, nextTier.RequiredDishesServed or 0, profile.TotalDishesServed or 0
+	end
+
 	local curLv = profile.Level or 1
 	local reqLv = nextTier.RequiredPlayerLevel or 1
 	local curFood = profile.TotalDishesServed or 0
 	local reqFood = nextTier.RequiredDishesServed or 0
+	local curRep = math.floor(profile.Reputation or 0)
+	local reqRep = nextTier.RequiredReputation or 0
+	local reqIngs = nextTier.RequiredIngredients
 
-	if curLv < reqLv and curFood < reqFood then
-		return false, string.format(
-			"LOCKED: Reach Player Lv.%d (now Lv.%d) & sell %d Food (%d/%d sold) before upgrading HQ to Lv.%d!",
-			reqLv,
-			curLv,
-			reqFood,
-			curFood,
-			reqFood,
-			nextTier.Level
-		), reqLv, curLv, reqFood, curFood
-	elseif curLv < reqLv then
-		return false, string.format(
-			"LOCKED: Reach Player Lv.%d first (currently Lv.%d) to upgrade Restaurant HQ to Lv.%d!",
-			reqLv,
-			curLv,
-			nextTier.Level
-		), reqLv, curLv, reqFood, curFood
-	elseif curFood < reqFood then
-		return false, string.format(
-			"LOCKED: Sell %d Food first (%d/%d sold) before upgrading Restaurant HQ to Lv.%d!",
-			reqFood,
-			curFood,
-			reqFood,
-			nextTier.Level
-		), reqLv, curLv, reqFood, curFood
+	local missing: { string } = {}
+	if curLv < reqLv then
+		table.insert(missing, string.format("Player Lv.%d (now %d)", reqLv, curLv))
+	end
+	if curFood < reqFood then
+		table.insert(missing, string.format("%d Food Sold (%d/%d)", reqFood, curFood, reqFood))
+	end
+	if curRep < reqRep then
+		table.insert(missing, string.format("%d Rep (%d/%d)", reqRep, curRep, reqRep))
+	end
+	if reqIngs and next(reqIngs) ~= nil and not WarehouseService.HasIngredients(player, reqIngs) then
+		table.insert(missing, "Warehouse Stock: " .. formatRequiredIngredients(reqIngs))
+	end
+
+	if #missing > 0 then
+		return false, string.format("LOCKED for HQ Lv.%d — Need %s!", nextTier.Level, table.concat(missing, " • ")), reqLv, curLv, reqFood, curFood
 	end
 	return true, "OK", reqLv, curLv, reqFood, curFood
 end
@@ -2512,6 +2766,8 @@ local function buildClientPayload(player: Player): { [string]: any }
 			TotalDishesServed = curFoodSold,
 			NextHQReqLevel = reqPlrLv,
 			NextHQReqFood = reqFoodSold,
+			NextHQReqRep = if RecipeConfig.RestaurantTiers[(profile.RestaurantLevel or 1) + 1] then (RecipeConfig.RestaurantTiers[(profile.RestaurantLevel or 1) + 1].RequiredReputation or 0) else 0,
+			NextHQReqIngredientsText = if RecipeConfig.RestaurantTiers[(profile.RestaurantLevel or 1) + 1] then formatRequiredIngredients(RecipeConfig.RestaurantTiers[(profile.RestaurantLevel or 1) + 1].RequiredIngredients) else "",
 			CanUpgradeHQRequirements = canUpgHQ,
 			HQLockReason = hqLockReason,
 		},
@@ -2535,9 +2791,11 @@ local function buildClientPayload(player: Player): { [string]: any }
 		Sectors = sectorsSummary,
 		NextCrewCost = CrewService.GetNextHireCost(player),
 		MaxCrew = CrewService.GetMaxCrew(player),
+		ChefTier = CrewService.GetChefTier(player),
 		WaiterCount = CrewService.GetWaiterCount(player),
 		MaxWaiters = CrewService.MAX_WAITERS,
 		NextWaiterCost = CrewService.GetNextWaiterCost(player),
+		WaiterTier = CrewService.GetWaiterTier(player),
 		CourierCount = DeliveryRunnerService.GetCourierCount(player),
 		MaxCouriers = DeliveryRunnerService.MAX_COURIERS,
 		NextCourierCost = DeliveryRunnerService.GetNextCourierCost(player),
@@ -2558,6 +2816,9 @@ local function buildClientPayload(player: Player): { [string]: any }
 		GetawayCoupeCost = ScooterService.COUPE_COIN_COST,
 		HasVehicleArmor = profile.HasVehicleArmor == true,
 		VehiclePaint = profile.VehiclePaint or "Obsidian",
+		EngineStage = profile.EngineStage or 1,
+		UnderglowColor = profile.UnderglowColor or "None",
+		DriftSmokeColor = profile.DriftSmokeColor or "Classic",
 		GuardStance = BodyguardService.GetSquadStance(player),
 		VaultKeycards = tonumber(player:GetAttribute("VaultKeycards")) or 0,
 		RaiderCount = RaiderChefService.GetRaiderCount(player),
@@ -2642,6 +2903,111 @@ function RestaurantService.PickBestAvailableRecipe(player: Player): string?
 	return nil
 end
 
+local function updateStoveVisual3D(player: Player, slotNum: number, dishName: string?, duration: number?): ()
+	local _, _, hq = getBaseGeometry(player)
+	if not hq or not hq.PrimaryPart then
+		return
+	end
+	local nodeName = "LivingStoveDisplay_" .. tostring(slotNum)
+	local node = hq:FindFirstChild(nodeName)
+	if not node or not node:IsA("BasePart") then
+		local p = Instance.new("Part")
+		p.Name = nodeName
+		p.Size = Vector3.new(0.2, 0.2, 0.2)
+		p.Transparency = 1
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		local localOff = if slotNum == 1 then Vector3.new(-22.5, 7.6, -24.0) else Vector3.new(-11.5, 7.6, -24.0)
+		p.CFrame = hq.PrimaryPart.CFrame * CFrame.new(localOff)
+		p.Parent = hq
+
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "StoveGui"
+		bb.Size = UDim2.fromOffset(172, 38)
+		bb.MaxDistance = 54
+		bb.AlwaysOnTop = false
+		bb.Parent = p
+
+		local bg = Instance.new("Frame")
+		bg.Name = "Card"
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+		bg.BackgroundTransparency = 0.14
+		bg.Parent = bb
+		Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 6)
+		local st = Instance.new("UIStroke")
+		st.Name = "Border"
+		st.Color = Color3.fromRGB(186, 146, 68)
+		st.Thickness = 1.2
+		st.Parent = bg
+
+		local title = Instance.new("TextLabel")
+		title.Name = "DishLabel"
+		title.Position = UDim2.fromOffset(6, 2)
+		title.Size = UDim2.new(1, -12, 0, 18)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.Text = string.format("STOVE #%d  •  READY", slotNum)
+		title.TextSize = 10
+		title.TextTruncate = Enum.TextTruncate.AtEnd
+		title.TextColor3 = Color3.fromRGB(238, 232, 218)
+		title.Parent = bg
+
+		local barBg = Instance.new("Frame")
+		barBg.Name = "BarBg"
+		barBg.Position = UDim2.fromOffset(6, 23)
+		barBg.Size = UDim2.new(1, -12, 0, 9)
+		barBg.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+		barBg.ClipsDescendants = true
+		barBg.Parent = bg
+		Instance.new("UICorner", barBg).CornerRadius = UDim.new(0, 4)
+
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(255, 162, 52)
+		fill.BorderSizePixel = 0
+		fill.Parent = barBg
+		Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+
+		node = p
+	end
+
+	local bb = node:FindFirstChild("StoveGui")
+	local card = if bb then bb:FindFirstChild("Card") else nil
+	local lbl = if card then card:FindFirstChild("DishLabel") else nil
+	local barBg = if card then card:FindFirstChild("BarBg") else nil
+	local fill = if barBg then barBg:FindFirstChild("Fill") else nil
+	local border = if card then card:FindFirstChild("Border") else nil
+	if not (lbl and lbl:IsA("TextLabel") and fill and fill:IsA("Frame")) then
+		return
+	end
+
+	if dishName and duration and duration > 0 then
+		lbl.Text = string.format("🔥 %s", string.upper(dishName))
+		lbl.TextColor3 = Color3.fromRGB(255, 220, 112)
+		if border and border:IsA("UIStroke") then
+			border.Color = Color3.fromRGB(255, 148, 48)
+		end
+		fill.Size = UDim2.fromScale(0.05, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(255, 148, 48)
+		TweenService:Create(
+			fill,
+			TweenInfo.new(math.max(0.2, duration), Enum.EasingStyle.Linear),
+			{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(96, 232, 132) }
+		):Play()
+	else
+		lbl.Text = string.format("STOVE #%d  •  READY", slotNum)
+		lbl.TextColor3 = Color3.fromRGB(192, 214, 198)
+		if border and border:IsA("UIStroke") then
+			border.Color = Color3.fromRGB(108, 152, 118)
+		end
+		fill.Size = UDim2.fromScale(0, 1)
+	end
+end
+
 local function finishCookSlot(player: Player, slot: BaseService.BaseSlot?, slotNum: number, token: number, recipeId: string): ()
 	local activePlr = resolveActiveBaseMember(player, slot)
 	if not activePlr then
@@ -2674,6 +3040,7 @@ local function finishCookSlot(player: Player, slot: BaseService.BaseSlot?, slotN
 	if wasBoosted then
 		kitchen.MasterworkBonusCount += 1
 	end
+	updateStoveVisual3D(activePlr, slotNum, nil, nil)
 	if not kitchen.IsCooking and not kitchen.IsCooking2 then
 		setGrillCookingVisual(activePlr, false, nil)
 	end
@@ -2758,6 +3125,7 @@ function RestaurantService.CookRecipe(player: Player, recipeId: string): (boolea
 	end
 
 	setGrillCookingVisual(player, true, DISH_COLORS[recipeId])
+	updateStoveVisual3D(player, useSlot, recipe.DisplayName, duration)
 	local cat = getPrimaryCategoryForRecipe(recipeId)
 	local activeChef = if MonetizationService.HasPass(player, "MasterProChef")
 		then "Pro Chef"
@@ -2891,7 +3259,7 @@ function RestaurantService.ServeAllReadyDishes(player: Player): (boolean, string
 	local eventRepMult = if typeof(eventRepMultAttr) == "number" then eventRepMultAttr else 1.0
 	local passCoinsMult = MonetizationService.GetPayoutMultiplier(player)
 	local passRepMult = MonetizationService.GetRepMultiplier(player)
-	local waiterTipMult = CrewService.GetWaiterTipMultiplier(player) * (if PlayerDataService.HasBusiness(player, "DowntownLounge") then 1.15 else 1.0)
+	local waiterTipMult = CrewService.GetWaiterTipMultiplier(player) * CrewService.GetChefProfitMultiplier(player) * (if PlayerDataService.HasBusiness(player, "DowntownLounge") then 1.15 else 1.0)
 	local starMult = RestaurantService.GetRestaurantStarInfo(player).Multiplier or 1.0
 	local rankMult = SyndicateContractService.GetRankPayoutMultiplier(player) * PlayerDataService.GetPrestigeMultiplier(player)
 	local pricing = profile.MenuPricing or "Standard"
@@ -3128,7 +3496,7 @@ function RestaurantService.ServeWaitingCustomerOrder(player: Player, chefOverrid
 		local eventRepMult = if typeof(eventRepMultAttr) == "number" then eventRepMultAttr else 1.0
 		local passCoinsMult = MonetizationService.GetPayoutMultiplier(activePlr)
 		local passRepMult = MonetizationService.GetRepMultiplier(activePlr)
-		local waiterTipMult = CrewService.GetWaiterTipMultiplier(activePlr)
+		local waiterTipMult = CrewService.GetWaiterTipMultiplier(activePlr) * CrewService.GetChefProfitMultiplier(activePlr)
 		local starMult = RestaurantService.GetRestaurantStarInfo(activePlr).Multiplier or 1.0
 		local rankMult = SyndicateContractService.GetRankPayoutMultiplier(activePlr)
 
@@ -3172,25 +3540,70 @@ function RestaurantService.ServeWaitingCustomerOrder(player: Player, chefOverrid
 end
 
 function RestaurantService.TryUpgradeRestaurant(player: Player, bypassGold: boolean?): (boolean, string)
+	local bKey = getBaseKey(player)
+	if hqUpgradeLockByBase[bKey] then
+		return false, "Upgrade already in progress — please wait!"
+	end
+	hqUpgradeLockByBase[bKey] = true
+
 	local profile = PlayerDataService.GetProfile(player)
-	local nextTier = RecipeConfig.RestaurantTiers[profile.RestaurantLevel + 1]
+	local curRestLv = profile.RestaurantLevel or 1
+	local nextTier = RecipeConfig.RestaurantTiers[curRestLv + 1]
 	if not nextTier then
+		hqUpgradeLockByBase[bKey] = nil
 		return false, "Restaurant HQ is at Max Level 15!"
 	end
 
-	-- Enforce Food Sold & Player Level requirements on BOTH Gold AND Robux upgrades (prevents unfair Level-1 Robux skipping!)
+	-- Strict sequential progression: prevent skipping levels or re-buying an already-owned tier
+	if nextTier.PreviousLevel ~= curRestLv or curRestLv >= nextTier.Level then
+		hqUpgradeLockByBase[bKey] = nil
+		return false, "Invalid upgrade tier sequence!"
+	end
+
+	-- Server-authoritative validation: Player Level, Dishes Sold, Reputation & Warehouse Ingredients!
 	local reqOk, reqMsg = RestaurantService.CheckHQUpgradeRequirements(player)
 	if not reqOk then
+		hqUpgradeLockByBase[bKey] = nil
 		return false, reqMsg
 	end
 
+	-- Pre-check Gold BEFORE consuming warehouse ingredients so a failed purchase never eats stock!
+	if not bypassGold and (profile.Coins or 0) < nextTier.UpgradeCost then
+		hqUpgradeLockByBase[bKey] = nil
+		return false, string.format("Need %d Gold to upgrade Restaurant HQ!", nextTier.UpgradeCost)
+	end
+
+	local consumedIngredients = false
+	local reqIngs = nextTier.RequiredIngredients
+	if reqIngs and next(reqIngs) ~= nil then
+		if not WarehouseService.ConsumeIngredients(player, reqIngs) then
+			hqUpgradeLockByBase[bKey] = nil
+			return false, "Missing required Warehouse supplies: " .. formatRequiredIngredients(reqIngs)
+		end
+		consumedIngredients = true
+	end
+
 	if not bypassGold and not PlayerDataService.SpendCoins(player, nextTier.UpgradeCost) then
+		if consumedIngredients and reqIngs then
+			for ingId, qty in pairs(reqIngs) do
+				WarehouseService.AddIngredient(player, ingId, qty)
+			end
+		end
+		hqUpgradeLockByBase[bKey] = nil
 		return false, string.format("Need %d Gold to upgrade Restaurant HQ!", nextTier.UpgradeCost)
 	end
 
 	PlayerDataService.SetRestaurantLevel(player, nextTier.Level)
 	syncRestaurantVisuals(player)
+	-- Immediately invite a guest into the newly unlocked seating capacity if space opened up!
+	task.defer(function()
+		if isRunning and player.Parent then
+			spawnSingleCityCustomer(player, 188)
+		end
+	end)
 	pushStateToBase(player)
+	hqUpgradeLockByBase[bKey] = nil
+
 	local newExp = RestaurantExpansionConfig.GetTierSpec(nextTier.Level)
 	return true, string.format(
 		"Expanded Restaurant HQ & %s to Lv.%d (%dF • %d Max Customers)!",
@@ -3630,6 +4043,16 @@ local function setupRemotes(): ()
 				ok, msg = ScooterService.BuyVehicleArmor(player)
 			elseif action == "SetVehiclePaint" and typeof(arg) == "string" then
 				ok, msg = ScooterService.SetVehiclePaint(player, arg)
+			elseif action == "UpgradeEngineStage" then
+				ok, msg = ScooterService.UpgradeEngineStage(player)
+			elseif action == "SetUnderglowColor" and typeof(arg) == "string" then
+				ok, msg = ScooterService.SetUnderglowColor(player, arg)
+			elseif action == "SetDriftSmokeColor" and typeof(arg) == "string" then
+				ok, msg = ScooterService.SetDriftSmokeColor(player, arg)
+			elseif action == "UpgradeChefMastery" then
+				ok, msg = CrewService.TryUpgradeChefMastery(player)
+			elseif action == "UpgradeWaiterMastery" then
+				ok, msg = CrewService.TryUpgradeWaiterMastery(player)
 			elseif action == "ClaimDailyVault" then
 				ok, msg = PrestigeVaultService.ClaimDailyVault(player)
 			elseif action == "TriggerGodfatherPrestige" then
@@ -3997,6 +4420,9 @@ function RestaurantService.Start(): ()
 	end)
 
 	unsubProfile = PlayerDataService.OnProfileChanged(function(player)
+		if BaseService.GetPlayerBaseSlot(player) then
+			spawnWaitStaffForPlayer(player, false)
+		end
 		RestaurantService.PushStateToClient(player)
 	end)
 
@@ -4081,12 +4507,11 @@ function RestaurantService.Start(): ()
 				end
 				for i = #list, 1, -1 do
 					local wc = list[i]
-					if not wc.Model.Parent then
-						wc.PatienceActive = false
-						if wc.Order and not wc.IsServed then
-							wc.Order.Cancelled = true
-						end
-						table.remove(list, i)
+					local fellVoid = (wc.Root and wc.Root.Parent and wc.Root.Position.Y < -20)
+					local stuckApproaching = (wc.Phase == "Approaching" and wc.SpawnedAt > 0 and (now - wc.SpawnedAt) > 48)
+					local stuckLeaving = (wc.Phase == "Leaving" and wc.SpawnedAt > 0 and (now - wc.SpawnedAt) > 115)
+					if not wc.Model.Parent or wc.Humanoid.Health <= 0 or fellVoid or stuckApproaching or stuckLeaving then
+						cleanupCustomerRecord(bKey, wc, true)
 					elseif wc.Phase == "SeatedWaiting" and wc.PatienceActive and not wc.IsServed and not wc.IsExpired then
 						local rem = wc.PatienceExpiresAt - now
 						if rem <= 0 then
@@ -4123,6 +4548,10 @@ function RestaurantService.Start(): ()
 			for _, slot in ipairs(BaseService.GetSlotOrder()) do
 				local lead = BaseService.GetBaseLeadPlayer(slot)
 				if lead then
+					-- Self-healing watchdog: keep all hired Chefs & Waiters visibly active and healthy!
+					CrewService.EnsureCrewVisualsForSlot(slot, false)
+					spawnWaitStaffForPlayer(lead, false)
+
 					local wList = activeWalkingCustomers[slot]
 					local curCount = if wList then #wList else 0
 					local maxGuests = getMaxCustomersForHQ(lead)
@@ -4145,8 +4574,8 @@ function RestaurantService.Start(): ()
 					end
 					local urgent = findMostUrgentWaitingCustomer(lead, false)
 					if urgent then
-						local hasChef = CrewService.GetCrewCount(lead) > 0
-						local hasWaiter = CrewService.GetWaiterCount(lead) > 0
+						local hasChef = CrewService.GetSlotCrewCount(slot) > 0
+						local hasWaiter = CrewService.GetSlotWaiterCount(slot) > 0
 						local hasProChef = false
 						for _, m in ipairs(BaseService.GetBasePlayers(slot)) do
 							if MonetizationService.HasPass(m, "MasterProChef") then

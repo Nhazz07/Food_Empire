@@ -182,7 +182,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 32,
 		Pellets = 1,
 		Range = 95,
-		Cooldown = 0.34,
+		Cooldown = 0.22,
 		AutoFire = false,
 		Spread = 0.012,
 		AmmoType = "Pistol9mm",
@@ -212,7 +212,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 54,
 		Pellets = 1,
 		Range = 115,
-		Cooldown = 0.48,
+		Cooldown = 0.34,
 		AutoFire = false,
 		Spread = 0.010,
 		AmmoType = "Pistol9mm",
@@ -242,7 +242,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 24,
 		Pellets = 4,
 		Range = 62,
-		Cooldown = 0.85,
+		Cooldown = 0.72,
 		AutoFire = false,
 		Spread = 0.072,
 		AmmoType = "Shotgun12G",
@@ -272,7 +272,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 26,
 		Pellets = 5,
 		Range = 68,
-		Cooldown = 0.62,
+		Cooldown = 0.46,
 		AutoFire = false,
 		Spread = 0.068,
 		AmmoType = "Shotgun12G",
@@ -302,7 +302,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 22,
 		Pellets = 1,
 		Range = 104,
-		Cooldown = 0.16,
+		Cooldown = 0.11,
 		AutoFire = true,
 		Spread = 0.022,
 		AmmoType = "SMG45",
@@ -332,7 +332,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 34,
 		Pellets = 1,
 		Range = 138,
-		Cooldown = 0.20,
+		Cooldown = 0.14,
 		AutoFire = true,
 		Spread = 0.015,
 		AmmoType = "Rifle556",
@@ -362,7 +362,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 118,
 		Pellets = 1,
 		Range = 210,
-		Cooldown = 1.15,
+		Cooldown = 1.00,
 		AutoFire = false,
 		Spread = 0.003,
 		AmmoType = "Sniper308",
@@ -392,7 +392,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 46,
 		Pellets = 1,
 		Range = 118,
-		Cooldown = 0.30,
+		Cooldown = 0.20,
 		AutoFire = false,
 		Spread = 0.008,
 		AmmoType = "Pistol9mm",
@@ -422,7 +422,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 39,
 		Pellets = 1,
 		Range = 148,
-		Cooldown = 0.18,
+		Cooldown = 0.13,
 		AutoFire = true,
 		Spread = 0.011,
 		AmmoType = "Rifle556",
@@ -514,7 +514,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 38,
 		Pellets = 1,
 		Range = 132,
-		Cooldown = 0.12,
+		Cooldown = 0.10,
 		AutoFire = true,
 		Spread = 0.017,
 		AmmoType = "SMG45",
@@ -544,7 +544,7 @@ WeaponConfig.WEAPONS = {
 		Damage = 168,
 		Pellets = 1,
 		Range = 235,
-		Cooldown = 0.92,
+		Cooldown = 0.78,
 		AutoFire = false,
 		Spread = 0.002,
 		AmmoType = "Sniper308",
@@ -664,6 +664,28 @@ WeaponConfig.MASTERY_TIERS = {
 		BonusLabel = "-20% Reload, +12% DMG",
 	},
 } :: { [string]: MasteryTierSpec }
+
+-- ===== Fire-rate (single source of truth for CLIENT + SERVER) =====
+-- Minimum seconds between shots = weapon.Cooldown * mastery multiplier.
+-- Per-weapon overrides (optional fields on the weapon spec):
+--   FireIntervalMult  : scales the weapon's cooldown (e.g. 0.9 = 10% faster)
+--   FireTolerance     : fraction of the interval the SERVER enforces (jitter allowance)
+WeaponConfig.DEFAULT_FIRE_TOLERANCE = 0.80 -- server accepts a shot if (now-last) >= interval * tolerance
+WeaponConfig.MIN_FIRE_MULT = 0.80 -- fastest mastery multiplier (matches Gold tier)
+
+function WeaponConfig.GetFireInterval(weaponId: string, masteryMult: number?): number
+	local spec: any = WeaponConfig.WEAPONS[weaponId]
+	local base = if spec and typeof(spec.Cooldown) == "number" then spec.Cooldown else 0.35
+	local perWeapon = if spec and typeof(spec.FireIntervalMult) == "number" then spec.FireIntervalMult else 1.0
+	local mastery = math.clamp(masteryMult or 1.0, WeaponConfig.MIN_FIRE_MULT, 1.0)
+	return math.max(0.05, base * perWeapon * mastery)
+end
+
+function WeaponConfig.GetServerFireGate(weaponId: string, masteryMult: number?): number
+	local spec: any = WeaponConfig.WEAPONS[weaponId]
+	local tol = if spec and typeof(spec.FireTolerance) == "number" then spec.FireTolerance else WeaponConfig.DEFAULT_FIRE_TOLERANCE
+	return WeaponConfig.GetFireInterval(weaponId, masteryMult) * math.clamp(tol, 0.5, 1.0)
+end
 
 function WeaponConfig.GetHighestUnlockedMastery(kills: number): MasterySkinId
 	if kills >= 15 then

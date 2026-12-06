@@ -939,8 +939,10 @@ function HUDController.Init(
 		collapseOrdersBtn.Text = if ordersCollapsed then "+" else "−"
 	end)
 
-	-- Also allow collapsing Shipments cleanly
-	local shipCollapsed = false
+	-- Start Shipments compactly collapsed to keep early-game HUD clean (1-click "+" to expand anytime!)
+	local shipCollapsed = true
+	shipGrid.Visible = false
+	terrPanel.Size = UDim2.fromOffset(220, 26)
 	local collapseShipBtn = Instance.new("TextButton")
 	collapseShipBtn.Name = "CollapseBtn"
 	collapseShipBtn.AnchorPoint = Vector2.new(1, 0)
@@ -948,7 +950,7 @@ function HUDController.Init(
 	collapseShipBtn.Size = UDim2.fromOffset(20, 18)
 	collapseShipBtn.BackgroundColor3 = C_INNER
 	collapseShipBtn.Font = FONT_TITLE
-	collapseShipBtn.Text = "−"
+	collapseShipBtn.Text = "+"
 	collapseShipBtn.TextSize = 12
 	collapseShipBtn.TextColor3 = C_ASH
 	collapseShipBtn.Parent = terrPanel
@@ -1434,7 +1436,7 @@ function HUDController.Init(
 	hintStrip.BackgroundColor3 = C_OBS_DEEP
 	hintStrip.BackgroundTransparency = 0.14
 	hintStrip.Font = FONT_BODY
-	hintStrip.Text = "[1-5] Equip  •  [Shift] Sprint  •  [Ctrl] Slide/Crouch  •  [Q] Dash  •  [2x Space] Air Jump"
+	hintStrip.Text = "[1-5] Equip  •  [Shift] Sprint  •  [Ctrl] Slide/Crouch  •  [Q] Dash  •  [Space] Jump"
 	hintStrip.TextSize = 9
 	hintStrip.TextColor3 = Color3.fromRGB(194, 198, 208)
 	hintStrip.Parent = gui
@@ -2574,6 +2576,138 @@ function HUDController.Update(state: { [string]: any }): ()
 	end
 	if recallBtnRef then
 		recallBtnRef.BackgroundTransparency = if showSquad then 0.04 else 0.22
+	end
+
+	-- Option 4: Live Top Mafia Raid Status Banner Bar (auto-appears on Warning / Active Raid, hides cleanly when Idle!)
+	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local mainGui = if pg then pg:FindFirstChild("FoodEmpireHUD") else nil
+	if mainGui and mainGui:IsA("ScreenGui") then
+		local raidBar = mainGui:FindFirstChild("MafiaRaidStatusBar")
+		local raidState = state.NightRaid
+		local rPhase = if typeof(raidState) == "table" then tostring(raidState.Phase or "Idle") else "Idle"
+		local showRaid = (rPhase == "Warning" or rPhase == "Active")
+		if showRaid and not raidBar then
+			local bar = Instance.new("Frame")
+			bar.Name = "MafiaRaidStatusBar"
+			bar.AnchorPoint = Vector2.new(0.5, 0)
+			bar.Position = UDim2.new(0.5, 0, 0, 102)
+			bar.Size = UDim2.fromOffset(424, 44)
+			bar.BackgroundColor3 = Color3.fromRGB(22, 12, 16)
+			bar.BackgroundTransparency = 0.08
+			bar.ZIndex = 24
+			bar.Parent = mainGui
+			Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 8)
+			local st = Instance.new("UIStroke")
+			st.Name = "Border"
+			st.Color = Color3.fromRGB(228, 52, 62)
+			st.Thickness = 1.6
+			st.Parent = bar
+
+			local title = Instance.new("TextLabel")
+			title.Name = "TitleLabel"
+			title.Position = UDim2.fromOffset(10, 3)
+			title.Size = UDim2.new(1, -20, 0, 20)
+			title.BackgroundTransparency = 1
+			title.Font = Enum.Font.GothamBlack
+			title.TextSize = 12
+			title.TextColor3 = Color3.fromRGB(255, 224, 152)
+			title.Parent = bar
+
+			local track = Instance.new("Frame")
+			track.Name = "Track"
+			track.Position = UDim2.fromOffset(10, 26)
+			track.Size = UDim2.new(1, -20, 0, 10)
+			track.BackgroundColor3 = Color3.fromRGB(36, 22, 26)
+			track.ClipsDescendants = true
+			track.Parent = bar
+			Instance.new("UICorner", track).CornerRadius = UDim.new(0, 4)
+
+			local fill = Instance.new("Frame")
+			fill.Name = "Fill"
+			fill.Size = UDim2.fromScale(1, 1)
+			fill.BackgroundColor3 = Color3.fromRGB(228, 46, 56)
+			fill.BorderSizePixel = 0
+			fill.Parent = track
+			Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
+			raidBar = bar
+		end
+		if raidBar and raidBar:IsA("Frame") then
+			raidBar.Visible = showRaid
+			if showRaid and typeof(raidState) == "table" then
+				local title = raidBar:FindFirstChild("TitleLabel")
+				local track = raidBar:FindFirstChild("Track")
+				local fill = if track then track:FindFirstChild("Fill") else nil
+				local border = raidBar:FindFirstChild("Border")
+				local grp = string.upper(tostring(raidState.GroupName or "MAFIA RAID"))
+				local remSec = tonumber(raidState.TimeRemaining) or 0
+				if rPhase == "Warning" then
+					if title and title:IsA("TextLabel") then
+						title.Text = string.format("⚠️ INCOMING %s  •  ARRIVING IN %ds  •  DEFEND YOUR BASE!", grp, remSec)
+						title.TextColor3 = Color3.fromRGB(255, 212, 88)
+					end
+					if border and border:IsA("UIStroke") then
+						border.Color = Color3.fromRGB(246, 184, 52)
+					end
+					if fill and fill:IsA("Frame") then
+						fill.Size = UDim2.fromScale(math.clamp(remSec / 12, 0.04, 1), 1)
+						fill.BackgroundColor3 = Color3.fromRGB(246, 184, 52)
+					end
+				else
+					local alive = tonumber(raidState.AliveCount) or 0
+					local total = math.max(1, tonumber(raidState.TotalCount) or 1)
+					local breach = tonumber(raidState.BreachProgress) or 0
+					if title and title:IsA("TextLabel") then
+						title.Text = string.format("⚔️ %s  •  %d/%d RAIDERS LEFT  •  BREACH %d%%  •  %ds", grp, alive, total, breach, remSec)
+						title.TextColor3 = Color3.fromRGB(255, 224, 196)
+					end
+					if border and border:IsA("UIStroke") then
+						border.Color = Color3.fromRGB(228, 48, 58)
+					end
+					if fill and fill:IsA("Frame") then
+						fill.Size = UDim2.fromScale(math.clamp(alive / total, 0.04, 1), 1)
+						fill.BackgroundColor3 = Color3.fromRGB(228, 46, 56)
+					end
+				end
+			end
+		end
+
+		-- Option 4b: Crisp Red Damage Edge Flash whenever the player takes damage!
+		if not mainGui:GetAttribute("DamageVignetteHooked") then
+			mainGui:SetAttribute("DamageVignetteHooked", true)
+			local vig = Instance.new("Frame")
+			vig.Name = "DamageEdgeFlash"
+			vig.Size = UDim2.fromScale(1, 1)
+			vig.BackgroundColor3 = Color3.fromRGB(218, 28, 38)
+			vig.BackgroundTransparency = 1
+			vig.ZIndex = 30
+			vig.Active = false
+			vig.Parent = mainGui
+			local vStroke = Instance.new("UIStroke")
+			vStroke.Color = Color3.fromRGB(238, 36, 48)
+			vStroke.Thickness = 14
+			vStroke.Transparency = 1
+			vStroke.Parent = vig
+
+			local function hookCharDmg(ch: Model)
+				local h = ch:WaitForChild("Humanoid", 8)
+				if not h or not h:IsA("Humanoid") then return end
+				local lastHp = h.Health
+				h.HealthChanged:Connect(function(newHp: number)
+					if newHp < lastHp - 1.5 then
+						local ts = game:GetService("TweenService")
+						vig.BackgroundTransparency = 0.84
+						vStroke.Transparency = 0.28
+						ts:Create(vig, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+						ts:Create(vStroke, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 1 }):Play()
+					end
+					lastHp = newHp
+				end)
+			end
+			if Players.LocalPlayer.Character then
+				task.spawn(hookCharDmg, Players.LocalPlayer.Character)
+			end
+			Players.LocalPlayer.CharacterAdded:Connect(hookCharDmg)
+		end
 	end
 end
 

@@ -1955,13 +1955,25 @@ local function renderUpgrades(state: { [string]: any }): ()
 		local curFloors = if typeof(expInfo) == "table" then (tonumber(expInfo.Floors) or 1) else 1
 		local curCust = if typeof(expInfo) == "table" then (tonumber(expInfo.MaxCustomers) or 4) else 4
 		local nextCust = if typeof(expInfo) == "table" and typeof(expInfo.NextMaxCustomers) == "number" then expInfo.NextMaxCustomers else (curCust + 2)
+		local reqRepNext = if typeof(expInfo) == "table" and typeof(expInfo.NextHQReqRep) == "number" then expInfo.NextHQReqRep else (if nextTier then (nextTier.RequiredReputation or 0) else 0)
+		local reqIngText = if typeof(expInfo) == "table" and typeof(expInfo.NextHQReqIngredientsText) == "string" then expInfo.NextHQReqIngredientsText else ""
+		local reqSummaryLine = ""
+		if nextTier then
+			reqSummaryLine = string.format(
+				"REQ: Lv.%d • %d Food • %d Rep%s",
+				nextTier.RequiredPlayerLevel or 1,
+				nextTier.RequiredDishesServed or 0,
+				reqRepNext,
+				if reqIngText ~= "" then (" • " .. reqIngText) else ""
+			)
+		end
 		hqDesc.Text = if nextTier and typeof(expInfo) == "table" and typeof(expInfo.NextSummary) == "string" and expInfo.NextSummary ~= ""
 			then string.format(
-				"Now: %s + %s (%dF • %d Max Customers).\nNEXT LV.%d (%d Customers): %s",
+				"Now: %s (%dF • %d Customers) | %s\nNEXT LV.%d (%d Customers): %s",
 				expName,
-				frontWoodName,
 				curFloors,
 				curCust,
+				reqSummaryLine,
 				nextTier.Level,
 				nextCust,
 				expInfo.NextSummary
@@ -1978,7 +1990,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 		if nextTier then
 			local rPrice = MonetizationConfig.GetHQUpgradeRobuxPrice(nextTier.Level)
 			local goldLabel = if not canUpgReq
-				then string.format("LOCKED (%d/%d FOOD)", math.min(curFoodSold, reqFoodSold), reqFoodSold)
+				then "REQUIREMENTS LOCKED"
 				else string.format("UPG %sG", formatCommaInt(nextTier.UpgradeCost))
 			local goldBg = if canUpgReq and curCoins >= nextTier.UpgradeCost then C_OXBLOOD else C_DISABLED
 			local gBtn = makeBtn(hqCard, goldLabel, goldBg, UDim2.new(1, -162, 0, 14), UDim2.fromOffset(150, 38), function()
@@ -2053,6 +2065,83 @@ local function renderUpgrades(state: { [string]: any }): ()
 		function() if nextWaiterCost and dispatchAction then dispatchAction("HireWaiter", nil) end end,
 		if nextWaiterCost then dualOpts.HireWaiter.RobuxPrice else nil,
 		if nextWaiterCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "HireWaiter" }) end end else nil
+	)
+
+	-- Option 1: Staff Mastery Upgrades (Chefs & Waiters Lv.1 -> Lv.5)
+	local chefTier = tonumber(state.ChefTier) or 1
+	local chefTitles = { "LINE COOK", "SOUS CHEF", "HEAD CHEF", "EXECUTIVE CHEF", "MICHELIN MASTER" }
+	local chefCosts = { [2] = 2500, [3] = 6500, [4] = 14000, [5] = 28000 }
+	local nextChefCost = chefCosts[chefTier + 1]
+	addUpgradeRow(
+		"CHM",
+		string.format("CHEF MASTERY  |  LV.%d %s", chefTier, chefTitles[chefTier] or "LINE COOK"),
+		"Promote your Chefs for up to +68% cook speed, +70% dish profit, and Golden Michelin Toque + Sparkle Aura at Lv.5!",
+		if nextChefCost then string.format("UPGRADE %sG", formatCommaInt(nextChefCost)) else "MAX MICHELIN",
+		if nextChefCost then C_GOLD else C_DISABLED,
+		function() if nextChefCost and dispatchAction then dispatchAction("UpgradeChefMastery", nil) end end
+	)
+
+	local waiterTier = tonumber(state.WaiterTier) or 1
+	local waiterTitles = { "DINING WAITER", "SENIOR WAITER", "MAITRE D'", "CHIEF SOMMELIER", "GRAND STEWARD" }
+	local waiterCosts = { [2] = 2200, [3] = 5800, [4] = 12500, [5] = 25000 }
+	local nextWtrTierCost = waiterCosts[waiterTier + 1]
+	addUpgradeRow(
+		"WTM",
+		string.format("WAITER MASTERY  |  LV.%d %s", waiterTier, waiterTitles[waiterTier] or "DINING WAITER"),
+		"Promote Waiters for up to 50 walk speed, +70% tip multiplier, and Grand Steward Gold Aura at Lv.5!",
+		if nextWtrTierCost then string.format("UPGRADE %sG", formatCommaInt(nextWtrTierCost)) else "MAX STEWARD",
+		if nextWtrTierCost then C_GOLD else C_DISABLED,
+		function() if nextWtrTierCost and dispatchAction then dispatchAction("UpgradeWaiterMastery", nil) end end
+	)
+
+	-- Option 2: Superbike & Fleet Garage Tuning (Engine Stages, Neon Underglow & Custom Drift Smoke!)
+	local engStage = tonumber(state.EngineStage) or 1
+	local engLabels = { "STAGE 1 STOCK", "STAGE 2 SPORT ECU", "STAGE 3 RACE SUPERBIKE" }
+	local engCosts = { [2] = 4500, [3] = 11000 }
+	local nextEngCost = engCosts[engStage + 1]
+	addUpgradeRow(
+		"ENG",
+		string.format("SUPERBIKE ENGINE  |  %s", engLabels[engStage] or "STAGE 1"),
+		"Upgrade ECU & Race Exhaust for +8/+16 Top Speed and +10/+20 Nitro Overdrive speed!",
+		if nextEngCost then string.format("TUNE %sG", formatCommaInt(nextEngCost)) else "MAX STAGE 3",
+		if nextEngCost then C_OXBLOOD else C_DISABLED,
+		function() if nextEngCost and dispatchAction then dispatchAction("UpgradeEngineStage", nil) end end
+	)
+
+	local curGlow = tostring(state.UnderglowColor or "None")
+	local glowCycle = { "Crimson", "Cyan", "Gold", "Violet", "Emerald", "None" }
+	local nextGlow = glowCycle[1]
+	for idx, gId in ipairs(glowCycle) do
+		if gId == curGlow then
+			nextGlow = glowCycle[(idx % #glowCycle) + 1]
+			break
+		end
+	end
+	addUpgradeRow(
+		"GLW",
+		string.format("NEON UNDERGLOW  |  %s", string.upper(curGlow)),
+		"Install glowing neon underbody light bar beneath your Superbike for night cruising (1,200G per color; Off is free).",
+		if nextGlow == "None" then "TURN OFF" else string.format("%s 1.2K", string.upper(nextGlow)),
+		C_OWNED,
+		function() if dispatchAction then dispatchAction("SetUnderglowColor", nextGlow) end end
+	)
+
+	local curSmoke = tostring(state.DriftSmokeColor or "Classic")
+	local smokeCycle = { "Crimson", "NeonBlue", "Gold", "ToxicGreen", "Classic" }
+	local nextSmoke = smokeCycle[1]
+	for idx, sId in ipairs(smokeCycle) do
+		if sId == curSmoke then
+			nextSmoke = smokeCycle[(idx % #smokeCycle) + 1]
+			break
+		end
+	end
+	addUpgradeRow(
+		"SMK",
+		string.format("DRIFT TIRE SMOKE  |  %s", string.upper(curSmoke)),
+		"Customize your rear racing slick drift smoke color when carving corners with [LeftControl] (900G per color).",
+		if nextSmoke == "Classic" then "CLASSIC" else string.format("%s 900G", string.upper(nextSmoke)),
+		C_OWNED,
+		function() if dispatchAction then dispatchAction("SetDriftSmokeColor", nextSmoke) end end
 	)
 
 	local courierCount = state.CourierCount or 0
@@ -5504,7 +5593,7 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 		end
 		local hcSig = table.concat(hcParts, ";")
 		return string.format(
-			"%s|U:%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d",
+			"%s|U:%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d|%d|%d|%d|%s|%s",
 			base,
 			currentEmpireSubTab,
 			currentSecuritySubView,
@@ -5522,7 +5611,12 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 			tostring(bg.Stance or ""),
 			selectedGuardSlot,
 			hcSig,
-			tonumber(prof.TotalDishesServed) or 0
+			tonumber(prof.TotalDishesServed) or 0,
+			tonumber(state.ChefTier) or 1,
+			tonumber(state.WaiterTier) or 1,
+			tonumber(state.EngineStage) or 1,
+			tostring(state.UnderglowColor or "None"),
+			tostring(state.DriftSmokeColor or "Classic")
 		)
 	end
 end

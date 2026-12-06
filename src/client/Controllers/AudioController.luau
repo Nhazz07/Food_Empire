@@ -501,6 +501,39 @@ local POOL_SPECS: { [string]: PoolSpec } = {
 		LowGain = 1.5,
 		HighGain = 1.0,
 	},
+	-- Natural Athletic Dash Layers (warm low-mid cloth/air rush + subtle grounded sneaker push-off!)
+	DashAirWhoosh = {
+		SoundId = KNIFE_WHOOSH_URL,
+		PoolSize = 4,
+		BaseVolume = 0.56,
+		BaseSpeed = 0.74,
+		StartOffset = 0.01,
+		PitchJitter = 0.06,
+		LowGain = 4.0,
+		MidGain = 1.2,
+		HighGain = -6.0,
+	},
+	DashAirTail = {
+		SoundId = NINJA_WHOOSH_URL,
+		PoolSize = 4,
+		BaseVolume = 0.24,
+		BaseSpeed = 0.78,
+		StartOffset = 0.02,
+		PitchJitter = 0.06,
+		LowGain = 3.2,
+		MidGain = 0.5,
+		HighGain = -8.0,
+	},
+	DashFootPush = {
+		SoundId = SLIDE_GRAVEL_URL,
+		PoolSize = 3,
+		BaseVolume = 0.24,
+		BaseSpeed = 1.55,
+		StartOffset = 0.05,
+		PitchJitter = 0.08,
+		LowGain = 2.0,
+		HighGain = -4.5,
+	},
 	-- 3-Stage Tactical Reload, Equip & Kevlar Armor Foley Pools
 	MagOutRifle = {
 		SoundId = MAG_OUT_RIFLE_URL,
@@ -1144,9 +1177,44 @@ function AudioController.PlayBodyguardArrivalSFX(): ()
 	playTone(PING_URL, 0.52, 2.00, 0.58)
 end
 
--- Clean Character Movement SFX (wind/whoosh layers removed from running, sliding, jumping & vaulting per user request)
-function AudioController.PlayMovementDash(): ()
-	playTone(SNAP_URL, 0.22, 1.18, 0)
+-- Clean Character Movement SFX (natural athletic dash, gritty slide; jump/fall/run wind silent)
+function AudioController.PlayMovementDash(isGrounded: boolean?): ()
+	-- 1. Warm, natural low-mid rushing air & cloth dodge whoosh
+	playPooled("DashAirWhoosh", 1.0, 1.0)
+	-- 2. Soft low-passed Doppler air tail 25ms later for realistic movement decay
+	task.delay(0.025, function()
+		playPooled("DashAirTail", 0.95, 0.96)
+	end)
+	-- 3. Subtle brief sneaker/turf push-off burst ONLY when dashing off the ground
+	if isGrounded ~= false then
+		local entry = pools["DashFootPush"]
+		if not entry then
+			buildPool("DashFootPush")
+			entry = pools["DashFootPush"]
+		end
+		if entry and #entry.Sounds > 0 then
+			entry.Cursor = (entry.Cursor % #entry.Sounds) + 1
+			local s = entry.Sounds[entry.Cursor]
+			local jitter = 1 + (math.random() * 2 - 1) * entry.PitchJitter
+			s.Volume = entry.BaseVolume
+			s.PlaybackSpeed = entry.BaseSpeed * jitter
+			s.TimePosition = entry.StartOffset
+			s:Play()
+			-- Smooth 110ms fade-out so it feels like a crisp shoe push-off, not a long gravel slide
+			task.delay(0.06, function()
+				for step = 1, 4 do
+					if not s.Parent or not s.Playing then
+						break
+					end
+					s.Volume = entry.BaseVolume * (1 - step / 4)
+					task.wait(0.015)
+				end
+				if s.Parent and s.Playing then
+					s:Stop()
+				end
+			end)
+		end
+	end
 end
 
 function AudioController.PlayMovementSlide(): ()
@@ -1165,9 +1233,8 @@ function AudioController.PlayMovementVault(): ()
 	-- Jump/vault sound effect disabled per user request
 end
 
-function AudioController.PlayMovementLand(impactNorm: number): ()
-	local s = math.clamp(impactNorm, 0.15, 1.0)
-	playTone(HIT_URL, 0.15 + 0.25 * s, 0.74 - 0.18 * s, 0)
+function AudioController.PlayMovementLand(_impactNorm: number): ()
+	-- Jump/landing thud sound (hit.wav) disabled per user request so jumping is completely silent!
 end
 
 -- =========================================================================

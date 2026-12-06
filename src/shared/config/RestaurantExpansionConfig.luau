@@ -479,6 +479,97 @@ end
 
 RestaurantExpansionConfig.FRONT_PAVILION_SPOTS = frontPavilionSpots
 
+-- Centralized Starter & Core Base Dining Spots (Single Source of Truth — NO hardcoded seat lists in services!)
+-- Progressive unlocks:
+--   Lv.1: Starter indoor tables 1 & 2 (4 seats -> strictly matches Lv.1 starter capacity!)
+--   Lv.2: Additional indoor tables 3 & 4 (+4) + Front Bistro Terrace (+2) + East Wing (+6) + Front Pavilion (+8)
+--   Lv.3: Front Pergola Patio (+4) + 2nd Floor Gallery (+8)
+--   Lv.4: Back Pergola Patio (+4) + 2nd Floor Lounges (+6)
+--   Lv.5: Indoor VIP Private Booth (+2, or earlier via VIP Booths upgrade) + East Banquet (+6) + Wood Verandas (+12)
+local starterSpots: { ExpansionDiningSpot } = {
+	-- LEVEL 1: Starter Indoor Dining Hall (4 starter seats)
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 7.35), SeatOffset = Vector3.new(18.0, 2.95, 9.25), WaiterOffset = Vector3.new(13.2, 3.6, 6.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 4.65), SeatOffset = Vector3.new(18.0, 2.95, 2.75), WaiterOffset = Vector3.new(13.2, 3.6, 5.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -8.65), SeatOffset = Vector3.new(18.0, 2.95, -6.75), WaiterOffset = Vector3.new(13.2, 3.6, -9.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -11.35), SeatOffset = Vector3.new(18.0, 2.95, -13.25), WaiterOffset = Vector3.new(13.2, 3.6, -10.8), IsVIP = false },
+
+	-- LEVEL 2: Additional Indoor Tables & Front Bistro Terrace (+6 seats)
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -20.65), SeatOffset = Vector3.new(18.0, 2.95, -18.75), WaiterOffset = Vector3.new(13.2, 3.6, -21.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -23.35), SeatOffset = Vector3.new(18.0, 2.95, -25.25), WaiterOffset = Vector3.new(13.2, 3.6, -22.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 7.35), SeatOffset = Vector3.new(-22.0, 2.95, 9.25), WaiterOffset = Vector3.new(-17.0, 3.6, 6.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 4.65), SeatOffset = Vector3.new(-22.0, 2.95, 2.75), WaiterOffset = Vector3.new(-17.0, 3.6, 5.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-32.5, 3.92, 28.0), PlateOffset = Vector3.new(-31.2, 3.92, 28.0), SeatOffset = Vector3.new(-29.2, 2.85, 28.0), WaiterOffset = Vector3.new(-26.0, 3.6, 26.5), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(33.0, 3.92, 28.0), PlateOffset = Vector3.new(31.7, 3.92, 28.0), SeatOffset = Vector3.new(29.7, 2.85, 28.0), WaiterOffset = Vector3.new(26.5, 3.6, 26.5), IsVIP = false },
+
+	-- LEVEL 3: Front Pergola Patio Row (+4 seats)
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-69.0, 3.72, 43.0), PlateOffset = Vector3.new(-69.0, 3.72, 44.35), SeatOffset = Vector3.new(-69.0, 2.68, 46.5), WaiterOffset = Vector3.new(-63.5, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-47.0, 3.72, 43.0), PlateOffset = Vector3.new(-47.0, 3.72, 44.35), SeatOffset = Vector3.new(-47.0, 2.68, 46.5), WaiterOffset = Vector3.new(-41.8, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(47.0, 3.72, 43.0), PlateOffset = Vector3.new(47.0, 3.72, 44.35), SeatOffset = Vector3.new(47.0, 2.68, 46.5), WaiterOffset = Vector3.new(41.8, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(69.0, 3.72, 43.0), PlateOffset = Vector3.new(69.0, 3.72, 44.35), SeatOffset = Vector3.new(69.0, 2.68, 46.5), WaiterOffset = Vector3.new(63.5, 3.6, 44.5), IsVIP = false },
+
+	-- LEVEL 4: Back Pergola Patio Row (+4 seats)
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-69.0, 3.72, 62.0), PlateOffset = Vector3.new(-69.0, 3.72, 63.35), SeatOffset = Vector3.new(-69.0, 2.68, 65.5), WaiterOffset = Vector3.new(-63.5, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-47.0, 3.72, 62.0), PlateOffset = Vector3.new(-47.0, 3.72, 63.35), SeatOffset = Vector3.new(-47.0, 2.68, 65.5), WaiterOffset = Vector3.new(-41.8, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(47.0, 3.72, 62.0), PlateOffset = Vector3.new(47.0, 3.72, 63.35), SeatOffset = Vector3.new(47.0, 2.68, 65.5), WaiterOffset = Vector3.new(41.8, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(69.0, 3.72, 62.0), PlateOffset = Vector3.new(69.0, 3.72, 63.35), SeatOffset = Vector3.new(69.0, 2.68, 65.5), WaiterOffset = Vector3.new(63.5, 3.6, 63.5), IsVIP = false },
+
+	-- LEVEL 5 (or VIP Booths upgrade): Indoor VIP Private Booth (+2 VIP seats)
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -7.85), SeatOffset = Vector3.new(-25.5, 2.95, -9.45), WaiterOffset = Vector3.new(-19.5, 3.6, -7.2), IsVIP = true },
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -5.15), SeatOffset = Vector3.new(-25.5, 2.95, -3.55), WaiterOffset = Vector3.new(-19.5, 3.6, -5.8), IsVIP = true },
+}
+
+local allDiningSpots: { ExpansionDiningSpot } = {}
+for _, s in ipairs(starterSpots) do
+	table.insert(allDiningSpots, s)
+end
+for _, s in ipairs(extraSpots) do
+	table.insert(allDiningSpots, s)
+end
+for _, s in ipairs(frontPavilionSpots) do
+	table.insert(allDiningSpots, s)
+end
+RestaurantExpansionConfig.ALL_DINING_SPOTS = allDiningSpots
+
+function RestaurantExpansionConfig.IsSeatUnlocked(seatIndex: number, restaurantLevel: number, hasVIPBooths: boolean?): boolean
+	local spot = allDiningSpots[seatIndex]
+	if not spot then
+		return false
+	end
+	local lv = math.clamp(math.floor(restaurantLevel or 1), 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
+	local allowVIP = (hasVIPBooths == true) or (lv >= 5)
+	if spot.IsVIP and not allowVIP then
+		return false
+	end
+	-- Indoor VIP Booth unlocks early if the player purchased the VIP Booths upgrade
+	if spot.Zone == "VIP" and hasVIPBooths == true then
+		return true
+	end
+	return lv >= (spot.MinLevel or 1)
+end
+
+function RestaurantExpansionConfig.GetUnlockedSeatIndices(restaurantLevel: number, hasVIPBooths: boolean?): { number }
+	local out: { number } = {}
+	for i = 1, #allDiningSpots do
+		if RestaurantExpansionConfig.IsSeatUnlocked(i, restaurantLevel, hasVIPBooths) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+
+function RestaurantExpansionConfig.GetAvailableSeatCount(restaurantLevel: number, hasVIPBooths: boolean?): number
+	return #RestaurantExpansionConfig.GetUnlockedSeatIndices(restaurantLevel, hasVIPBooths)
+end
+
+function RestaurantExpansionConfig.GetSeatingCapacity(restaurantLevel: number, hasVIPBooths: boolean?, isCoop: boolean?): number
+	local lv = math.clamp(math.floor(restaurantLevel or 1), 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
+	local spec = RestaurantExpansionConfig.GetTierSpec(lv)
+	local unlockedCount = RestaurantExpansionConfig.GetAvailableSeatCount(lv, hasVIPBooths)
+	local vipBonus = if hasVIPBooths == true then 2 else 0
+	local coopBonus = if isCoop == true then 2 else 0
+	return math.clamp(spec.MaxCustomers + vipBonus + coopBonus, 1, math.max(1, unlockedCount))
+end
+
 -- Rear Grand Atrium Staircase & Wing Archway Waypoints (matching airy Floor 2 = 22.20 & Floor 3 = 43.60!)
 RestaurantExpansionConfig.STAIR_WAYPOINTS = {
 	EastWingArchway = Vector3.new(38.0, 3.6, -6.5),

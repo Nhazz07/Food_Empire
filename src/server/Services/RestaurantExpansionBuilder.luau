@@ -15,6 +15,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RestaurantExpansionConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RestaurantExpansionConfig")
 )
+local MafiaVisualBuilder = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("MafiaVisualBuilder")
+)
 local DayNightService = require("./DayNightService")
 
 local RestaurantExpansionBuilder = {}
@@ -714,8 +717,8 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		end
 	end
 
-	-- Seamless Floor-1 Subfloor under Main Hall + thresholds so ZERO cobblestone gaps ever peek through!
-	mPart("MainHall_FlushSubfloor", Vector3.new(77.4, 0.44, 50.4), CFrame.new(0, 0.58, -6.2), palette.FloorWood, Enum.Material.WoodPlanks, true)
+	-- Seamless Floor-1 Subfloor recessed cleanly 0.08 below DiningFloor (top 0.72 vs 0.80 -> ZERO floor z-fighting!)
+	mPart("MainHall_FlushSubfloor", Vector3.new(77.4, 0.44, 50.4), CFrame.new(0, 0.50, -6.2), palette.FloorWood, Enum.Material.WoodPlanks, true)
 
 	-- Reusable thin-slab smooth staircase builder (ZERO invisible solid WedgePart blocking under the stairs!)
 	local function addSmoothStaircase(
@@ -867,11 +870,11 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- ALL LEVELS (LV.1-15): CLASSICAL GRAND PALACE FRONT ENTRANCE, CORINTHIAN COLUMNS,
 	-- ROYAL RED CARPET STEPS & MANICURED BOXWOOD HEDGES (1:1 MATCH TO HQ ICON!)
 	-- =========================================================================
-	mPart("GrandDoor_Threshold", Vector3.new(26.4, 0.28, 9.0), CFrame.new(0, 0.65, 20.6), marbleWhite, Enum.Material.Marble, false)
-	-- Royal Red Velvet Carpet Runner with Golden Trim right up the Front Entrance (from Lv.1+ just like the icon!)
-	mPart("Classic_RedCarpet", Vector3.new(11.6, 0.14, 14.0), CFrame.new(0, 0.82, 23.2), velvetRed, Enum.Material.Fabric, false)
-	mPart("Classic_CarpetTrimL", Vector3.new(0.45, 0.16, 14.0), CFrame.new(-5.8, 0.83, 23.2), palette.BrassAccent, Enum.Material.Metal, false)
-	mPart("Classic_CarpetTrimR", Vector3.new(0.45, 0.16, 14.0), CFrame.new(5.8, 0.83, 23.2), palette.BrassAccent, Enum.Material.Metal, false)
+	mPart("GrandDoor_Threshold", Vector3.new(26.4, 0.28, 9.0), CFrame.new(0, 0.71, 20.6), marbleWhite, Enum.Material.Marble, false)
+	-- Royal Red Velvet Carpet Runner with Golden Trim right up the Front Entrance (sits cleanly above threshold!)
+	mPart("Classic_RedCarpet", Vector3.new(11.6, 0.14, 14.0), CFrame.new(0, 0.92, 23.2), velvetRed, Enum.Material.Fabric, false)
+	mPart("Classic_CarpetTrimL", Vector3.new(0.45, 0.16, 14.0), CFrame.new(-5.8, 0.93, 23.2), palette.BrassAccent, Enum.Material.Metal, false)
+	mPart("Classic_CarpetTrimR", Vector3.new(0.45, 0.16, 14.0), CFrame.new(5.8, 0.93, 23.2), palette.BrassAccent, Enum.Material.Metal, false)
 
 	-- Classical Fluted Ivory Corinthian Columns flanking the Grand Archway + Facade Bays!
 	for _, cx in ipairs({ -36.5, -24.8, -13.0, 13.0, 24.8, 36.5 }) do
@@ -898,34 +901,34 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("Classic_Planter", Vector3.new(16.0, 1.8, 2.8), CFrame.new(hx, 1.5, 21.0), marbleWhite, Enum.Material.Marble, false)
 		mPart("Classic_Hedge", Vector3.new(15.2, 2.2, 2.2), CFrame.new(hx, 3.2, 21.0), hedgeCol, Enum.Material.Grass, false)
 	end
-	-- Front upper frieze beam connecting left/right walls cleanly at Y = 20.2
-	mPart("FrontWall_TopBeamL", Vector3.new(25.0, 2.0, 1.8), CFrame.new(-25.8, 20.2, 18.0), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-	mPart("FrontWall_TopBeamR", Vector3.new(25.0, 2.0, 1.8), CFrame.new(25.8, 20.2, 18.0), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
+	-- Front upper frieze beam tucked cleanly beneath GrandDoor_Header (Y = 18.6, ZERO overlap with Y=20.2 Header!)
+	mPart("FrontWall_TopBeamL", Vector3.new(24.0, 1.4, 1.6), CFrame.new(-25.8, 18.4, 18.0), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
+	mPart("FrontWall_TopBeamR", Vector3.new(24.0, 1.4, 1.6), CFrame.new(25.8, 18.4, 18.0), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 
 	-- =========================================================================
 	-- LEVEL 1 & 2: TALL AIRY SINGLE-STORY PARAPET ROOF, CO-OP REAR/SIDE SERVICE DOORS & GRAND SIGN
 	-- =========================================================================
 	if tier <= 2 then
-		-- Co-op Back Wall (Z = -30.5) with wide 13-stud Rear Service Archway (X = +22..+35) straight to the 4 Warehouses!
-		mPart("CoopBackWall_LeftLow", Vector3.new(59.6, 6.0, 1.8), CFrame.new(-8.2, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
-		mPart("CoopBackWall_LeftUp", Vector3.new(59.6, 15.2, 1.6), CFrame.new(-8.2, 13.9, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-		mPart("CoopBackWall_RightLow", Vector3.new(3.2, 6.0, 1.8), CFrame.new(36.4, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
-		mPart("CoopBackWall_RightUp", Vector3.new(3.2, 15.2, 1.6), CFrame.new(36.4, 13.9, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-		mPart("CoopBackDoor_Header", Vector3.new(14.8, 6.2, 2.0), CFrame.new(28.5, 18.4, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+		-- Co-op Back Wall (Z = -30.5) trimmed flush to door pillars & corners (ZERO wall/header z-fighting!)
+		mPart("CoopBackWall_LeftLow", Vector3.new(57.2, 6.0, 1.7), CFrame.new(-7.9, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
+		mPart("CoopBackWall_LeftUp", Vector3.new(57.2, 15.0, 1.5), CFrame.new(-7.9, 13.8, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
+		mPart("CoopBackWall_RightLow", Vector3.new(1.8, 6.0, 1.7), CFrame.new(36.7, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
+		mPart("CoopBackWall_RightUp", Vector3.new(1.8, 15.0, 1.5), CFrame.new(36.7, 13.8, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
+		mPart("CoopBackDoor_Header", Vector3.new(13.2, 6.0, 1.9), CFrame.new(28.3, 18.3, -30.5), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopBackDoor_PillarL", Vector3.new(1.8, 16.0, 2.2), CFrame.new(21.6, 8.6, -30.5), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopBackDoor_PillarR", Vector3.new(1.8, 16.0, 2.2), CFrame.new(35.0, 8.6, -30.5), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopBackDoor_BrassTrim", Vector3.new(13.6, 0.45, 2.4), CFrame.new(28.5, 15.3, -30.5), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart("CoopBackDoor_Threshold", Vector3.new(14.2, 0.22, 6.4), CFrame.new(28.5, 0.65, -31.8), marbleWhite, Enum.Material.Marble, false)
+		mPart("CoopBackDoor_Threshold", Vector3.new(14.2, 0.22, 6.4), CFrame.new(28.5, 0.74, -31.8), marbleWhite, Enum.Material.Marble, false)
 
 		-- Co-op West Kitchen Side Wall (X = -37.5) with wide 13-stud Kitchen Delivery Doorway (Z = -17..-4) directly beside the stove!
-		mPart("CoopWestWall_RearLow", Vector3.new(1.8, 6.0, 14.0), CFrame.new(-37.5, 3.5, -24.0), stoneWainscot, Enum.Material.Brick, true)
-		mPart("CoopWestWall_FrontLow", Vector3.new(1.8, 6.0, 22.0), CFrame.new(-37.5, 3.5, 7.0), stoneWainscot, Enum.Material.Brick, true)
+		mPart("CoopWestWall_RearLow", Vector3.new(1.7, 6.0, 12.6), CFrame.new(-37.5, 3.5, -23.6), stoneWainscot, Enum.Material.Brick, true)
+		mPart("CoopWestWall_FrontLow", Vector3.new(1.7, 6.0, 21.6), CFrame.new(-37.5, 3.5, 7.0), stoneWainscot, Enum.Material.Brick, true)
 		mPart("CoopWestWall_FrontGlass", Vector3.new(0.4, 14.5, 8.0), CFrame.new(-37.5, 13.75, 0.0), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("CoopWestDoor_Header", Vector3.new(2.0, 6.2, 14.4), CFrame.new(-37.5, 18.4, -10.5), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("CoopWestDoor_Header", Vector3.new(1.9, 6.0, 13.2), CFrame.new(-37.5, 18.3, -10.5), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopWestDoor_PillarN", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -17.2), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopWestDoor_PillarS", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -3.8), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("CoopWestDoor_BrassTrim", Vector3.new(2.4, 0.45, 13.4), CFrame.new(-37.5, 15.3, -10.5), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart("CoopWestDoor_Threshold", Vector3.new(6.8, 0.22, 13.6), CFrame.new(-39.2, 0.65, -10.5), marbleWhite, Enum.Material.Marble, false)
+		mPart("CoopWestDoor_Threshold", Vector3.new(6.8, 0.22, 13.6), CFrame.new(-39.2, 0.74, -10.5), marbleWhite, Enum.Material.Marble, false)
 
 		mPart("Lv12_ParapetRoof", Vector3.new(80.4, 1.6, 52.4), CFrame.new(0, 22.1, -6.5), marbleWhite, Enum.Material.Marble, true)
 		mPart("Lv12_RoofTrimFront", Vector3.new(81.6, 1.4, 1.6), CFrame.new(0, 23.1, 18.8), marbleWhite, Enum.Material.Marble, false)
@@ -1242,9 +1245,10 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- LEVEL 5+: WIDE UNOBSTRUCTED VIP VELVET CARPET, STANCHIONS & COURTYARD FOUNTAINS
 	-- =========================================================================
 	if tier >= 5 then
-		mPart("Lv5_RedCarpet", Vector3.new(12.4, 0.14, 16.0), CFrame.new(0, 0.66, 26.8), velvetRed, Enum.Material.Fabric, false)
-		mPart("Lv5_CarpetEdgeL", Vector3.new(0.45, 0.16, 16.0), CFrame.new(-6.2, 0.67, 26.8), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart("Lv5_CarpetEdgeR", Vector3.new(0.45, 0.16, 16.0), CFrame.new(6.2, 0.67, 26.8), palette.BrassAccent, Enum.Material.Metal, false)
+		-- Extended Courtyard Red Velvet Carpet continuing cleanly forward of Classic_RedCarpet (Z = 30.2..38.0, ZERO carpet overlap!)
+		mPart("Lv5_RedCarpet", Vector3.new(12.4, 0.14, 7.6), CFrame.new(0, 0.91, 34.0), velvetRed, Enum.Material.Fabric, false)
+		mPart("Lv5_CarpetEdgeL", Vector3.new(0.45, 0.16, 7.6), CFrame.new(-6.2, 0.92, 34.0), palette.BrassAccent, Enum.Material.Metal, false)
+		mPart("Lv5_CarpetEdgeR", Vector3.new(0.45, 0.16, 7.6), CFrame.new(6.2, 0.92, 34.0), palette.BrassAccent, Enum.Material.Metal, false)
 		for _, sx in ipairs({ -7.4, 7.4 }) do
 			for _, sz in ipairs({ 22.0, 27.5, 33.0 }) do
 				mPart("Lv5_Stanchion", Vector3.new(0.42, 3.2, 0.42), CFrame.new(sx, 2.2, sz), palette.BrassAccent, Enum.Material.Metal, false)
@@ -1623,9 +1627,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		for _, bx in ipairs({ -22, -11, 0, 11, 22 }) do
 			mWedge("SkyBar_CorbelF", Vector3.new(0.9, 2.2, 2.0), CFrame.new(bx, 105.4, 8.8) * CFrame.Angles(math.pi, 0, 0), marbleWhite, Enum.Material.Marble, false)
 		end
-		-- Refined Onyx Lounge Rug Inlay framed in Champagne Brass (classy & warm, ZERO harsh floor glare!)
-		mPart("SkyBar_CenterInlay", Vector3.new(24.0, 0.12, 20.0), CFrame.new(0, skyY + 0.05, -10.5), onyxCol, Enum.Material.Marble, false)
-		mPart("SkyBar_CenterTrim", Vector3.new(24.8, 0.10, 20.8), CFrame.new(0, skyY + 0.02, -10.5), goldBright, Enum.Material.Metal, false)
+		-- Refined Onyx Lounge Rug Inlay framed in Champagne Brass (cleanly tiered Y -> ZERO floor z-fighting!)
+		mPart("SkyBar_CenterInlay", Vector3.new(24.0, 0.10, 20.0), CFrame.new(0, skyY + 0.09, -10.5), onyxCol, Enum.Material.Marble, false)
+		mPart("SkyBar_CenterTrim", Vector3.new(25.0, 0.08, 21.0), CFrame.new(0, skyY + 0.04, -10.5), goldBright, Enum.Material.Metal, false)
 
 		-- 3. 360° Low-Profile Frameless Glass City-View Observation Railings + Warm Recessed Under-Rail Cove Glow!
 		local railH = 3.6
@@ -1706,6 +1710,103 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		local sbSign = mPart("SkyBar_HeaderSign", Vector3.new(13.6, 2.4, 0.35), CFrame.new(0, skyY + 10.6, -15.0), Color3.fromRGB(16, 18, 24), Enum.Material.SmoothPlastic, false)
 		if sbSign then
 			setArchMarqueeText(sbSign, "SKYLINE ROOFTOP BAR", "360° CITY PANORAMA • VIP LOUNGE", goldBright)
+			-- Soft spatial rooftop lounge jazz/nightlife ambience (audible ONLY up on the Lv.15 Sky Bar!)
+			local loungeSfx = Instance.new("Sound")
+			loungeSfx.Name = "SkyBarLoungeAmbience"
+			loungeSfx.SoundId = "rbxassetid://1837879082"
+			loungeSfx.Looped = true
+			loungeSfx.Volume = 0.22
+			loungeSfx.RollOffMode = Enum.RollOffMode.InverseTapered
+			loungeSfx.RollOffMinDistance = 14
+			loungeSfx.RollOffMaxDistance = 48
+			loungeSfx.Parent = sbSign
+			loungeSfx:Play()
+		end
+
+		-- Sky Bar Master Bartender standing behind the marble bar counter + Chrome Cocktail Shaker!
+		local bartendCF = hqCF * CFrame.new(0, skyY + 3.05, -9.8) * CFrame.Angles(0, math.pi, 0)
+		local bartendRig = MafiaVisualBuilder.BuildWaiterRig("SkyBar_Bartender", false, 1.04, bartendCF)
+		local bartendModel = bartendRig.Model
+		bartendModel:SetAttribute("IsFriendlyRestaurantNPC", true)
+		bartendRig.Root.Anchored = true
+		for _, desc in ipairs(bartendModel:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				desc.CanCollide = false
+				desc.CanTouch = false
+				desc.CanQuery = false
+				if desc ~= bartendRig.Root then
+					desc.Anchored = false
+					desc.Massless = true
+				end
+			end
+		end
+		local rHandB = bartendModel:FindFirstChild("RightHand") or bartendModel:FindFirstChild("RightLowerArm")
+		if rHandB and rHandB:IsA("BasePart") then
+			local shaker = Instance.new("Part")
+			shaker.Name = "CocktailShaker"
+			shaker.Shape = Enum.PartType.Cylinder
+			shaker.Size = Vector3.new(1.05, 0.38, 0.38)
+			shaker.Color = Color3.fromRGB(220, 226, 236)
+			shaker.Material = Enum.Material.Metal
+			shaker.CanCollide = false; shaker.CanTouch = false; shaker.CanQuery = false; shaker.Massless = true
+			shaker.CFrame = rHandB.CFrame * CFrame.new(0, 0.15, -0.3) * CFrame.Angles(0, 0, math.rad(75))
+			shaker.Parent = bartendModel
+			local sw = Instance.new("WeldConstraint")
+			sw.Part0 = rHandB; sw.Part1 = shaker; sw.Parent = shaker
+		end
+		local bGui = Instance.new("BillboardGui")
+		bGui.Size = UDim2.fromOffset(188, 24)
+		bGui.StudsOffset = Vector3.new(0, 2.55, 0)
+		bGui.MaxDistance = 42
+		bGui.Parent = bartendRig.Head
+		local bLbl = Instance.new("TextLabel")
+		bLbl.Size = UDim2.fromScale(1, 1)
+		bLbl.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
+		bLbl.BackgroundTransparency = 0.12
+		bLbl.Font = Enum.Font.GothamBlack
+		bLbl.Text = "🍸 SKY BAR MIXOLOGIST  •  [E]"
+		bLbl.TextSize = 9
+		bLbl.TextColor3 = Color3.fromRGB(255, 222, 118)
+		bLbl.Parent = bGui
+		Instance.new("UICorner", bLbl).CornerRadius = UDim.new(0, 5)
+		local bSt = Instance.new("UIStroke")
+		bSt.Color = goldBright; bSt.Thickness = 1.1; bSt.Parent = bLbl
+		bartendModel.Parent = expFolder
+
+		-- Ambient Rooftop VIP Lounge Guests admiring the 360-degree City Panorama!
+		local skyGuests = {
+			{ Name = "VIP Elena", Pos = Vector3.new(-16.5, skyY + 3.05, 4.8), Yaw = math.rad(165), Style = 2, Line = "What a skyline view!" },
+			{ Name = "VIP Dante", Pos = Vector3.new(16.5, skyY + 3.05, 4.8), Yaw = math.rad(-165), Style = 5, Line = "Best Sky Bar in town!" },
+			{ Name = "VIP Aria", Pos = Vector3.new(-3.6, skyY + 3.05, -0.8), Yaw = math.rad(15), Style = 7, Line = "Cheers to the Don! 🍸" },
+		}
+		for gIdx, gSpec in ipairs(skyGuests) do
+			local gCF = hqCF * CFrame.new(gSpec.Pos) * CFrame.Angles(0, gSpec.Yaw, 0)
+			local gRig = MafiaVisualBuilder.BuildCustomerRig("SkyBar_VIPGuest_" .. tostring(gIdx), gSpec.Style, 1.0, gCF)
+			local gm = gRig.Model
+			gm:SetAttribute("IsFriendlyRestaurantNPC", true)
+			gRig.Root.Anchored = true
+			for _, desc in ipairs(gm:GetDescendants()) do
+				if desc:IsA("BasePart") then
+					desc.CanCollide = false; desc.CanTouch = false; desc.CanQuery = false
+					if desc ~= gRig.Root then desc.Anchored = false; desc.Massless = true end
+				end
+			end
+			local gGui = Instance.new("BillboardGui")
+			gGui.Size = UDim2.fromOffset(162, 22)
+			gGui.StudsOffset = Vector3.new(0, 2.35, 0)
+			gGui.MaxDistance = 36
+			gGui.Parent = gRig.Head
+			local gLbl = Instance.new("TextLabel")
+			gLbl.Size = UDim2.fromScale(1, 1)
+			gLbl.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
+			gLbl.BackgroundTransparency = 0.20
+			gLbl.Font = Enum.Font.GothamBold
+			gLbl.Text = gSpec.Name .. ": " .. gSpec.Line
+			gLbl.TextSize = 9
+			gLbl.TextColor3 = Color3.fromRGB(238, 228, 204)
+			gLbl.Parent = gGui
+			Instance.new("UICorner", gLbl).CornerRadius = UDim.new(0, 4)
+			gm.Parent = expFolder
 		end
 
 		-- Interactive [E] Signature Skyline Cocktail Prompt right on the Bar Counter!

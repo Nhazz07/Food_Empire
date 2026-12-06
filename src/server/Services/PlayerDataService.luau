@@ -50,6 +50,11 @@ export type PlayerProfile = {
 	OwnsGetawayCoupe: boolean,
 	HasVehicleArmor: boolean,
 	VehiclePaint: string,
+	ChefTier: number,
+	WaiterTier: number,
+	EngineStage: number,
+	UnderglowColor: string,
+	DriftSmokeColor: string,
 	DailyStreak: number,
 	LastDailyClaimDay: number,
 	PrestigeLevel: number,
@@ -179,6 +184,11 @@ local function createDefaultProfile(): PlayerProfile
 		OwnsGetawayCoupe = false,
 		HasVehicleArmor = false,
 		VehiclePaint = "Obsidian",
+		ChefTier = 1,
+		WaiterTier = 1,
+		EngineStage = 1,
+		UnderglowColor = "None",
+		DriftSmokeColor = "Classic",
 		DailyStreak = 0,
 		LastDailyClaimDay = 0,
 		PrestigeLevel = 0,
@@ -797,6 +807,36 @@ function PlayerDataService.SetVehiclePaint(player: Player, paintId: string): ()
 	notifyChanged(player)
 end
 
+function PlayerDataService.SetChefTier(player: Player, tier: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.ChefTier = math.clamp(math.floor(tier), 1, 5)
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetWaiterTier(player: Player, tier: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.WaiterTier = math.clamp(math.floor(tier), 1, 5)
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetEngineStage(player: Player, stage: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.EngineStage = math.clamp(math.floor(stage), 1, 3)
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetUnderglowColor(player: Player, glowId: string): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.UnderglowColor = glowId
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetDriftSmokeColor(player: Player, smokeId: string): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.DriftSmokeColor = smokeId
+	notifyChanged(player)
+end
+
 function PlayerDataService.SetDailyVaultProgress(player: Player, streak: number, dayNum: number): ()
 	local profile = PlayerDataService.GetProfile(player)
 	profile.DailyStreak = math.clamp(math.floor(streak), 0, 7)
@@ -1002,6 +1042,11 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.OwnsGetawayCoupe) == "boolean" then profile.OwnsGetawayCoupe = saved.OwnsGetawayCoupe end
 			if typeof(saved.HasVehicleArmor) == "boolean" then profile.HasVehicleArmor = saved.HasVehicleArmor end
 			if typeof(saved.VehiclePaint) == "string" then profile.VehiclePaint = saved.VehiclePaint end
+			if typeof(saved.ChefTier) == "number" then profile.ChefTier = math.clamp(math.floor(saved.ChefTier), 1, 5) end
+			if typeof(saved.WaiterTier) == "number" then profile.WaiterTier = math.clamp(math.floor(saved.WaiterTier), 1, 5) end
+			if typeof(saved.EngineStage) == "number" then profile.EngineStage = math.clamp(math.floor(saved.EngineStage), 1, 3) end
+			if typeof(saved.UnderglowColor) == "string" then profile.UnderglowColor = saved.UnderglowColor end
+			if typeof(saved.DriftSmokeColor) == "string" then profile.DriftSmokeColor = saved.DriftSmokeColor end
 			if typeof(saved.DailyStreak) == "number" then profile.DailyStreak = math.clamp(math.floor(saved.DailyStreak), 0, 7) end
 			if typeof(saved.LastDailyClaimDay) == "number" then profile.LastDailyClaimDay = math.floor(saved.LastDailyClaimDay) end
 			if typeof(saved.PrestigeLevel) == "number" then profile.PrestigeLevel = math.max(0, math.floor(saved.PrestigeLevel)) end
@@ -1090,6 +1135,11 @@ local function savePlayer(player: Player): ()
 		OwnsGetawayCoupe = profile.OwnsGetawayCoupe,
 		HasVehicleArmor = profile.HasVehicleArmor,
 		VehiclePaint = profile.VehiclePaint,
+		ChefTier = profile.ChefTier,
+		WaiterTier = profile.WaiterTier,
+		EngineStage = profile.EngineStage,
+		UnderglowColor = profile.UnderglowColor,
+		DriftSmokeColor = profile.DriftSmokeColor,
 		DailyStreak = profile.DailyStreak,
 		LastDailyClaimDay = profile.LastDailyClaimDay,
 		PrestigeLevel = profile.PrestigeLevel,

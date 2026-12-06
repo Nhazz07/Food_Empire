@@ -1198,6 +1198,9 @@ end
 end
 
 local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, hitPos: Vector3, baseDmg: number, usedWeaponId: string, isHeadshot: boolean): boolean
+	if hitModel:GetAttribute("IsFriendlyRestaurantNPC") == true then
+		return false
+	end
 	local targetHum = hitModel:FindFirstChildOfClass("Humanoid")
 	if not targetHum or targetHum.Health <= 0 then
 		return false
@@ -1219,6 +1222,8 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 		if hitDir.Magnitude > 0.05 then
 			hitModel:SetAttribute("LastHitDir", hitDir.Unit)
 		end
+		hitModel:SetAttribute("LastAttackerUserId", player.UserId)
+		hitModel:SetAttribute("LastAttackedAt", os.clock())
 		targetHum:TakeDamage(dmg)
 		local isKill = (targetHum.Health <= 0)
 		emitCombatSFX("MeleeHit", hitPos, nil)
@@ -1401,8 +1406,13 @@ local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, sh
 	local now = os.clock()
 	local skinId = PlayerDataService.GetWeaponSkin(player, weaponId)
 	local mTier = WeaponConfig.MASTERY_TIERS[skinId] or WeaponConfig.MASTERY_TIERS.Standard
-	local cd = (spec.Cooldown or 0.35) * mTier.ReloadMult
-	if lastFireAt[player] and (now - lastFireAt[player]) < (cd * 0.78) then
+	local fireGate = WeaponConfig.GetServerFireGate(weaponId, mTier.ReloadMult)
+	if lastFireAt[player] and (now - lastFireAt[player]) < fireGate then
+		-- Too early: reject the shot server-side, but ACK so the client resyncs its optimistic ammo
+		-- (prevents ammo flicker / "ghost" shots) instead of silently dropping the request.
+		if ackSeq and not st.Reloading then
+			sendWeaponAmmoSync(player, "Update", weaponId, { AckSeq = ackSeq })
+		end
 		return
 	end
 

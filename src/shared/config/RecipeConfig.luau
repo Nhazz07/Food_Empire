@@ -17,12 +17,15 @@ export type RecipeSpec = {
 
 export type RestaurantTierSpec = {
 	Level: number,
+	PreviousLevel: number,
 	UpgradeCost: number,
 	PayoutMultiplier: number,
 	CookSpeedMultiplier: number,
 	MaxCrew: number,
 	RequiredPlayerLevel: number,
 	RequiredDishesServed: number,
+	RequiredReputation: number,
+	RequiredIngredients: { [string]: number },
 }
 
 export type RecipeConfigType = {
@@ -213,23 +216,24 @@ local RecipeConfig: RecipeConfigType = {
 		"GrilledFish",
 	},
 	Recipes = Recipes,
-	-- Long-term 15-Level Food Empire progression with fair Food Sold & Player Level requirements!
+	-- Centralized 15-Level Food Empire Progression (Gold + Player Level + Dishes Sold + Reputation + Warehouse Ingredients!)
+	-- Balanced against live dish payouts, turf income & reputation gains; existing saved RestaurantLevel is preserved.
 	RestaurantTiers = {
-		[1]  = { Level = 1,  UpgradeCost = 0,      PayoutMultiplier = 1.00, CookSpeedMultiplier = 1.00, MaxCrew = 2,  RequiredPlayerLevel = 1,  RequiredDishesServed = 0 },
-		[2]  = { Level = 2,  UpgradeCost = 2500,   PayoutMultiplier = 1.12, CookSpeedMultiplier = 1.15, MaxCrew = 3,  RequiredPlayerLevel = 2,  RequiredDishesServed = 30 },
-		[3]  = { Level = 3,  UpgradeCost = 5000,   PayoutMultiplier = 1.25, CookSpeedMultiplier = 1.30, MaxCrew = 4,  RequiredPlayerLevel = 3,  RequiredDishesServed = 75 },
-		[4]  = { Level = 4,  UpgradeCost = 8250,   PayoutMultiplier = 1.40, CookSpeedMultiplier = 1.45, MaxCrew = 5,  RequiredPlayerLevel = 4,  RequiredDishesServed = 140 },
-		[5]  = { Level = 5,  UpgradeCost = 12250,  PayoutMultiplier = 1.55, CookSpeedMultiplier = 1.60, MaxCrew = 6,  RequiredPlayerLevel = 5,  RequiredDishesServed = 220 },
-		[6]  = { Level = 6,  UpgradeCost = 17000,  PayoutMultiplier = 1.72, CookSpeedMultiplier = 1.78, MaxCrew = 6,  RequiredPlayerLevel = 6,  RequiredDishesServed = 320 },
-		[7]  = { Level = 7,  UpgradeCost = 22500,  PayoutMultiplier = 1.90, CookSpeedMultiplier = 1.96, MaxCrew = 6,  RequiredPlayerLevel = 7,  RequiredDishesServed = 440 },
-		[8]  = { Level = 8,  UpgradeCost = 29000,  PayoutMultiplier = 2.10, CookSpeedMultiplier = 2.15, MaxCrew = 7,  RequiredPlayerLevel = 8,  RequiredDishesServed = 580 },
-		[9]  = { Level = 9,  UpgradeCost = 36500,  PayoutMultiplier = 2.35, CookSpeedMultiplier = 2.35, MaxCrew = 7,  RequiredPlayerLevel = 9,  RequiredDishesServed = 740 },
-		[10] = { Level = 10, UpgradeCost = 46000,  PayoutMultiplier = 2.65, CookSpeedMultiplier = 2.60, MaxCrew = 8,  RequiredPlayerLevel = 10, RequiredDishesServed = 920 },
-		[11] = { Level = 11, UpgradeCost = 58000,  PayoutMultiplier = 2.95, CookSpeedMultiplier = 2.85, MaxCrew = 8,  RequiredPlayerLevel = 12, RequiredDishesServed = 1120 },
-		[12] = { Level = 12, UpgradeCost = 72000,  PayoutMultiplier = 3.28, CookSpeedMultiplier = 3.10, MaxCrew = 9,  RequiredPlayerLevel = 14, RequiredDishesServed = 1350 },
-		[13] = { Level = 13, UpgradeCost = 88000,  PayoutMultiplier = 3.65, CookSpeedMultiplier = 3.38, MaxCrew = 9,  RequiredPlayerLevel = 16, RequiredDishesServed = 1600 },
-		[14] = { Level = 14, UpgradeCost = 108000, PayoutMultiplier = 4.05, CookSpeedMultiplier = 3.68, MaxCrew = 10, RequiredPlayerLevel = 18, RequiredDishesServed = 1900 },
-		[15] = { Level = 15, UpgradeCost = 135000, PayoutMultiplier = 4.50, CookSpeedMultiplier = 4.00, MaxCrew = 10, RequiredPlayerLevel = 20, RequiredDishesServed = 2250 },
+		[1]  = { Level = 1,  PreviousLevel = 0,  UpgradeCost = 0,      PayoutMultiplier = 1.00, CookSpeedMultiplier = 1.00, MaxCrew = 2,  RequiredPlayerLevel = 1,  RequiredDishesServed = 0,    RequiredReputation = 0,     RequiredIngredients = {} },
+		[2]  = { Level = 2,  PreviousLevel = 1,  UpgradeCost = 4500,   PayoutMultiplier = 1.12, CookSpeedMultiplier = 1.15, MaxCrew = 3,  RequiredPlayerLevel = 2,  RequiredDishesServed = 35,   RequiredReputation = 120,   RequiredIngredients = {} },
+		[3]  = { Level = 3,  PreviousLevel = 2,  UpgradeCost = 10500,  PayoutMultiplier = 1.25, CookSpeedMultiplier = 1.30, MaxCrew = 4,  RequiredPlayerLevel = 4,  RequiredDishesServed = 90,   RequiredReputation = 320,   RequiredIngredients = { fish = 15, shrimp = 10 } },
+		[4]  = { Level = 4,  PreviousLevel = 3,  UpgradeCost = 18500,  PayoutMultiplier = 1.40, CookSpeedMultiplier = 1.45, MaxCrew = 5,  RequiredPlayerLevel = 6,  RequiredDishesServed = 170,  RequiredReputation = 650,   RequiredIngredients = { fish = 25, shrimp = 15 } },
+		[5]  = { Level = 5,  PreviousLevel = 4,  UpgradeCost = 29000,  PayoutMultiplier = 1.55, CookSpeedMultiplier = 1.60, MaxCrew = 6,  RequiredPlayerLevel = 8,  RequiredDishesServed = 275,  RequiredReputation = 1150,  RequiredIngredients = { fish = 30, carrot = 20 } },
+		[6]  = { Level = 6,  PreviousLevel = 5,  UpgradeCost = 42000,  PayoutMultiplier = 1.72, CookSpeedMultiplier = 1.78, MaxCrew = 6,  RequiredPlayerLevel = 10, RequiredDishesServed = 400,  RequiredReputation = 1800,  RequiredIngredients = { fish = 35, carrot = 25, cabbage = 20 } },
+		[7]  = { Level = 7,  PreviousLevel = 6,  UpgradeCost = 58000,  PayoutMultiplier = 1.90, CookSpeedMultiplier = 1.96, MaxCrew = 6,  RequiredPlayerLevel = 12, RequiredDishesServed = 550,  RequiredReputation = 2600,  RequiredIngredients = { fish = 40, cabbage = 30, mango = 20 } },
+		[8]  = { Level = 8,  PreviousLevel = 7,  UpgradeCost = 76000,  PayoutMultiplier = 2.10, CookSpeedMultiplier = 2.15, MaxCrew = 7,  RequiredPlayerLevel = 14, RequiredDishesServed = 725,  RequiredReputation = 3600,  RequiredIngredients = { shrimp = 40, carrot = 35, mango = 25 } },
+		[9]  = { Level = 9,  PreviousLevel = 8,  UpgradeCost = 98000,  PayoutMultiplier = 2.35, CookSpeedMultiplier = 2.35, MaxCrew = 7,  RequiredPlayerLevel = 16, RequiredDishesServed = 920,  RequiredReputation = 4900,  RequiredIngredients = { fish = 45, beef = 25, orange = 25 } },
+		[10] = { Level = 10, PreviousLevel = 9,  UpgradeCost = 125000, PayoutMultiplier = 2.65, CookSpeedMultiplier = 2.60, MaxCrew = 8,  RequiredPlayerLevel = 18, RequiredDishesServed = 1140, RequiredReputation = 6500,  RequiredIngredients = { beef = 35, pork = 25, mango = 30 } },
+		[11] = { Level = 11, PreviousLevel = 10, UpgradeCost = 156000, PayoutMultiplier = 2.95, CookSpeedMultiplier = 2.85, MaxCrew = 8,  RequiredPlayerLevel = 20, RequiredDishesServed = 1380, RequiredReputation = 8400,  RequiredIngredients = { beef = 40, crab = 25, cabbage = 35 } },
+		[12] = { Level = 12, PreviousLevel = 11, UpgradeCost = 192000, PayoutMultiplier = 3.28, CookSpeedMultiplier = 3.10, MaxCrew = 9,  RequiredPlayerLevel = 22, RequiredDishesServed = 1650, RequiredReputation = 10500, RequiredIngredients = { beef = 45, crab = 30, orange = 35 } },
+		[13] = { Level = 13, PreviousLevel = 12, UpgradeCost = 232000, PayoutMultiplier = 3.65, CookSpeedMultiplier = 3.38, MaxCrew = 9,  RequiredPlayerLevel = 24, RequiredDishesServed = 1940, RequiredReputation = 12800, RequiredIngredients = { pork = 45, crab = 35, mango = 40 } },
+		[14] = { Level = 14, PreviousLevel = 13, UpgradeCost = 276000, PayoutMultiplier = 4.05, CookSpeedMultiplier = 3.68, MaxCrew = 10, RequiredPlayerLevel = 26, RequiredDishesServed = 2260, RequiredReputation = 15300, RequiredIngredients = { beef = 55, crab = 40, shrimp = 50 } },
+		[15] = { Level = 15, PreviousLevel = 14, UpgradeCost = 325000, PayoutMultiplier = 4.50, CookSpeedMultiplier = 4.00, MaxCrew = 10, RequiredPlayerLevel = 28, RequiredDishesServed = 2600, RequiredReputation = 18000, RequiredIngredients = { fish = 60, beef = 60, crab = 45, mango = 50 } },
 	},
 	MaxRestaurantLevel = 15,
 	CrewHireBaseCost = 1300,
