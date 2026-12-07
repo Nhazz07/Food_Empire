@@ -52,6 +52,8 @@ export type PlayerProfile = {
 	VehiclePaint: string,
 	ChefTier: number,
 	WaiterTier: number,
+	TurfGuardLevel: number,
+	TurfBlockGuards: { [string]: number },
 	EngineStage: number,
 	UnderglowColor: string,
 	DriftSmokeColor: string,
@@ -186,6 +188,8 @@ local function createDefaultProfile(): PlayerProfile
 		VehiclePaint = "Obsidian",
 		ChefTier = 1,
 		WaiterTier = 1,
+		TurfGuardLevel = 1,
+		TurfBlockGuards = {},
 		EngineStage = 1,
 		UnderglowColor = "None",
 		DriftSmokeColor = "Classic",
@@ -819,6 +823,35 @@ function PlayerDataService.SetWaiterTier(player: Player, tier: number): ()
 	notifyChanged(player)
 end
 
+function PlayerDataService.SetTurfGuardLevel(player: Player, level: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.TurfGuardLevel = math.clamp(math.floor(level), 1, 5)
+	notifyChanged(player)
+end
+
+function PlayerDataService.GetTurfBlockGuardCount(player: Player, blockId: string): number
+	local profile = PlayerDataService.GetProfile(player)
+	local map = profile.TurfBlockGuards
+	if typeof(map) ~= "table" then
+		return 0
+	end
+	return math.clamp(math.floor(tonumber(map[blockId]) or 0), 0, 5)
+end
+
+function PlayerDataService.SetTurfBlockGuardCount(player: Player, blockId: string, count: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	if typeof(profile.TurfBlockGuards) ~= "table" then
+		profile.TurfBlockGuards = {}
+	end
+	local clamped = math.clamp(math.floor(count), 0, 5)
+	if clamped <= 0 then
+		profile.TurfBlockGuards[blockId] = nil
+	else
+		profile.TurfBlockGuards[blockId] = clamped
+	end
+	notifyChanged(player)
+end
+
 function PlayerDataService.SetEngineStage(player: Player, stage: number): ()
 	local profile = PlayerDataService.GetProfile(player)
 	profile.EngineStage = math.clamp(math.floor(stage), 1, 3)
@@ -1044,6 +1077,17 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.VehiclePaint) == "string" then profile.VehiclePaint = saved.VehiclePaint end
 			if typeof(saved.ChefTier) == "number" then profile.ChefTier = math.clamp(math.floor(saved.ChefTier), 1, 5) end
 			if typeof(saved.WaiterTier) == "number" then profile.WaiterTier = math.clamp(math.floor(saved.WaiterTier), 1, 5) end
+			if typeof(saved.TurfGuardLevel) == "number" then profile.TurfGuardLevel = math.clamp(math.floor(saved.TurfGuardLevel), 1, 5) end
+			if typeof(saved.TurfBlockGuards) == "table" then
+				for bid, cnt in pairs(saved.TurfBlockGuards) do
+					if typeof(bid) == "string" and typeof(cnt) == "number" then
+						local clamped = math.clamp(math.floor(cnt), 0, 5)
+						if clamped > 0 then
+							profile.TurfBlockGuards[bid] = clamped
+						end
+					end
+				end
+			end
 			if typeof(saved.EngineStage) == "number" then profile.EngineStage = math.clamp(math.floor(saved.EngineStage), 1, 3) end
 			if typeof(saved.UnderglowColor) == "string" then profile.UnderglowColor = saved.UnderglowColor end
 			if typeof(saved.DriftSmokeColor) == "string" then profile.DriftSmokeColor = saved.DriftSmokeColor end
@@ -1137,6 +1181,8 @@ local function savePlayer(player: Player): ()
 		VehiclePaint = profile.VehiclePaint,
 		ChefTier = profile.ChefTier,
 		WaiterTier = profile.WaiterTier,
+		TurfGuardLevel = profile.TurfGuardLevel,
+		TurfBlockGuards = profile.TurfBlockGuards,
 		EngineStage = profile.EngineStage,
 		UnderglowColor = profile.UnderglowColor,
 		DriftSmokeColor = profile.DriftSmokeColor,

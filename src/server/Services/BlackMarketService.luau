@@ -1292,7 +1292,11 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 			elseif isMafia then
 				PlayerDataService.AddRewards(player, 90, 35, 20)
 			elseif isEnemyTurfGuard then
-				PlayerDataService.AddRewards(player, 65, 25, 15)
+				if hitModel:GetAttribute("IsEliteTurfGuard") == true then
+					PlayerDataService.AddRewards(player, 105, 40, 22)
+				else
+					PlayerDataService.AddRewards(player, 65, 25, 15)
+				end
 			else
 				local goldAttr = hitModel:GetAttribute("BountyGold")
 				local expAttr = hitModel:GetAttribute("BountyExp")

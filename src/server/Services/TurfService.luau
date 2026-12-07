@@ -31,6 +31,7 @@ export type TurfBlockState = {
 	AttackerName: string?,
 	DefendersAlive: number,
 	HiredGuardQuota: number,
+	RaidEscalation: number,
 }
 
 type TurfAgent = {
@@ -39,6 +40,8 @@ type TurfAgent = {
 	HomeBlockId: string,
 	TargetBlockId: string,
 	IsBoss: boolean,
+	GuardLevel: number,
+	RaidTier: number,
 	BladeStyle: ("Ninja" | "Samurai")?,
 	Model: Model,
 	Humanoid: Humanoid,
@@ -55,6 +58,7 @@ type ActiveRaid = {
 	MafiaFactionId: string,
 	OwnerFaction: string,
 	Raiders: { TurfAgent },
+	RaidTier: number,
 	StartedAt: number,
 }
 
@@ -66,13 +70,20 @@ local CAPTURE_TICK = 0.25
 local AI_TICK = 0.75
 local INCOME_INTERVAL = 20
 local RAID_INTERVAL = 56
-local GARRISON_RESPAWN_DELAY = 30
+local GARRISON_RESPAWN_DELAY = 22
 local EXTRA_UNIT_SPEED_BONUS = 0.25
 local DECAY_PER_SECOND = 0.18
 local VAULT_COOLDOWN = 45
 local KIOSK_COOLDOWN = 20
-local HIRE_TURF_GUARDS_COST = 600
-local HIRE_TURF_GUARDS_COUNT = 3
+local MAX_BLOCK_GUARD_UPGRADES = TurfConfig.MAX_BLOCK_GUARD_UPGRADES
+local MAX_RAID_ESCALATION = TurfConfig.MAX_RAID_ESCALATION
+local RAID_ESCALATION_HP_STEP = 0.15
+local RAID_ESCALATION_DMG_STEP = 0.12
+local RAID_ESCALATION_SPEED_STEP = 0.6
+local PLAYER_GUARD_NPC_DAMAGE_MULT = 1.5
+local PLAYER_GUARD_RETALIATION_RANGE = 135
+local PLAYER_GUARD_REGEN_IDLE_SEC = 6
+local PLAYER_GUARD_REGEN_PCT_PER_TICK = 0.04
 local TURF_STOCK_MIN = 10
 local TURF_STOCK_MAX = 70
 local STREAM_SPAWN_RADIUS = 265
@@ -84,7 +95,6 @@ local blockHibernated: { [string]: boolean } = {}
 local blockColorParts: { [string]: { BasePart } } = {}
 local blockBillboards: { [string]: BillboardGui } = {}
 local blockZones: { [string]: BasePart } = {}
-local blockGuardPrompts: { [string]: ProximityPrompt } = {}
 
 local npcFolder: Folder? = nil
 local activeAgents: { TurfAgent } = {}
@@ -100,6 +110,7 @@ local aiThread: thread? = nil
 local economyThread: thread? = nil
 local unsubBase: (() -> ())? = nil
 local unsubBaseReleased: (() -> ())? = nil
+local unsubProfile: (() -> ())? = nil
 local lastBroadcastAt = 0
 
 local function sendToast(player: Player, msg: string): ()
@@ -146,6 +157,106 @@ end
 local function getPlayerFromFaction(factionId: string): Player?
 	local list = BaseService.GetPlayersForFaction(factionId)
 	return list[1]
+end
+
+local function getPlayerOwnGuardLevel(player: Player): number
+	local prof = PlayerDataService.GetProfile(player)
+	return math.clamp(math.floor(prof.TurfGuardLevel or 1), 1, TurfConfig.MAX_GUARD_LEVEL)
+end
+
+local function getFactionGuardLevel(factionId: string): number
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return 1
+	end
+	local best = 1
+	for _, p in ipairs(getPlayersFromFaction(factionId)) do
+		local lv = getPlayerOwnGuardLevel(p)
+		if lv > best then
+			best = lv
+		end
+	end
+	return best
+end
+
+local function getFactionBlockGuardQuota(factionId: string, blockId: string): number
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return 0
+	end
+	local best = 0
+	for _, p in ipairs(getPlayersFromFaction(factionId)) do
+		local cnt = math.clamp(PlayerDataService.GetTurfBlockGuardCount(p, blockId), 0, MAX_BLOCK_GUARD_UPGRADES)
+		if cnt > best then
+			best = cnt
+		end
+	end
+	return best
+end
+
+local function formatPlayerGuardTitle(factionId: string, isBoss: boolean, guardLevel: number): string
+	local roleLabel = if isBoss then "TURF BODYGUARD" else "GUARD"
+	return string.format("%s %s [LV.%d]", TurfConfig.GetFactionDisplayName(factionId), roleLabel, guardLevel)
+end
+
+local function applyGuardLevelToAgent(agent: TurfAgent, newLevel: number): ()
+	if agent.Kind ~= "PlayerGuard" or not agent.Model.Parent or agent.Humanoid.Health <= 0 then
+		return
+	end
+	local spec = TurfConfig.GetGuardUpgradeSpec(newLevel)
+	agent.GuardLevel = spec.Level
+
+	local newMaxHp = if agent.IsBoss then spec.EliteHP else spec.StandardHP
+	local oldMaxHp = agent.Humanoid.MaxHealth
+	local hpGain = math.max(0, newMaxHp - oldMaxHp)
+	agent.Humanoid.MaxHealth = newMaxHp
+	agent.Humanoid.Health = math.min(newMaxHp, agent.Humanoid.Health + hpGain)
+
+	local newTitle = formatPlayerGuardTitle(agent.FactionId, agent.IsBoss, spec.Level)
+	agent.Model:SetAttribute("TurfGuardLevel", spec.Level)
+	agent.Model:SetAttribute("MafiaTitle", newTitle)
+
+	local head = agent.Model:FindFirstChild("Head")
+	local bb = if head then head:FindFirstChild("TurfAgentTag") else nil
+	if bb and bb:IsA("BillboardGui") then
+		local titleLbl = bb:FindFirstChild("TitleLabel")
+		if titleLbl and titleLbl:IsA("TextLabel") then
+			titleLbl.Text = newTitle
+			titleLbl.TextColor3 = if spec.Level >= TurfConfig.MAX_GUARD_LEVEL
+				then Color3.fromRGB(255, 224, 128)
+				else Color3.fromRGB(192, 232, 204)
+			local stroke = titleLbl:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = if spec.Level >= TurfConfig.MAX_GUARD_LEVEL
+					then Color3.fromRGB(242, 196, 72)
+					else TurfConfig.ResolveFactionColor(agent.FactionId)
+				stroke.Thickness = if spec.Level >= TurfConfig.MAX_GUARD_LEVEL then 1.6 else 1.2
+			end
+		end
+		local hpBg = bb:FindFirstChild("HPBarBg")
+		if hpBg then
+			local hpFill = hpBg:FindFirstChild("HPFill")
+			local hpText = hpBg:FindFirstChild("HPText")
+			local cur = math.max(0, math.ceil(agent.Humanoid.Health))
+			local maxH = math.max(1, math.ceil(agent.Humanoid.MaxHealth))
+			if hpFill and hpFill:IsA("Frame") then
+				hpFill.Size = UDim2.fromScale(math.clamp(agent.Humanoid.Health / maxH, 0, 1), 1)
+			end
+			if hpText and hpText:IsA("TextLabel") then
+				hpText.Text = string.format("%d / %d HP", cur, maxH)
+			end
+		end
+	end
+end
+
+local function syncFactionGuardStats(factionId: string): ()
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return
+	end
+	local targetLevel = getFactionGuardLevel(factionId)
+	for _, a in ipairs(activeAgents) do
+		if a.Kind == "PlayerGuard" and a.FactionId == factionId and a.GuardLevel ~= targetLevel then
+			applyGuardLevelToAgent(a, targetLevel)
+		end
+	end
 end
 
 local function spawnCaptureBurst(pos: Vector3, color: Color3): ()
@@ -266,9 +377,11 @@ local function buildTurfAgentModel(
 	targetBlockId: string,
 	spawnPos: Vector3,
 	isBoss: boolean,
-	patrolPoints: { Vector3 }
+	patrolPoints: { Vector3 },
+	raidTierArg: number?
 ): TurfAgent
 	local isMafia = (kind ~= "PlayerGuard")
+	local raidTier = if kind == "MafiaRaider" then math.clamp(math.floor(raidTierArg or 0), 0, MAX_RAID_ESCALATION) else 0
 	local mafiaSpec = TurfConfig.MafiaFactions[factionId]
 	local factionCol = TurfConfig.ResolveFactionColor(factionId)
 	local scale = if isBoss then 1.12 elseif kind == "MafiaRaider" then 1.02 else 0.98
@@ -295,12 +408,17 @@ local function buildTurfAgentModel(
 	local root = rig.Root
 	local head = rig.Head
 
-	-- Balanced stats: Hired Elite Turf Bodyguards (isBoss=true for PlayerGuard) have 440 HP & gold-rimmed nameplates!
+	-- Balanced stats: Player Turf Guards scale from Lv.1 to Lv.5; Mafia Raiders escalate up to Tier 3!
+	local guardLevel = if isMafia then 1 else getFactionGuardLevel(factionId)
+	local upgradeSpec = TurfConfig.GetGuardUpgradeSpec(guardLevel)
 	local isNinja = (bladeStyle == "Ninja")
-	local maxHp = if not isMafia then (if isBoss then 440 else 220)
+	local maxHp = if not isMafia then (if isBoss then upgradeSpec.EliteHP else upgradeSpec.StandardHP)
 		elseif isBoss then (if isNinja then 420 else 480)
 		elseif kind == "MafiaRaider" then (if isNinja then 280 else 320)
 		else (if isNinja then 260 else 310)
+	if kind == "MafiaRaider" and raidTier > 0 then
+		maxHp = math.floor(maxHp * (1 + raidTier * RAID_ESCALATION_HP_STEP) + 0.5)
+	end
 
 	local titleText: string
 	if isMafia and mafiaSpec then
@@ -311,35 +429,40 @@ local function buildTurfAgentModel(
 		else
 			titleText = mafiaSpec.GuardTitle
 		end
-	elseif isBoss then
-		titleText = TurfConfig.GetFactionDisplayName(factionId) .. " TURF BODYGUARD"
+		if kind == "MafiaRaider" and raidTier > 0 then
+			titleText = string.format("%s [T%d]", titleText, raidTier)
+		end
 	else
-		titleText = TurfConfig.GetFactionDisplayName(factionId) .. " GUARD"
+		titleText = formatPlayerGuardTitle(factionId, isBoss, guardLevel)
 	end
 
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "TurfAgentTag"
-	bb.Size = UDim2.fromOffset(if isBoss then 204 else 184, 40)
+	bb.Size = UDim2.fromOffset(if isBoss then 216 else 196, 40)
 	bb.StudsOffset = Vector3.new(0, 3.15 * scale, 0)
 	bb.MaxDistance = 145
 	bb.Parent = head
 
 	local title = Instance.new("TextLabel")
+	title.Name = "TitleLabel"
 	title.Size = UDim2.new(1, 0, 0, 20)
 	title.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
 	title.BackgroundTransparency = 0.08
 	title.Font = Enum.Font.GothamBlack
 	title.TextSize = if isBoss then 10 else 9
 	title.TextColor3 = if not isMafia
-		then Color3.fromRGB(192, 232, 204)
+		then (if guardLevel >= TurfConfig.MAX_GUARD_LEVEL then Color3.fromRGB(255, 224, 128) else Color3.fromRGB(192, 232, 204))
 		elseif isNinja then Color3.fromRGB(198, 214, 232)
 		else Color3.fromRGB(232, 168, 152)
 	title.Text = titleText
 	title.Parent = bb
 	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0, 4); tc.Parent = title
 	local ts = Instance.new("UIStroke")
-	ts.Color = if isMafia and mafiaSpec then mafiaSpec.BaseColor else factionCol
-	ts.Thickness = 1.2
+	ts.Color = if isMafia and mafiaSpec
+		then mafiaSpec.BaseColor
+		elseif not isMafia and guardLevel >= TurfConfig.MAX_GUARD_LEVEL then Color3.fromRGB(242, 196, 72)
+		else factionCol
+	ts.Thickness = if not isMafia and guardLevel >= TurfConfig.MAX_GUARD_LEVEL then 1.6 else 1.2
 	ts.Parent = title
 
 	local hpBg = Instance.new("Frame")
@@ -371,9 +494,12 @@ local function buildTurfAgentModel(
 	local hum = Instance.new("Humanoid")
 	hum.MaxHealth = maxHp
 	hum.Health = maxHp
-	hum.WalkSpeed = if not isMafia then 17.5
+	local baseSpeed = if not isMafia then 20.5
 		elseif isNinja then (if isBoss then 23.5 else 22.0)
 		else (if isBoss then 20.5 else 19.2)
+	hum.WalkSpeed = if kind == "MafiaRaider" and raidTier > 0
+		then baseSpeed + raidTier * RAID_ESCALATION_SPEED_STEP
+		else baseSpeed
 	hum.HipHeight = 2.42 * scale
 	hum.BreakJointsOnDeath = false
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -414,7 +540,13 @@ local function buildTurfAgentModel(
 		model:SetAttribute("BaseSlot", ownerSlotStr)
 	end
 	model:SetAttribute("BlockId", homeBlockId)
-	model:SetAttribute("IsMafiaBoss", isBoss)
+	model:SetAttribute("IsMafiaBoss", isMafia and isBoss)
+	model:SetAttribute("IsEliteTurfGuard", (not isMafia) and isBoss)
+	if not isMafia then
+		model:SetAttribute("TurfGuardLevel", guardLevel)
+	elseif kind == "MafiaRaider" and raidTier > 0 then
+		model:SetAttribute("RaidTier", raidTier)
+	end
 	model:SetAttribute("IsTurfUnit", true)
 	model:SetAttribute("MafiaTitle", titleText)
 	if bladeStyle then
@@ -445,6 +577,8 @@ local function buildTurfAgentModel(
 		HomeBlockId = homeBlockId,
 		TargetBlockId = targetBlockId,
 		IsBoss = isBoss,
+		GuardLevel = guardLevel,
+		RaidTier = raidTier,
 		BladeStyle = bladeStyle,
 		Model = model,
 		Humanoid = hum,
@@ -531,7 +665,26 @@ local PLAZA_GUARD_OFFSETS = {
 	Vector3.new(16, 3.8, -16),
 	Vector3.new(-16, 3.8, 16),
 	Vector3.new(16, 3.8, 16),
+	Vector3.new(0, 3.8, -19),
+	Vector3.new(-19, 3.8, 0),
+	Vector3.new(19, 3.8, 0),
 }
+
+local function getMiniOutpostSpawnPos(pts: { Vector3 }, plazaPos: Vector3, slotIndex: number): Vector3
+	local count = #pts
+	if count >= 5 then
+		local order = { 2, 3, 1, 4, 5 }
+		local idx = order[((slotIndex - 1) % #order) + 1]
+		local extraRing = math.floor((slotIndex - 1) / #order)
+		if extraRing > 0 then
+			return pts[idx] + Vector3.new(4 * extraRing, 0, -4 * extraRing)
+		end
+		return pts[idx]
+	elseif count >= 1 then
+		return pts[((slotIndex - 1) % count) + 1]
+	end
+	return plazaPos + PLAZA_GUARD_OFFSETS[((slotIndex - 1) % #PLAZA_GUARD_OFFSETS) + 1]
+end
 
 local function populateBlockGarrison(blockId: string): ()
 	local st = blockStates[blockId]
@@ -554,9 +707,10 @@ local function populateBlockGarrison(blockId: string): ()
 		end
 	end
 
-	-- Major Urban Turf Blocks spawn 4 Rivals (HQ = 3 + 1 Boss); Secondary Mini Outposts spawn 2 Rivals (1 PlayerGuard when owned)!
+	-- Major Urban Turf Blocks: 4 Rivals (HQ = 3 + 1 Boss) OR (2 + HiredGuardQuota) Player Standard Turf Guards
+	-- Secondary Mini Outposts: 2 Rivals OR (1 + HiredGuardQuota) Player Standard Turf Guards
 	local isMini = spec.IsMiniOutpost == true
-	local targetNormal = if not isMafia then (if isMini then 1 else 2)
+	local targetNormal = if not isMafia then ((if isMini then 1 else 2) + (st.HiredGuardQuota or 0))
 		elseif isMini then 2
 		elseif spec.IsHQ then 3
 		else 4
@@ -565,8 +719,8 @@ local function populateBlockGarrison(blockId: string): ()
 	while existingNormal < targetNormal do
 		existingNormal += 1
 		local sp: Vector3
-		if isMini and #pts >= 3 then
-			sp = pts[math.min(#pts, existingNormal + 1)]
+		if isMini then
+			sp = getMiniOutpostSpawnPos(pts, spec.PlazaPos, existingNormal)
 		else
 			local offset = PLAZA_GUARD_OFFSETS[((existingNormal - 1) % #PLAZA_GUARD_OFFSETS) + 1]
 			sp = spec.PlazaPos + offset
@@ -577,30 +731,52 @@ local function populateBlockGarrison(blockId: string): ()
 	if isMafia and spec.IsHQ and existingBoss < 1 then
 		local bossPos = spec.PlazaPos + PLAZA_GUARD_OFFSETS[4]
 		table.insert(activeAgents, buildTurfAgentModel("Mafia", st.Owner, blockId, blockId, bossPos, true, pts))
-	elseif not isMafia and st.HiredGuardQuota > 0 then
-		while existingBoss < st.HiredGuardQuota do
-			existingBoss += 1
-			local offset = PLAZA_GUARD_OFFSETS[((existingBoss - 1) % #PLAZA_GUARD_OFFSETS) + 1] + Vector3.new(2, 0, -2)
-			table.insert(activeAgents, buildTurfAgentModel("PlayerGuard", st.Owner, blockId, blockId, spec.PlazaPos + offset, true, pts))
-		end
 	end
 
 	st.DefendersAlive = countLivingDefendersForBlock(blockId, st.Owner)
+end
 
-	-- Update 3D Turf Guard Hiring Prompt visibility & live garrison count
-	local gp = blockGuardPrompts[blockId]
-	if gp and gp.Parent then
-		if isMafia then
-			gp.Enabled = false
-		else
-			gp.Enabled = true
-			if existingBoss >= HIRE_TURF_GUARDS_COUNT then
-				gp.ActionText = string.format("Turf Bodyguards Active (%d/%d)", existingBoss, HIRE_TURF_GUARDS_COUNT)
-			else
-				gp.ActionText = string.format("Hire %d Turf Bodyguards (%dG)", HIRE_TURF_GUARDS_COUNT, HIRE_TURF_GUARDS_COST)
+local function syncFactionBlockQuotas(factionId: string): ()
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return
+	end
+	local anyChanged = false
+	for blockId, st in pairs(blockStates) do
+		if st.Owner == factionId then
+			local desired = getFactionBlockGuardQuota(factionId, blockId)
+			if st.HiredGuardQuota ~= desired then
+				local prevQuota = st.HiredGuardQuota or 0
+				st.HiredGuardQuota = desired
+				anyChanged = true
+				if blockHibernated[blockId] == true then
+					st.DefendersAlive = getExpectedGarrisonCount(st)
+				else
+					if desired > prevQuota then
+						populateBlockGarrison(blockId)
+					else
+						local baseFree = if st.Spec.IsMiniOutpost == true then 1 else 2
+						local maxAllowed = baseFree + desired
+						local kept = 0
+						for i = #activeAgents, 1, -1 do
+							local a = activeAgents[i]
+							if a.HomeBlockId == blockId and a.FactionId == factionId and a.Kind == "PlayerGuard" and a.Model.Parent and a.Humanoid.Health > 0 then
+								if kept < maxAllowed then
+									kept += 1
+								else
+									a.Model:Destroy()
+									table.remove(activeAgents, i)
+								end
+							end
+						end
+						st.DefendersAlive = countLivingDefendersForBlock(blockId, factionId)
+					end
+				end
+				syncBlockVisuals(blockId)
 			end
-			gp.ObjectText = spec.DisplayName .. " Defense Post"
 		end
+	end
+	if anyChanged then
+		notifyChanged(true)
 	end
 end
 
@@ -623,7 +799,12 @@ local function findBestEnemyTarget(agent: TurfAgent): (Humanoid?, BasePart?, Mod
 	local myFaction = agent.FactionId
 	local isMafia = (agent.Kind ~= "PlayerGuard")
 	local isNight = ReplicatedStorage:GetAttribute("IsNight") == true
-	local maxRange = if agent.Kind == "MafiaRaider" then 78 elseif isNight and isMafia then 74 elseif isMafia then 66 else 56
+	local upgradeSpec = if not isMafia then TurfConfig.GetGuardUpgradeSpec(agent.GuardLevel) else nil
+	local maxRange = if agent.Kind == "MafiaRaider" then 78
+		elseif isNight and isMafia then 74
+		elseif isMafia then 66
+		elseif upgradeSpec then upgradeSpec.DetectRange
+		else 78
 
 	local bestHum: Humanoid? = nil
 	local bestRoot: BasePart? = nil
@@ -724,6 +905,33 @@ local function findBestEnemyTarget(agent: TurfAgent): (Humanoid?, BasePart?, Mod
 				end
 			end
 		end
+
+		-- 4. Retaliate against long-range snipers who recently shot this Turf Guard!
+		if not bestHum then
+			local lastAtkAt = agent.Model:GetAttribute("LastAttackedAt")
+			local lastAtkUid = agent.Model:GetAttribute("LastAttackerUserId")
+			if typeof(lastAtkAt) == "number" and (os.clock() - lastAtkAt) <= 6 and typeof(lastAtkUid) == "number" then
+				local attacker = Players:GetPlayerByUserId(lastAtkUid)
+				if attacker and attacker.Character then
+					local pFaction = BaseService.GetPlayerFactionId(attacker)
+					if pFaction ~= myFaction then
+						local r = attacker.Character:FindFirstChild("HumanoidRootPart")
+						local h = attacker.Character:FindFirstChildOfClass("Humanoid")
+						if r and r:IsA("BasePart") and h and h.Health > 0 and not isInsideSafePlayerBase(r.Position) then
+							local d = (r.Position - myPos).Magnitude
+							local smokeUntil = attacker:GetAttribute("InSmokeUntil")
+							local inSmoke = typeof(smokeUntil) == "number" and smokeUntil > os.clock() and d > 16
+							if not inSmoke and d <= PLAYER_GUARD_RETALIATION_RANGE then
+								bestHum = h
+								bestRoot = r
+								bestModel = attacker.Character
+								bestDist = d
+							end
+						end
+					end
+				end
+			end
+		end
 	end
 
 	return bestHum, bestRoot, bestModel, bestDist
@@ -750,21 +958,37 @@ local function stepAgentAI(agent: TurfAgent, now: number): ()
 
 	local enemyHum, enemyRoot, enemyModel, enemyDist = findBestEnemyTarget(agent)
 	if enemyHum and enemyRoot and enemyModel then
+		local isPlayerGuard = (agent.Kind == "PlayerGuard")
+		local upgradeSpec = if isPlayerGuard then TurfConfig.GetGuardUpgradeSpec(agent.GuardLevel) else nil
 		local isBladeMafia = (agent.BladeStyle ~= nil)
 		local isNinja = (agent.BladeStyle == "Ninja")
 		local meleeRange = if isBladeMafia then 13.5 else 11.5
-		local shootRange = if agent.IsBoss then 60 else 54
-		local meleeCd = if isNinja then 0.85 elseif isBladeMafia then 1.0 else 1.1
-		local rangedCd = if agent.IsBoss then 1.05 elseif agent.Kind == "PlayerGuard" then 1.15 else 1.35
+		local shootRange = if isPlayerGuard and upgradeSpec
+			then (if agent.IsBoss then upgradeSpec.EliteShootRange else upgradeSpec.StandardShootRange)
+			elseif agent.IsBoss then 60
+			else 54
+		local meleeCd = if isPlayerGuard then 0.70 elseif isNinja then 0.85 elseif isBladeMafia then 1.0 else 1.1
+		local rangedCd = if isPlayerGuard then 0.70 elseif agent.IsBoss then 1.05 else 1.35
 
 		if enemyDist <= meleeRange and (now - agent.LastAttackAt) >= meleeCd then
 			agent.LastAttackAt = now
 			MafiaVisualBuilder.TriggerAttackAnim(agent.Model)
 			local victimPlayer = Players:GetPlayerFromCharacter(enemyModel)
 			if victimPlayer then
-				CombatLockService.MarkUnderAttack(victimPlayer, agent.Root.Position, if isBladeMafia then (tostring(agent.BladeStyle) .. " Mafia") else "Turf Rival")
+				CombatLockService.MarkUnderAttack(victimPlayer, agent.Root.Position, if isBladeMafia then (tostring(agent.BladeStyle) .. " Mafia") else "Turf Guard")
+			else
+				enemyModel:SetAttribute("LastAttackedAt", now)
 			end
-			local dmg = if agent.IsBoss then 26 elseif isBladeMafia then 18 else 14
+			local dmg: number
+			if isPlayerGuard and upgradeSpec then
+				local basePvP = if agent.IsBoss then upgradeSpec.ElitePvPMeleeDmg else upgradeSpec.StandardPvPMeleeDmg
+				dmg = if victimPlayer then basePvP else math.floor(basePvP * PLAYER_GUARD_NPC_DAMAGE_MULT + 0.5)
+			else
+				local baseMafia = if agent.IsBoss then 26 elseif isBladeMafia then 18 else 14
+				dmg = if agent.Kind == "MafiaRaider" and agent.RaidTier > 0
+					then math.floor(baseMafia * (1 + agent.RaidTier * RAID_ESCALATION_DMG_STEP) + 0.5)
+					else baseMafia
+			end
 			enemyHum:TakeDamage(dmg)
 			if isBladeMafia and agent.BladeStyle then
 				local clashPoint = (agent.Root.Position + enemyRoot.Position) * 0.5 + Vector3.new(0, 1.5, 0)
@@ -781,14 +1005,27 @@ local function stepAgentAI(agent: TurfAgent, now: number): ()
 			MafiaVisualBuilder.TriggerAttackAnim(agent.Model)
 			local victimPlayer = Players:GetPlayerFromCharacter(enemyModel)
 			if victimPlayer then
-				CombatLockService.MarkUnderAttack(victimPlayer, agent.Root.Position, if isBladeMafia then (tostring(agent.BladeStyle) .. " Mafia") else "Turf Rival")
+				CombatLockService.MarkUnderAttack(victimPlayer, agent.Root.Position, if isBladeMafia then (tostring(agent.BladeStyle) .. " Mafia") else "Turf Guard")
+			else
+				enemyModel:SetAttribute("LastAttackedAt", now)
 			end
 			local fromPos = agent.Root.Position + Vector3.new(0, 1.4, 0)
 			local tracerCol = if isNinja then Color3.fromRGB(178, 192, 218) elseif isBladeMafia then Color3.fromRGB(214, 62, 68) else TurfConfig.ResolveFactionColor(agent.FactionId)
 			BlackMarketService.SpawnBulletTracer(fromPos, enemyRoot.Position, tracerCol)
 			BlackMarketService.BroadcastSFX(if agent.IsBoss then "SMGShot" else "EnemyShot", fromPos)
-			if math.random() < 0.70 then
-				enemyHum:TakeDamage(if agent.IsBoss then 16 elseif isBladeMafia then 12 else 10)
+			local hitChance = if isPlayerGuard then (if agent.IsBoss then 0.85 else 0.80) else 0.70
+			if math.random() < hitChance then
+				local dmg: number
+				if isPlayerGuard and upgradeSpec then
+					local basePvP = if agent.IsBoss then upgradeSpec.ElitePvPRangedDmg else upgradeSpec.StandardPvPRangedDmg
+					dmg = if victimPlayer then basePvP else math.floor(basePvP * PLAYER_GUARD_NPC_DAMAGE_MULT + 0.5)
+				else
+					local baseMafia = if agent.IsBoss then 16 elseif isBladeMafia then 12 else 10
+					dmg = if agent.Kind == "MafiaRaider" and agent.RaidTier > 0
+						then math.floor(baseMafia * (1 + agent.RaidTier * RAID_ESCALATION_DMG_STEP) + 0.5)
+						else baseMafia
+				end
+				enemyHum:TakeDamage(dmg)
 				BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
 			end
 		end
@@ -801,6 +1038,16 @@ local function stepAgentAI(agent: TurfAgent, now: number): ()
 			agent.Humanoid:MoveTo(agent.Root.Position)
 		end
 		return
+	end
+
+	-- Out-of-combat health regeneration for Player Turf Guards so survivors recover between raids!
+	if agent.Kind == "PlayerGuard" and agent.Humanoid.Health < agent.Humanoid.MaxHealth then
+		local lastHitAt = agent.Model:GetAttribute("LastAttackedAt")
+		local lastHitNum = if typeof(lastHitAt) == "number" then lastHitAt else 0
+		if (now - agent.LastAttackAt) >= PLAYER_GUARD_REGEN_IDLE_SEC and (now - lastHitNum) >= PLAYER_GUARD_REGEN_IDLE_SEC then
+			local healAmt = math.max(8, math.ceil(agent.Humanoid.MaxHealth * PLAYER_GUARD_REGEN_PCT_PER_TICK))
+			agent.Humanoid.Health = math.min(agent.Humanoid.MaxHealth, agent.Humanoid.Health + healAmt)
+		end
 	end
 
 	-- Mafia Raiders march relentlessly into their target block's Capture Plaza!
@@ -845,7 +1092,8 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 	st.CapturingFaction = nil
 	st.UnderAttackUntil = 0
 	st.AttackerName = nil
-	st.HiredGuardQuota = 0
+	st.HiredGuardQuota = getFactionBlockGuardQuota(newOwner, blockId)
+	st.RaidEscalation = 0
 
 	-- Replace old garrison with new owner's garrison!
 	clearBlockGarrison(blockId, oldOwner)
@@ -890,14 +1138,18 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 			if firstStockSummary == "" then
 				firstStockSummary = stockSummary
 			end
+			local guardHint = if st.HiredGuardQuota >= MAX_BLOCK_GUARD_UPGRADES
+				then string.format("MAX %d/%d Permanent Guards Deployed!", st.HiredGuardQuota, MAX_BLOCK_GUARD_UPGRADES)
+				elseif st.HiredGuardQuota > 0 then string.format("%d/%d Permanent Guards Restored • Upgrade more in Empire [U]!", st.HiredGuardQuota, MAX_BLOCK_GUARD_UPGRADES)
+				else string.format("Unlock up to %d Permanent Turf Guards in Empire [U] -> Syndicate Ops!", MAX_BLOCK_GUARD_UPGRADES)
 			sendToast(
 				wp,
 				string.format(
-					"📦 %s STOLEN! +%dG, %s • Press [E] at Defense Post to hire 3 Turf Bodyguards (%dG)!",
+					"📦 %s STOLEN! +%dG, %s • %s",
 					st.Spec.DisplayName,
 					gold,
 					stockSummary,
-					HIRE_TURF_GUARDS_COST
+					guardHint
 				)
 			)
 		end
@@ -1132,10 +1384,11 @@ local function tryLaunchMafiaRaid(): ()
 		end
 	end
 
-	local raiderCount = 4
+	local raidTier = math.clamp(target.RaidEscalation or 0, 0, MAX_RAID_ESCALATION)
+	local raiderCount = 4 + raidTier
 	local raiders: { TurfAgent } = {}
 	for i = 1, raiderCount do
-		local offset = Vector3.new((i - 2.5) * 5.5, 3.5, math.random(-5, 5))
+		local offset = Vector3.new((i - (raiderCount + 1) * 0.5) * 4.8, 3.5, math.random(-5, 5))
 		local isCapo = (i == 1)
 		local agent = buildTurfAgentModel(
 			"MafiaRaider",
@@ -1144,7 +1397,8 @@ local function tryLaunchMafiaRaid(): ()
 			target.Id,
 			Vector3.new(spawnBase.X, 4, spawnBase.Z) + offset,
 			isCapo,
-			target.Spec.PatrolPoints
+			target.Spec.PatrolPoints,
+			raidTier
 		)
 		table.insert(activeAgents, agent)
 		table.insert(raiders, agent)
@@ -1153,20 +1407,36 @@ local function tryLaunchMafiaRaid(): ()
 	local mafiaName = TurfConfig.GetFactionDisplayName(attackingMafia)
 	target.UnderAttackUntil = os.clock() + 45
 	target.AttackerName = mafiaName
+	target.RaidEscalation = math.min(MAX_RAID_ESCALATION, raidTier + 1)
 
 	table.insert(activeRaids, {
 		TargetBlockId = target.Id,
 		MafiaFactionId = attackingMafia,
 		OwnerFaction = target.Owner,
 		Raiders = raiders,
+		RaidTier = raidTier,
 		StartedAt = os.clock(),
 	})
 
 	for _, op in ipairs(ownerPlayers) do
-		sendToast(op, string.format("%s is raiding %s! Defend your team's territory!", mafiaName, target.Spec.DisplayName))
+		if raidTier > 0 then
+			sendToast(
+				op,
+				string.format(
+					"%s launched a %d-unit ESCALATED RAID (Tier %d/%d) on %s! Defend your team's territory!",
+					mafiaName,
+					raiderCount,
+					raidTier,
+					MAX_RAID_ESCALATION,
+					target.Spec.DisplayName
+				)
+			)
+		else
+			sendToast(op, string.format("%s launched a %d-unit raid on %s! Defend your team's territory!", mafiaName, raiderCount, target.Spec.DisplayName))
+		end
 	end
 	notifyChanged(true)
-	print(string.format("[TurfService] %s launched a %d-unit raid on %s!", mafiaName, raiderCount, target.Id))
+	print(string.format("[TurfService] %s launched a %d-unit raid (Tier %d/%d) on %s!", mafiaName, raiderCount, raidTier, MAX_RAID_ESCALATION, target.Id))
 end
 
 local function updateActiveRaids(now: number): ()
@@ -1181,11 +1451,23 @@ local function updateActiveRaids(now: number): ()
 
 		local st = blockStates[raid.TargetBlockId]
 		if alive == 0 then
-			-- Raid defeated -> reward all co-op base defenders!
+			-- Raid defeated -> reward all co-op base defenders (scales with raid escalation tier)!
 			if st and st.Owner == raid.OwnerFaction then
+				local goldReward = 110 + raid.RaidTier * 35
+				local expReward = 40 + raid.RaidTier * 10
+				local repReward = 25 + raid.RaidTier * 8
 				for _, op in ipairs(getPlayersFromFaction(raid.OwnerFaction)) do
-					PlayerDataService.AddRewards(op, 110, 40, 25)
-					sendToast(op, string.format("🛡️ DEFENDED %s! Repelled %s raid (+110G, +25 Rep)!", st.Spec.DisplayName, TurfConfig.GetFactionDisplayName(raid.MafiaFactionId)))
+					PlayerDataService.AddRewards(op, goldReward, expReward, repReward)
+					sendToast(
+						op,
+						string.format(
+							"🛡️ DEFENDED %s! Repelled %s raid (+%dG, +%d Rep)!",
+							st.Spec.DisplayName,
+							TurfConfig.GetFactionDisplayName(raid.MafiaFactionId),
+							goldReward,
+							repReward
+						)
+					)
 				end
 				st.UnderAttackUntil = 0
 			end
@@ -1263,7 +1545,8 @@ local function payPassiveTurfIncome(): ()
 	end
 end
 
--- Hire 3 Elite Syndicate Bodyguards to permanently defend a captured Turf Block!
+-- Per-Block Permanent Upgradable Turf Guard Hire (0/5 -> 5/5): adds +1 Standard Turf Guard per upgrade!
+-- Saved permanently per player & block in DataStore; auto-restores whenever you capture or rejoin.
 function TurfService.HireTurfGuards(player: Player, blockId: string): (boolean, string)
 	local st = blockStates[blockId]
 	if not st then
@@ -1271,27 +1554,65 @@ function TurfService.HireTurfGuards(player: Player, blockId: string): (boolean, 
 	end
 	local myFaction = BaseService.GetPlayerFactionId(player)
 	if st.Owner ~= myFaction then
-		return false, "Steal " .. st.Spec.DisplayName .. " first before hiring Turf Bodyguards!"
+		return false, "Capture " .. st.Spec.DisplayName .. " first before adding Turf Guards!"
 	end
 
-	local aliveHired = 0
-	for _, a in ipairs(activeAgents) do
-		if a.HomeBlockId == blockId and a.FactionId == myFaction and a.Kind == "PlayerGuard" and a.IsBoss and a.Model.Parent and a.Humanoid.Health > 0 then
-			aliveHired += 1
-		end
-	end
-	if aliveHired >= HIRE_TURF_GUARDS_COUNT then
-		return false, string.format("%s already has all %d Hired Turf Bodyguards on duty!", st.Spec.DisplayName, HIRE_TURF_GUARDS_COUNT)
+	local curQuota = math.max(st.HiredGuardQuota or 0, PlayerDataService.GetTurfBlockGuardCount(player, blockId))
+	if curQuota >= MAX_BLOCK_GUARD_UPGRADES then
+		return false, string.format("%s is already at MAX %d/%d Permanent Turf Guards!", st.Spec.DisplayName, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
 	end
 
-	if not PlayerDataService.SpendCoins(player, HIRE_TURF_GUARDS_COST) then
-		return false, string.format("Need %d Gold to hire %d Turf Bodyguards for %s!", HIRE_TURF_GUARDS_COST, HIRE_TURF_GUARDS_COUNT, st.Spec.DisplayName)
+	local nextTier = curQuota + 1
+	local isMini = st.Spec.IsMiniOutpost == true
+	local cost = TurfConfig.GetBlockGuardHireCost(isMini, nextTier)
+	if not cost then
+		return false, string.format("%s is already at MAX %d/%d Permanent Turf Guards!", st.Spec.DisplayName, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
 	end
 
-	st.HiredGuardQuota = HIRE_TURF_GUARDS_COUNT
-	populateBlockGarrison(blockId)
+	if not PlayerDataService.SpendCoins(player, cost) then
+		return false, string.format("Need %d Gold to permanently unlock Turf Guard #%d for %s!", cost, nextTier, st.Spec.DisplayName)
+	end
+
+	PlayerDataService.SetTurfBlockGuardCount(player, blockId, nextTier)
+	st.HiredGuardQuota = getFactionBlockGuardQuota(myFaction, blockId)
+	if blockHibernated[blockId] == true then
+		st.DefendersAlive = getExpectedGarrisonCount(st)
+		syncBlockVisuals(blockId)
+	else
+		populateBlockGarrison(blockId)
+		syncBlockVisuals(blockId)
+	end
 	notifyChanged(true)
-	return true, string.format("🛡️ Deployed %d Elite Turf Bodyguards to defend %s!", HIRE_TURF_GUARDS_COUNT, st.Spec.DisplayName)
+	return true, string.format("Permanently unlocked Turf Guard %d/%d for %s (-%dG)!", nextTier, MAX_BLOCK_GUARD_UPGRADES, st.Spec.DisplayName, cost)
+end
+
+-- Upgrade Player Turf Guards (Lv.1 -> Lv.5) via Empire Menu: increases Health & PvP Damage across all controlled blocks!
+function TurfService.UpgradeTurfGuards(player: Player): (boolean, string)
+	local curLevel = getPlayerOwnGuardLevel(player)
+	if curLevel >= TurfConfig.MAX_GUARD_LEVEL then
+		local maxSpec = TurfConfig.GetGuardUpgradeSpec(TurfConfig.MAX_GUARD_LEVEL)
+		return false, string.format("Your Turf Guards are already MAX Lv.%d %s!", TurfConfig.MAX_GUARD_LEVEL, maxSpec.Title)
+	end
+
+	local nextLevel = curLevel + 1
+	local nextSpec = TurfConfig.GetGuardUpgradeSpec(nextLevel)
+	if not PlayerDataService.SpendCoins(player, nextSpec.Cost) then
+		return false, string.format("Need %d Gold to upgrade Turf Guards to Lv.%d %s!", nextSpec.Cost, nextLevel, nextSpec.Title)
+	end
+
+	PlayerDataService.SetTurfGuardLevel(player, nextLevel)
+	local myFaction = BaseService.GetPlayerFactionId(player)
+	syncFactionGuardStats(myFaction)
+	notifyChanged(true)
+
+	return true, string.format(
+		"TURF GUARDS LV.%d: %s! (%d HP • %d/%d PvP DMG across all controlled turf)",
+		nextLevel,
+		nextSpec.Title,
+		nextSpec.StandardHP,
+		nextSpec.StandardPvPRangedDmg,
+		nextSpec.StandardPvPMeleeDmg
+	)
 end
 
 -- Wire All 16 Interactive Tribute Vaults & Neighborhood Street Food / Buff Kiosks!
@@ -1404,59 +1725,6 @@ local function wireInteractivePOIs(): ()
 			)
 		end
 	end
-
-	-- 3. Physical 3D Turf Defense Command Post on every block (Hire 3 Elite Turf Bodyguards once captured!)
-	table.clear(blockGuardPrompts)
-	local postsParent = npcFolder or Workspace
-	for _, blockId in ipairs(TurfConfig.BlockOrder) do
-		local st = blockStates[blockId]
-		if st then
-			local post = Instance.new("Part")
-			post.Name = "TurfDefensePost_" .. blockId
-			post.Size = Vector3.new(2.2, 4.4, 2.2)
-			post.CFrame = CFrame.new(st.Spec.PlazaPos + Vector3.new(11, 2.2, -11))
-			post.Color = Color3.fromRGB(32, 36, 46)
-			post.Material = Enum.Material.Metal
-			post.Anchored = true
-			post.CanCollide = false
-			post.CanQuery = false
-			post.TopSurface = Enum.SurfaceType.Smooth
-			post.BottomSurface = Enum.SurfaceType.Smooth
-			post.Parent = postsParent
-
-			local cap = Instance.new("Part")
-			cap.Name = "PostShieldCap"
-			cap.Size = Vector3.new(2.6, 0.5, 2.6)
-			cap.CFrame = post.CFrame * CFrame.new(0, 2.35, 0)
-			cap.Color = Color3.fromRGB(238, 192, 68)
-			cap.Material = Enum.Material.Metal
-			cap.Anchored = true
-			cap.CanCollide = false
-			cap.CanQuery = false
-			cap.Parent = post
-
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "HireTurfGuardsPrompt"
-			prompt.ActionText = string.format("Hire %d Turf Bodyguards (%dG)", HIRE_TURF_GUARDS_COUNT, HIRE_TURF_GUARDS_COST)
-			prompt.ObjectText = st.Spec.DisplayName .. " Defense Post"
-			prompt.KeyboardKeyCode = Enum.KeyCode.E
-			prompt.HoldDuration = 0.25
-			prompt.MaxActivationDistance = 14
-			prompt.RequiresLineOfSight = false
-			prompt.Enabled = not TurfConfig.IsMafiaFaction(st.Owner)
-			prompt.Parent = post
-			blockGuardPrompts[blockId] = prompt
-
-			local bidCopy = blockId
-			table.insert(
-				conns,
-				prompt.Triggered:Connect(function(player: Player)
-					local _, msg = TurfService.HireTurfGuards(player, bidCopy)
-					sendToast(player, msg)
-				end)
-			)
-		end
-	end
 end
 
 -- Public API for RaiderChefService & RestaurantService
@@ -1528,6 +1796,8 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 				UnderAttack = isUnderAttack,
 				DefendersAlive = st.DefendersAlive,
 				HiredGuards = st.HiredGuardQuota,
+				NextGuardHireCost = TurfConfig.GetBlockGuardHireCost(st.Spec.IsMiniOutpost == true, (st.HiredGuardQuota or 0) + 1),
+				RaidEscalation = st.RaidEscalation or 0,
 				IsHQ = st.Spec.IsHQ,
 				IsMiniOutpost = st.Spec.IsMiniOutpost == true,
 				PlazaX = st.Spec.PlazaPos.X,
@@ -1544,6 +1814,12 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 		if needed > 0 and c >= needed then monopolies += 1 end
 	end
 
+	local ownGuardLevel = getPlayerOwnGuardLevel(player)
+	local effectiveGuardLevel = getFactionGuardLevel(myFaction)
+	local nextGuardCost = if ownGuardLevel < TurfConfig.MAX_GUARD_LEVEL
+		then TurfConfig.GetGuardUpgradeSpec(ownGuardLevel + 1).Cost
+		else nil
+
 	return {
 		Blocks = blocksOut,
 		OwnedCount = ownedCount,
@@ -1551,8 +1827,13 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 		IncomePerCycle = math.floor(totalIncome * (1 + monopolies * 0.5)),
 		Monopolies = monopolies,
 		MyFaction = myFaction,
-		GuardHireCost = HIRED_TURF_GUARD_COST,
-		MaxHiredGuards = MAX_HIRED_TURF_GUARDS,
+		GuardHireCost = TurfConfig.BLOCK_GUARD_COSTS_MAJOR[1],
+		MaxHiredGuards = MAX_BLOCK_GUARD_UPGRADES,
+		MaxRaidEscalation = MAX_RAID_ESCALATION,
+		TurfGuardLevel = ownGuardLevel,
+		EffectiveTurfGuardLevel = effectiveGuardLevel,
+		MaxTurfGuardLevel = TurfConfig.MAX_GUARD_LEVEL,
+		NextGuardUpgradeCost = nextGuardCost,
 	}
 end
 
@@ -1635,6 +1916,7 @@ function TurfService.Start(): ()
 				AttackerName = nil,
 				DefendersAlive = 0,
 				HiredGuardQuota = 0,
+				RaidEscalation = 0,
 			}
 			blockStates[blockId] = st
 			lastGuardDiedAt[blockId] = 0
@@ -1651,15 +1933,24 @@ function TurfService.Start(): ()
 
 	wireInteractivePOIs()
 
-	-- Re-sync colors & team names whenever a player joins a Castle Base!
+	-- Re-sync colors, team names, Turf Guard levels & permanent per-block quotas whenever a player joins a Castle Base!
 	unsubBase = BaseService.OnBaseAssigned(function(_, slot)
 		local baseFaction = BaseService.GetBaseFactionId(slot)
+		syncFactionGuardStats(baseFaction)
+		syncFactionBlockQuotas(baseFaction)
 		for blockId, st in pairs(blockStates) do
 			if st.Owner == baseFaction then
 				syncBlockVisuals(blockId)
 			end
 		end
 		notifyChanged(true)
+	end)
+
+	-- Also sync if DataStore finishes loading a player's saved TurfGuardLevel / TurfBlockGuards after joining a base!
+	unsubProfile = PlayerDataService.OnProfileChanged(function(player)
+		local myFaction = BaseService.GetPlayerFactionId(player)
+		syncFactionGuardStats(myFaction)
+		syncFactionBlockQuotas(myFaction)
 	end)
 
 	-- ONLY return controlled blocks back to Mafia when the LAST co-op teammate leaves the base!
@@ -1673,12 +1964,20 @@ function TurfService.Start(): ()
 					st.CaptureProgress = 0
 					st.CapturingFaction = nil
 					st.UnderAttackUntil = 0
+					st.HiredGuardQuota = 0
+					st.RaidEscalation = 0
 					clearBlockGarrison(blockId, baseFaction)
-					populateBlockGarrison(blockId)
+					if blockHibernated[blockId] then
+						st.DefendersAlive = getExpectedGarrisonCount(st)
+					else
+						populateBlockGarrison(blockId)
+					end
 					syncBlockVisuals(blockId)
 				end
 			end
 		else
+			syncFactionGuardStats(baseFaction)
+			syncFactionBlockQuotas(baseFaction)
 			for blockId, st in pairs(blockStates) do
 				if st.Owner == baseFaction then
 					syncBlockVisuals(blockId)
@@ -1802,6 +2101,7 @@ function TurfService.Stop(): ()
 	if economyThread then task.cancel(economyThread); economyThread = nil end
 	if unsubBase then unsubBase(); unsubBase = nil end
 	if unsubBaseReleased then unsubBaseReleased(); unsubBaseReleased = nil end
+	if unsubProfile then unsubProfile(); unsubProfile = nil end
 	for _, c in ipairs(conns) do c:Disconnect() end
 	table.clear(conns)
 	if npcFolder then npcFolder:ClearAllChildren() end

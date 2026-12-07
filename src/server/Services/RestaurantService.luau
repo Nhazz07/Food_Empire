@@ -3950,6 +3950,8 @@ local function setupRemotes(): ()
 				ok, msg = RetentionService.RedeemPromoCode(player, arg)
 			elseif action == "HireTurfGuards" and typeof(arg) == "string" then
 				ok, msg = TurfService.HireTurfGuards(player, arg)
+			elseif action == "UpgradeTurfGuards" then
+				ok, msg = TurfService.UpgradeTurfGuards(player)
 			elseif action == "BuyArmoredVan" then
 				ok, msg = ScooterService.BuyArmoredVan(player)
 			elseif action == "ToggleArmoredVan" then

@@ -27,6 +27,9 @@ local BodyguardConfig = require(
 local RestaurantSecurityConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RestaurantSecurityConfig")
 )
+local TurfConfig = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("TurfConfig")
+)
 local ModelPreviewHelper = require("./ModelPreviewHelper")
 local CurrencyIconHelper = require("./CurrencyIconHelper")
 local AudioController = require("./AudioController")
@@ -36,6 +39,7 @@ export type MenuTab = "Kitchen" | "Warehouses" | "Upgrades" | "Market" | "BlackM
 export type ActionCallback = (action: string, arg: any?) -> ()
 type EmpireSubTab = "HQ" | "Security" | "Syndicate"
 type SecuritySubView = "Timed" | "Classes" | "Gear"
+type SyndicateSubView = "Turf" | "Businesses" | "Heists" | "Contracts"
 type MarketSubTab = "Weapons" | "Supplies" | "Bodyguards" | "GuardGear"
 type BlackMarketSubTab = "Weapons" | "Gadgets" | "Bodyguards" | "Mercenaries" | "Premium"
 type WeaponFilter = "All" | "Melee" | "Pistol" | "Shotgun" | "SMG" | "AssaultRifle" | "Sniper" | "Gear"
@@ -154,6 +158,7 @@ local tabActiveBars: { [MenuTab]: Frame } = {}
 local currentTab: MenuTab = "Kitchen"
 local currentEmpireSubTab: EmpireSubTab = "HQ"
 local currentSecuritySubView: SecuritySubView = "Timed"
+local currentSyndicateSubView: SyndicateSubView = "Turf"
 local currentMarketSubTab: MarketSubTab = "Weapons"
 local currentMarketWeaponFilter: WeaponFilter = "All"
 local currentBMSubTab: BlackMarketSubTab = "Weapons"
@@ -1888,6 +1893,8 @@ local function renderUpgrades(state: { [string]: any }): ()
 		else false
 	local curCoins = tonumber(profile.Coins) or 0
 
+	makeSectionDivider(scrollFrame :: ScrollingFrame, "CO-OP BASE & RESTAURANT HQ", C_BRASS)
+
 	-- Featured Co-op Base Command Strip (Shows Base Leader status + Leader's KICK PARTNER button + SWITCH BASE!)
 	do
 		local coop = if typeof(state.CoopTeam) == "table" then state.CoopTeam else nil
@@ -2090,6 +2097,20 @@ local function renderUpgrades(state: { [string]: any }): ()
 		if not hasVIPBooths then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "BuyVIPBooths" }) end end else nil
 	)
 
+	local nextDefCost = DEFENSE_COSTS[defLv + 1]
+	addUpgradeRow(
+		"DEF",
+		string.format("BASE DEFENSES  |  TIER %d / 3", defLv),
+		"Installs Watchtower Turrets (Tier 2) and fortified perimeter defenses (Tier 3).",
+		if nextDefCost then string.format("UPG %sG", formatCommaInt(nextDefCost)) else "MAX TIER",
+		if nextDefCost then C_OXBLOOD else C_DISABLED,
+		function() if dispatchAction then dispatchAction("UpgradeDefenses", nil) end end,
+		if nextDefCost then dualOpts.UpgradeDefenses.RobuxPrice else nil,
+		if nextDefCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "UpgradeDefenses" }) end end else nil
+	)
+
+	makeSectionDivider(scrollFrame :: ScrollingFrame, "KITCHEN & DELIVERY STAFF", C_OWNED)
+
 	local canHire = crewCount < maxCrew
 	addUpgradeRow(
 		"CRW",
@@ -2100,6 +2121,19 @@ local function renderUpgrades(state: { [string]: any }): ()
 		function() if dispatchAction then dispatchAction("HireCrew", nil) end end,
 		if canHire then dualOpts.HireCrew.RobuxPrice else nil,
 		if canHire then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "HireCrew" }) end end else nil
+	)
+
+	local chefTier = tonumber(state.ChefTier) or 1
+	local chefTitles = { "LINE COOK", "SOUS CHEF", "HEAD CHEF", "EXECUTIVE CHEF", "MICHELIN MASTER" }
+	local chefCosts = { [2] = 2500, [3] = 6500, [4] = 14000, [5] = 28000 }
+	local nextChefCost = chefCosts[chefTier + 1]
+	addUpgradeRow(
+		"CHM",
+		string.format("CHEF MASTERY  |  LV.%d %s", chefTier, chefTitles[chefTier] or "LINE COOK"),
+		"Promote your Chefs for up to +68% cook speed, +70% dish profit, and Golden Michelin Toque + Sparkle Aura at Lv.5!",
+		if nextChefCost then string.format("UPGRADE %sG", formatCommaInt(nextChefCost)) else "MAX MICHELIN",
+		if nextChefCost then C_GOLD else C_DISABLED,
+		function() if nextChefCost and dispatchAction then dispatchAction("UpgradeChefMastery", nil) end end
 	)
 
 	local waiterCount = state.WaiterCount or 0
@@ -2114,20 +2148,6 @@ local function renderUpgrades(state: { [string]: any }): ()
 		function() if nextWaiterCost and dispatchAction then dispatchAction("HireWaiter", nil) end end,
 		if nextWaiterCost then dualOpts.HireWaiter.RobuxPrice else nil,
 		if nextWaiterCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "HireWaiter" }) end end else nil
-	)
-
-	-- Option 1: Staff Mastery Upgrades (Chefs & Waiters Lv.1 -> Lv.5)
-	local chefTier = tonumber(state.ChefTier) or 1
-	local chefTitles = { "LINE COOK", "SOUS CHEF", "HEAD CHEF", "EXECUTIVE CHEF", "MICHELIN MASTER" }
-	local chefCosts = { [2] = 2500, [3] = 6500, [4] = 14000, [5] = 28000 }
-	local nextChefCost = chefCosts[chefTier + 1]
-	addUpgradeRow(
-		"CHM",
-		string.format("CHEF MASTERY  |  LV.%d %s", chefTier, chefTitles[chefTier] or "LINE COOK"),
-		"Promote your Chefs for up to +68% cook speed, +70% dish profit, and Golden Michelin Toque + Sparkle Aura at Lv.5!",
-		if nextChefCost then string.format("UPGRADE %sG", formatCommaInt(nextChefCost)) else "MAX MICHELIN",
-		if nextChefCost then C_GOLD else C_DISABLED,
-		function() if nextChefCost and dispatchAction then dispatchAction("UpgradeChefMastery", nil) end end
 	)
 
 	local waiterTier = tonumber(state.WaiterTier) or 1
@@ -2156,6 +2176,8 @@ local function renderUpgrades(state: { [string]: any }): ()
 		if nextCourierCost then dualOpts.HireCourier.RobuxPrice else nil,
 		if nextCourierCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "HireCourier" }) end end else nil
 	)
+
+	makeSectionDivider(scrollFrame :: ScrollingFrame, "CITY BRANCHES & MARKET EVENTS", C_TEAL)
 
 	local branch = state.CentralParkBranch
 	local ownsBranch = typeof(branch) == "table" and branch.Owned == true
@@ -2249,18 +2271,6 @@ local function renderUpgrades(state: { [string]: any }): ()
 		end
 	)
 
-	local nextDefCost = DEFENSE_COSTS[defLv + 1]
-	addUpgradeRow(
-		"DEF",
-		string.format("BASE DEFENSES  |  TIER %d / 3", defLv),
-		"Installs Watchtower Turrets (Tier 2) and fortified perimeter defenses (Tier 3).",
-		if nextDefCost then string.format("UPG %sG", formatCommaInt(nextDefCost)) else "MAX TIER",
-		if nextDefCost then C_OXBLOOD else C_DISABLED,
-		function() if dispatchAction then dispatchAction("UpgradeDefenses", nil) end end,
-		if nextDefCost then dualOpts.UpgradeDefenses.RobuxPrice else nil,
-		if nextDefCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "UpgradeDefenses" }) end end else nil
-	)
-
 	-- Quick-link Card into the Unified Restaurant Security & Bodyguard Hub!
 	addUpgradeRow(
 		"GRD",
@@ -2279,47 +2289,118 @@ local function renderUpgrades(state: { [string]: any }): ()
 	end
 
 	-- =========================================================================
-	-- SYNDICATE OPS SUB-TAB (Turf Defense, Central Park Vault, Prestige, Families & Contracts)
+	-- SYNDICATE OPS SUB-TAB (Tidy 4-Category Filter: Turf | Businesses | Heists | Contracts)
 	-- =========================================================================
-	-- Turf Defense Dashboard & Central Park Mega Supply Vault Tracker
-	do
-		local cp = if typeof(state.CentralParkBranch) == "table" then state.CentralParkBranch else nil
-		local turf = if typeof(state.Turf) == "table" then state.Turf else nil
-		local ownedCount = if turf then (tonumber(turf.OwnedCount) or 0) else 0
-		local totalBlocks = if turf then (tonumber(turf.TotalBlocks) or 52) else 52
-		local incCycle = if turf then (tonumber(turf.IncomePerCycle) or 0) else 0
-		local guardCost = if turf then (tonumber(turf.GuardHireCost) or 600) else 600
-		local maxTurfGuards = if turf then (tonumber(turf.MaxHiredGuards) or 3) else 3
-		local myFaction = if turf and typeof(turf.MyFaction) == "string" and turf.MyFaction ~= ""
-			then turf.MyFaction
-			elseif typeof(state.BaseSlot) == "string" and state.BaseSlot ~= "" then ("Base_" .. state.BaseSlot)
-			else ("Player_" .. tostring(Players.LocalPlayer.UserId))
+	local cp = if typeof(state.CentralParkBranch) == "table" then state.CentralParkBranch else nil
+	local turf = if typeof(state.Turf) == "table" then state.Turf else nil
+	local ownedCount = if turf then (tonumber(turf.OwnedCount) or 0) else 0
+	local totalBlocks = if turf then (tonumber(turf.TotalBlocks) or 52) else 52
+	local incCycle = if turf then (tonumber(turf.IncomePerCycle) or 0) else 0
+	local maxTurfGuards = if turf then (tonumber(turf.MaxHiredGuards) or TurfConfig.MAX_BLOCK_GUARD_UPGRADES) else TurfConfig.MAX_BLOCK_GUARD_UPGRADES
+	local maxRaidEsc = if turf then (tonumber(turf.MaxRaidEscalation) or TurfConfig.MAX_RAID_ESCALATION) else TurfConfig.MAX_RAID_ESCALATION
+	local myFaction = if turf and typeof(turf.MyFaction) == "string" and turf.MyFaction ~= ""
+		then turf.MyFaction
+		elseif typeof(state.BaseSlot) == "string" and state.BaseSlot ~= "" then ("Base_" .. state.BaseSlot)
+		else ("Player_" .. tostring(Players.LocalPlayer.UserId))
 
-		makeSectionDivider(
-			scrollFrame :: ScrollingFrame,
-			string.format("TURF DEFENSE & MEGA STORAGE  •  %d / %d BLOCKS  •  +%dG + 10-70 STOCK / 20s", ownedCount, totalBlocks, incCycle),
-			C_TEAL
-		)
+	-- Clean 4-Pill Category Bar matching Security Hub (Turf | Businesses | Heists & Ops | Rank & Prestige)
+	local synViewBar = Instance.new("Frame")
+	synViewBar.Name = "SyndicateViewBar"
+	synViewBar.Size = UDim2.new(1, -6, 0, 34)
+	synViewBar.BackgroundTransparency = 1
+	synViewBar.Parent = scrollFrame
+	local svl = Instance.new("UIListLayout")
+	svl.FillDirection = Enum.FillDirection.Horizontal
+	svl.SortOrder = Enum.SortOrder.LayoutOrder
+	svl.Padding = UDim.new(0, 6)
+	svl.Parent = synViewBar
 
-		-- Central Park Mega Supply Vault (100-300 Stock) Status & GPS Card
-		local vaultCd = if cp then (tonumber(cp.MegaVaultCooldownLeft) or 0) else 0
-		local vaultReady = (vaultCd <= 0)
-		local vaultPos = if cp and typeof(cp.MegaVaultPos) == "table"
-			then Vector3.new(tonumber(cp.MegaVaultPos.X) or 0, tonumber(cp.MegaVaultPos.Y) or 4, tonumber(cp.MegaVaultPos.Z) or 42)
-			else Vector3.new(0, 4, 42)
+	local synViews: { { Id: SyndicateSubView, Label: string, Col: Color3 } } = {
+		{ Id = "Turf", Label = string.format("TURF (%d/%d)", ownedCount, totalBlocks), Col = C_TEAL },
+		{ Id = "Businesses", Label = "BUSINESSES", Col = C_BRASS },
+		{ Id = "Heists", Label = "HEISTS & OPS", Col = C_OXBLOOD },
+		{ Id = "Contracts", Label = "RANK & PRESTIGE", Col = C_GOLD },
+	}
+	for vIdx, sv in ipairs(synViews) do
+		local active = (currentSyndicateSubView == sv.Id)
+		local vb = makeBtn(synViewBar, sv.Label, if active then sv.Col else C_BG_CARD_ALT, UDim2.new(), UDim2.new(0.25, -4.5, 0, 32), function()
+			AudioController.PlayClick()
+			currentSyndicateSubView = sv.Id
+			if scrollFrame then scrollFrame.CanvasPosition = Vector2.new(0, 0) end
+			render()
+		end)
+		vb.Name = "SyndicateView_" .. sv.Id
+		vb.LayoutOrder = vIdx
+		vb.TextSize = 10
+		if active then
+			local st = vb:FindFirstChildOfClass("UIStroke")
+			if st then
+				st.Color = C_GOLD_HI
+				st.Thickness = 1.8
+			end
+		end
+	end
+
+	-- -------------------------------------------------------------------------
+	-- 1. TURF VIEW (All Turf Upgrades, Empire Raiders & Controlled Turf Blocks!)
+	-- -------------------------------------------------------------------------
+	if currentSyndicateSubView == "Turf" then
+		makeSectionDivider(scrollFrame :: ScrollingFrame, "TURF FORCES & PERMANENT UPGRADES", C_GOLD)
+
+		-- Turf Guard Upgrade (Lv.1 -> Lv.5): permanently boosts Health & PvP Damage of all Turf Guards!
+		local maxGuardLv = if turf then (tonumber(turf.MaxTurfGuardLevel) or TurfConfig.MAX_GUARD_LEVEL) else TurfConfig.MAX_GUARD_LEVEL
+		local guardLv = math.clamp(if turf then (tonumber(turf.TurfGuardLevel) or 1) else 1, 1, maxGuardLv)
+		local effGuardLv = math.clamp(if turf then (tonumber(turf.EffectiveTurfGuardLevel) or guardLv) else guardLv, 1, maxGuardLv)
+		local curGuardSpec = TurfConfig.GetGuardUpgradeSpec(guardLv)
+		local nextGuardSpec = if guardLv < maxGuardLv then TurfConfig.GetGuardUpgradeSpec(guardLv + 1) else nil
+		local teamTag = if effGuardLv > guardLv then string.format(" (TEAM LV.%d)", effGuardLv) else ""
+		local guardDesc = if nextGuardSpec
+			then string.format(
+				"Health: %d -> %d HP  •  PvP DMG: %d -> %d Ranged | %d -> %d Melee (All Turf Blocks)",
+				curGuardSpec.StandardHP,
+				nextGuardSpec.StandardHP,
+				curGuardSpec.StandardPvPRangedDmg,
+				nextGuardSpec.StandardPvPRangedDmg,
+				curGuardSpec.StandardPvPMeleeDmg,
+				nextGuardSpec.StandardPvPMeleeDmg
+			)
+			else string.format(
+				"MAX TIER — %d HP  •  %d Ranged / %d Melee PvP DMG across all controlled turf!",
+				curGuardSpec.StandardHP,
+				curGuardSpec.StandardPvPRangedDmg,
+				curGuardSpec.StandardPvPMeleeDmg
+			)
 		addUpgradeRow(
-			"PRK",
-			if vaultReady then "CENTRAL PARK MEGA VAULT  |  READY (100-300 STOCK)" else string.format("CENTRAL PARK MEGA VAULT  |  RESTOCKING %ds", vaultCd),
-			"High-risk heist guarded by Central Park Samurai/Ninja Mafia. Clear nearby guards & steal 100-300 random Fish/Meat/Veg/Fruit stock + 450G!",
-			if vaultReady then "GPS TO VAULT" else string.format("GPS (%ds)", vaultCd),
-			if vaultReady then C_OWNED else C_STEEL,
+			"GRD",
+			string.format("TURF GUARD UPGRADE  |  LV.%d / %d %s%s", guardLv, maxGuardLv, curGuardSpec.Title, teamTag),
+			guardDesc,
+			if nextGuardSpec then string.format("UPGRADE %sG", formatCommaInt(nextGuardSpec.Cost)) else string.format("MAX LV.%d", maxGuardLv),
+			if nextGuardSpec then C_GOLD else C_DISABLED,
 			function()
-				WaypointController.SetCustomWaypoint(vaultPos, "Central Park Mega Vault (100-300 Stock)")
-				EmpireMenuController.Close()
+				if nextGuardSpec and dispatchAction then
+					dispatchAction("UpgradeTurfGuards", nil)
+				end
 			end
 		)
 
-		-- Owned Stolen Turf Blocks Roster with Live Guard Count & 1-Click Reinforce (600G -> 3 Elite Guards!)
+		local raiderCount = state.RaiderCount or 0
+		local maxRaiders = state.MaxRaiders or 2
+		local nextRaider = state.NextRaiderCost
+		addUpgradeRow(
+			"RDR",
+			string.format("EMPIRE RAIDERS  |  %d / %d", raiderCount, maxRaiders),
+			"Autonomous syndicate raiders that march across the city capturing Neutral & Rival turf blocks for your team.",
+			if nextRaider then string.format("HIRE %sG", formatCommaInt(nextRaider)) else "SQUAD ACTIVE",
+			if nextRaider then C_OXBLOOD else C_OWNED,
+			function() if nextRaider and dispatchAction then dispatchAction("HireRaider", nil) end end
+		)
+
+		makeSectionDivider(
+			scrollFrame :: ScrollingFrame,
+			string.format("CONTROLLED TURF BLOCKS  •  %d / %d  •  +%dG + 10-70 STOCK / 20s", ownedCount, totalBlocks, incCycle),
+			C_TEAL
+		)
+
 		local ownedList: { { [string]: any } } = {}
 		if turf and typeof(turf.Blocks) == "table" then
 			for _, b in pairs(turf.Blocks) do
@@ -2341,8 +2422,8 @@ local function renderUpgrades(state: { [string]: any }): ()
 		if #ownedList == 0 then
 			addUpgradeRow(
 				"TUR",
-				"NO STOLEN TURF BLOCKS YET  |  CAPTURE FOR 10-70 STOCK!",
-				"Capture any of the 52 Mafia city blocks to earn passive Gold + 10-70 random storage every 20s and hire 3 Bodyguards per block.",
+				"NO CONTROLLED TURF BLOCKS YET  |  CAPTURE FOR 10-70 STOCK!",
+				"Capture any of the 52 Mafia city blocks to earn passive Gold + 10-70 random storage every 20s and permanently unlock up to 5 extra Turf Guards per block.",
 				"GPS NEAREST TURF",
 				C_BRASS,
 				function()
@@ -2370,20 +2451,24 @@ local function renderUpgrades(state: { [string]: any }): ()
 				end
 			)
 		else
-			for idx = 1, math.min(#ownedList, 12) do
-				local blk = ownedList[idx]
+			for _, blk in ipairs(ownedList) do
 				local blkId = tostring(blk.Id or "")
 				local blkName = tostring(blk.DisplayName or blkId)
 				local hired = tonumber(blk.HiredGuards) or 0
 				local alive = tonumber(blk.DefendersAlive) or 0
 				local incG = tonumber(blk.IncomeGold) or 25
+				local isMini = blk.IsMiniOutpost == true
+				local raidEsc = tonumber(blk.RaidEscalation) or 0
 				local underAtk = blk.UnderAttack == true
 				local blkPos = Vector3.new(tonumber(blk.PlazaX) or 0, 4, tonumber(blk.PlazaZ) or 0)
+				local nextHireCost = tonumber(blk.NextGuardHireCost) or TurfConfig.GetBlockGuardHireCost(isMini, hired + 1)
+				local canAddGuard = (hired < maxTurfGuards) and (nextHireCost ~= nil)
 
 				local rowCard = makeCard(scrollFrame :: ScrollingFrame, 72, if underAtk then C_OXBLOOD elseif hired >= maxTurfGuards then C_OWNED else C_GOLD_LO)
+				local zoneTag = if isMini then "MINI" else "MAJOR"
 				local titleStr = if underAtk
-					then string.format("%s  •  UNDER ATTACK!", string.upper(blkName))
-					else string.format("%s  •  +%dG & 10-70 STOCK / 20s", string.upper(blkName), incG)
+					then string.format("%s [%s]  •  UNDER ATTACK!", string.upper(blkName), zoneTag)
+					else string.format("%s [%s]  •  +%dG & 10-70 STOCK / 20s", string.upper(blkName), zoneTag, incG)
 				local tLbl = Instance.new("TextLabel")
 				tLbl.Position = UDim2.fromOffset(14, 10)
 				tLbl.Size = UDim2.new(1, -248, 0, 20)
@@ -2396,6 +2481,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 				tLbl.TextColor3 = if underAtk then Color3.fromRGB(255, 118, 124) else C_TEXT_PRIMARY
 				tLbl.Parent = rowCard
 
+				local raidTag = if raidEsc > 0 then string.format("  •  RAID +%d/%d", raidEsc, maxRaidEsc) else ""
 				local subLbl = Instance.new("TextLabel")
 				subLbl.Position = UDim2.fromOffset(14, 34)
 				subLbl.Size = UDim2.new(1, -248, 0, 26)
@@ -2403,10 +2489,11 @@ local function renderUpgrades(state: { [string]: any }): ()
 				subLbl.Font = Enum.Font.GothamBold
 				subLbl.TextXAlignment = Enum.TextXAlignment.Left
 				subLbl.Text = string.format(
-					"BODYGUARDS: %d / %d HIRED  •  %d DEFENDERS ALIVE",
+					"PERM GUARDS: %d / %d  •  %d ALIVE%s",
 					hired,
 					maxTurfGuards,
-					alive
+					alive,
+					raidTag
 				)
 				subLbl.TextSize = 10.5
 				subLbl.TextColor3 = if hired >= maxTurfGuards then Color3.fromRGB(116, 234, 168) else Color3.fromRGB(244, 198, 98)
@@ -2418,298 +2505,295 @@ local function renderUpgrades(state: { [string]: any }): ()
 					EmpireMenuController.Close()
 				end)
 
-				-- 1-Click Hire / Reinforce 3 Elite Turf Bodyguards (600G)
-				local needGuards = (hired < maxTurfGuards) or (alive < maxTurfGuards)
-				local gBtnTxt = if needGuards then string.format("HIRE 3 (%dG)", guardCost) else "3/3 FORTIFIED"
-				makeBtn(rowCard, gBtnTxt, if needGuards then C_TEAL else C_DISABLED, UDim2.new(1, -160, 0.5, -16), UDim2.fromOffset(146, 32), function()
-					if needGuards and dispatchAction then
+				-- Permanent Per-Block Guard Upgrade (0/5 -> 5/5)
+				local gBtnTxt = if canAddGuard and nextHireCost
+					then string.format("+1 GUARD (%sG)", formatCommaInt(nextHireCost))
+					else string.format("MAX %d/%d", maxTurfGuards, maxTurfGuards)
+				makeBtn(rowCard, gBtnTxt, if canAddGuard then C_TEAL else C_DISABLED, UDim2.new(1, -160, 0.5, -16), UDim2.fromOffset(146, 32), function()
+					if canAddGuard and dispatchAction then
 						dispatchAction("HireTurfGuards", blkId)
 					end
 				end)
 			end
 		end
+		return
 	end
 
-	-- 7-Day Daily Syndicate Vault & Godfather Prestige Rebirth
-	local pv = state.PrestigeVault
-	if typeof(pv) == "table" then
-		local canClaim = pv.CanClaimToday == true
+	-- -------------------------------------------------------------------------
+	-- 2. BUSINESSES VIEW (City Mafia Restaurants & Front Businesses!)
+	-- -------------------------------------------------------------------------
+	if currentSyndicateSubView == "Businesses" then
+		makeSectionDivider(scrollFrame :: ScrollingFrame, "CONQUERABLE CITY RESTAURANTS", C_BRASS)
+
+		local mafiaRests = state.MafiaRestaurants
+		if typeof(mafiaRests) == "table" then
+			for _, mr in ipairs(mafiaRests) do
+				if typeof(mr) == "table" and typeof(mr.Id) == "string" then
+					local rid = mr.Id
+					local owned = mr.OwnedByMe == true
+					local chefHired = mr.ChefHired == true
+					local underRev = mr.UnderRevenge == true
+					local cardAcc = if underRev then C_OXBLOOD elseif owned then C_OWNED else C_BRASS
+					local mCard = makeCard(scrollFrame :: ScrollingFrame, 88, cardAcc)
+					local restIcon = if rid == "ObsidianNoodleHouse" then "RST_Noodle" elseif rid == "VelvetSteakhouse" then "RST_Steak" else "RST_Oyster"
+					ModelPreviewHelper.CreatePreview(mCard, "Empire", restIcon, UDim2.fromOffset(54, 54), UDim2.new(0, 14, 0, 17), Color3.fromRGB(22, 24, 31), cardAcc)
+
+					local mTitle = Instance.new("TextLabel")
+					mTitle.Position = UDim2.new(0, 78, 0, 10)
+					mTitle.Size = UDim2.new(1, -334, 0, 20)
+					mTitle.BackgroundTransparency = 1
+					mTitle.Font = Enum.Font.GothamBlack
+					mTitle.TextXAlignment = Enum.TextXAlignment.Left
+					mTitle.TextSize = 13
+					mTitle.TextColor3 = C_TEXT_PRIMARY
+					mTitle.Text = if underRev
+						then string.format("%s  |  REVENGE RAID (%ds)!", string.upper(tostring(mr.DisplayName)), tonumber(mr.RevengeTimeLeft) or 0)
+						elseif owned and chefHired then string.format("%s  |  OWNED & SELLING (+%dG)", string.upper(tostring(mr.DisplayName)), tonumber(mr.CycleGold) or 100)
+						elseif owned then string.format("%s  |  CONQUERED (HIRE CHEF)", string.upper(tostring(mr.DisplayName)))
+						else string.format("%s  |  %s (%d ALIVE)", string.upper(tostring(mr.DisplayName)), string.upper(tostring(mr.FactionName)), tonumber(mr.DefendersAlive) or 3)
+					mTitle.Parent = mCard
+
+					local mDesc = Instance.new("TextLabel")
+					mDesc.Position = UDim2.new(0, 78, 0, 32)
+					mDesc.Size = UDim2.new(1, -334, 0, 44)
+					mDesc.BackgroundTransparency = 1
+					mDesc.Font = Enum.Font.Gotham
+					mDesc.TextWrapped = true
+					mDesc.TextXAlignment = Enum.TextXAlignment.Left
+					mDesc.TextSize = 11
+					mDesc.TextColor3 = C_TEXT_MUTED
+					mDesc.Text = if underRev
+						then "ALERT: Defeated Apex Mafia is raiding to take back this restaurant! Defend it or dispatch Samurai/Ninja Mafia!"
+						elseif owned then string.format("You control this City Restaurant! Hire a Chef (%dG) to cook & sell for +%dG & +%d Rep every 18s.", tonumber(mr.ChefHireCost) or 450, tonumber(mr.CycleGold) or 100, tonumber(mr.CycleRep) or 20)
+						else string.format("Guarded by strong %s! Wipe them out yourself or hire Samurai/Ninja Mafia in Black Market -> Mercenaries to conquer it.", tostring(mr.FactionName))
+					mDesc.Parent = mCard
+
+					makeBtn(mCard, "VISIT", C_BG_SUBTLE, UDim2.new(1, -242, 0.5, -17), UDim2.fromOffset(78, 34), function()
+						EmpireMenuController.Close()
+						if dispatchAction then dispatchAction("TeleportMafiaRestaurant", rid) end
+					end)
+					if owned and not chefHired then
+						makeBtn(mCard, string.format("CHEF %dG", tonumber(mr.ChefHireCost) or 450), C_OWNED, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
+							if dispatchAction then dispatchAction("HireMafiaRestaurantChef", rid) end
+						end)
+					elseif owned and chefHired then
+						makeBtn(mCard, if underRev then "SEND MERCS" else "CHEF ACTIVE", if underRev then C_OXBLOOD else C_DISABLED, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
+							if underRev and dispatchAction then dispatchAction("OrderMercenaryAssault", rid) end
+						end)
+					else
+						makeBtn(mCard, "SEND MERCS", C_OXBLOOD, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
+							if dispatchAction then dispatchAction("OrderMercenaryAssault", rid) end
+						end)
+					end
+				end
+			end
+		end
+
+		makeSectionDivider(scrollFrame :: ScrollingFrame, "MAFIA FRONT BUSINESSES & WALL SAFES", C_OWNED)
+
+		local frontBiz = state.FrontBusinesses
+		if typeof(frontBiz) == "table" then
+			for _, biz in ipairs(frontBiz) do
+				if typeof(biz) == "table" and typeof(biz.Id) == "string" then
+					local bid = biz.Id
+					local owned = biz.Owned == true
+					local safeG = tonumber(biz.SafeGold) or 0
+					addUpgradeRow(
+						"BIZ_" .. bid,
+						if owned then string.format("%s  |  SAFE: %d / %dG", string.upper(tostring(biz.DisplayName)), safeG, tonumber(biz.MaxSafeGold) or 700) else string.format("FRONT BUSINESS: %s", string.upper(tostring(biz.DisplayName))),
+						tostring(biz.PerkLabel or "Passive Wall Safe Gold & Empire Perk."),
+						if owned then (if safeG > 0 then string.format("COLLECT +%dG", safeG) else "FILLING...") else string.format("BUY  %dG", tonumber(biz.Cost) or 800),
+						if owned then (if safeG > 0 then C_OWNED else C_DISABLED) else C_OXBLOOD,
+						function()
+							if dispatchAction then
+								dispatchAction(if owned then "CollectBusinessSafe" else "BuyFrontBusiness", bid)
+							end
+						end
+					)
+				end
+			end
+		end
+		return
+	end
+
+	-- -------------------------------------------------------------------------
+	-- 3. HEISTS & OPS VIEW (Vaults, Penthouse Heist, Bounties, Convoys & Events!)
+	-- -------------------------------------------------------------------------
+	if currentSyndicateSubView == "Heists" then
+		makeSectionDivider(scrollFrame :: ScrollingFrame, "VAULTS, HEISTS & BOUNTIES", C_OXBLOOD)
+
+		-- Central Park Mega Supply Vault (100-300 Stock)
+		local vaultCd = if cp then (tonumber(cp.MegaVaultCooldownLeft) or 0) else 0
+		local vaultReady = (vaultCd <= 0)
+		local vaultPos = if cp and typeof(cp.MegaVaultPos) == "table"
+			then Vector3.new(tonumber(cp.MegaVaultPos.X) or 0, tonumber(cp.MegaVaultPos.Y) or 4, tonumber(cp.MegaVaultPos.Z) or 42)
+			else Vector3.new(0, 4, 42)
 		addUpgradeRow(
-			"DAY",
-			string.format("7-DAY SYNDICATE VAULT  |  STREAK: %d / 7", tonumber(pv.Streak) or 0),
-			tostring(pv.NextRewardLabel or "Daily login rewards escalating up to a FREE 5-Minute Samurai Mafia Contract on Day 7!"),
-			if canClaim then "CLAIM VAULT" else "CLAIMED TODAY",
-			if canClaim then C_OWNED else C_DISABLED,
+			"PRK",
+			if vaultReady then "CENTRAL PARK MEGA VAULT  |  READY (100-300 STOCK)" else string.format("CENTRAL PARK MEGA VAULT  |  RESTOCKING %ds", vaultCd),
+			"High-risk heist guarded by Central Park Samurai/Ninja Mafia. Clear nearby guards & steal 100-300 random Fish/Meat/Veg/Fruit stock + 450G!",
+			if vaultReady then "GPS TO VAULT" else string.format("GPS (%ds)", vaultCd),
+			if vaultReady then C_OWNED else C_STEEL,
 			function()
-				if canClaim and dispatchAction then dispatchAction("ClaimDailyVault", nil) end
+				WaypointController.SetCustomWaypoint(vaultPos, "Central Park Mega Vault (100-300 Stock)")
+				EmpireMenuController.Close()
 			end
 		)
 
-		local pLv = tonumber(pv.PrestigeLevel) or 0
-		local maxP = tonumber(pv.MaxPrestigeLevel) or 10
-		local reqRep = tonumber(pv.RequiredRep) or 2000
-		local isMaxP = pv.IsMaxPrestige == true
-		local canP = pv.CanPrestige == true
-		local reqLabel = if isMaxP
-			then "MAX PRESTIGE"
-			elseif pLv == 0 then string.format("REQ LV.10 / %s REP", formatCommaInt(reqRep))
-			else string.format("REQ LV.10 & %s REP", formatCommaInt(reqRep))
+		local keycards = tonumber(state.VaultKeycards) or 0
 		addUpgradeRow(
-			"PRS",
-			string.format("GODFATHER PRESTIGE  |  CURRENT: P%d / P%d (+%d%% GOLD & REP)", pLv, maxP, pLv * 25),
-			if isMaxP
-				then "Maximum Godfather Prestige reached! Enjoy your permanent +250% lifetime Gold & Reputation multiplier!"
-				elseif pLv == 0 then string.format("At HQ Lv.10 or %s Rep, rebirth your HQ for a permanent +25%% lifetime multiplier while keeping all weapons, gear & bodyguards!", formatCommaInt(reqRep))
-				else string.format("Rebuild HQ to Lv.10 & reach %s Rep to ascend to P%d (+%d%% lifetime Gold & Rep). Keeps all weapons, gear & bodyguards!", formatCommaInt(reqRep), pLv + 1, (pLv + 1) * 25),
-			if isMaxP then "MAXED" elseif canP then "PRESTIGE NOW" else reqLabel,
-			if canP then C_BRASS else C_DISABLED,
-			function()
-				if canP and dispatchAction then dispatchAction("TriggerGodfatherPrestige", nil) end
-			end
-		)
-	end
-
-	-- Note: Syndicate Families moved directly to the On-Screen HUD (SyndicateFamilyController) for instant access!
-
-	local keycards = tonumber(state.VaultKeycards) or 0
-	addUpgradeRow(
-		"VLT",
-		string.format("TERRITORY SUPPLY VAULT HEIST  |  KEYCARDS: %d", keycards),
-		"Crack a Corner Territory Supply Vault for +320G (+440G with Keycard from Territory Rivals), +55 Rep, +15 Stock & 1 Rare Catch!",
-		if keycards > 0 then "KEYCARD HEIST" else "CRACK VAULT",
-		C_OXBLOOD,
-		function()
-			if dispatchAction then
-				dispatchAction("CrackTerritoryVault", nil)
-			end
-		end
-	)
-
-	addUpgradeRow(
-		"EMP",
-		"FOOD EMPEROR SYNDICATE MONUMENT  |  CENTRAL PLAZA",
-		"Claim your live Food Emperor Tribute (+150G & +25 Rep as #1 Food Emperor, or +65G Syndicate Stipend) from the Central Monument.",
-		"CLAIM TRIBUTE",
-		C_BRASS,
-		function()
-			if dispatchAction then
-				dispatchAction("ClaimEmperorTribute", nil)
-			end
-		end
-	)
-
-	-- Dynamic Noir Weather & Midnight Blackout Bullion Truck
-	local weather = state.Weather
-	if typeof(weather) == "table" then
-		local blackoutLive = weather.BlackoutTruckActive == true
-		local cycleCd = tonumber(weather.CycleCooldown) or 0
-		local truckGold = tonumber(weather.TruckRewardGold) or 380
-		local btnLabel = if blackoutLive
-			then string.format("RAID TRUCK +%dG", truckGold)
-			elseif cycleCd > 0 then string.format("WAIT %ds", cycleCd)
-			else "SHIFT WEATHER"
-		local btnCol = if blackoutLive then C_OXBLOOD elseif cycleCd > 0 then C_DISABLED else C_STEEL
-		addUpgradeRow(
-			"WTH",
-			string.format("CITY WEATHER: %s", tostring(weather.Title or "CLEAR NOIR")),
-			tostring(weather.BonusDesc or "Dynamic Noir Rainstorm, Harbor Fog & Midnight Blackout events."),
-			btnLabel,
-			btnCol,
+			"VLT",
+			string.format("TERRITORY SUPPLY VAULT HEIST  |  KEYCARDS: %d", keycards),
+			"Crack a Corner Territory Supply Vault for +320G (+440G with Keycard from Territory Rivals), +55 Rep, +15 Stock & 1 Rare Catch!",
+			if keycards > 0 then "KEYCARD HEIST" else "CRACK VAULT",
+			C_OXBLOOD,
 			function()
 				if dispatchAction then
-					if blackoutLive then
-						EmpireMenuController.Close()
-						dispatchAction("RaidBlackoutTruck", nil)
-					elseif cycleCd <= 0 then
-						dispatchAction("CycleWeather", nil)
-					end
+					dispatchAction("CrackTerritoryVault", nil)
 				end
 			end
 		)
-	end
 
-	-- 3-Stage Crimson Don's Penthouse Heist (Endgame Raid)
-	local heist = state.PenthouseHeist
-	local heistStage = if typeof(heist) == "table" and typeof(heist.ActiveStage) == "number" then heist.ActiveStage else 0
-	local heistCd = if typeof(heist) == "table" and typeof(heist.Cooldown) == "number" then heist.Cooldown else 0
-	addUpgradeRow(
-		"HST",
-		if heistStage > 0 then string.format("CRIMSON DON PENTHOUSE HEIST  |  STAGE %d / 3 LIVE", heistStage) else "PENTHOUSE HEIST [REC: LV.4+ & GUN]  |  3-STAGE RAID",
-		"Endgame Boss Raid: Breach the Syndicate Penthouse Compound, defeat 3 armored waves & the Crimson Don (+1,200G, +180 Rep & Trophy)! Bring a Black Market firearm.",
-		if heistStage > 0 then "WARP TO RAID" elseif heistCd > 0 then string.format("LOCKED %ds", heistCd) else "LAUNCH HEIST",
-		if heistStage > 0 or heistCd <= 0 then C_OXBLOOD else C_DISABLED,
-		function()
-			if (heistStage > 0 or heistCd <= 0) and dispatchAction then
-				EmpireMenuController.Close()
-				dispatchAction("StartPenthouseHeist", nil)
-			end
-		end
-	)
-
-	-- Syndicate Bounty Board & Hit Contracts
-	local bnt = state.Bounties
-	local hitLive = typeof(bnt) == "table" and bnt.HitActive == true
-	local hitCd = if typeof(bnt) == "table" and typeof(bnt.HitCooldown) == "number" then bnt.HitCooldown else 0
-	local bntCard = makeCard(scrollFrame :: ScrollingFrame, 84, C_OXBLOOD)
-	ModelPreviewHelper.CreatePreview(bntCard, "Empire", "BNT", UDim2.fromOffset(54, 54), UDim2.new(0, 14, 0, 15), Color3.fromRGB(22, 24, 31), C_OXBLOOD)
-	local bLbl = Instance.new("TextLabel")
-	bLbl.Position = UDim2.new(0, 78, 0, 10)
-	bLbl.Size = UDim2.new(1, -334, 0, 20)
-	bLbl.BackgroundTransparency = 1
-	bLbl.Font = Enum.Font.GothamBlack
-	bLbl.TextXAlignment = Enum.TextXAlignment.Left
-	bLbl.TextSize = 13
-	bLbl.TextColor3 = C_TEXT_PRIMARY
-	bLbl.Text = if hitLive then string.format("ACTIVE HIT CONTRACT: %s", string.upper(tostring(bnt.HitTargetName or "TARGET"))) else "BOUNTY BOARD & HIT CONTRACTS [REC: LV.3+ & GUN]"
-	bLbl.Parent = bntCard
-	local bDesc = Instance.new("TextLabel")
-	bDesc.Position = UDim2.new(0, 78, 0, 32)
-	bDesc.Size = UDim2.new(1, -334, 0, 42)
-	bDesc.BackgroundTransparency = 1
-	bDesc.Font = Enum.Font.Gotham
-	bDesc.TextWrapped = true
-	bDesc.TextXAlignment = Enum.TextXAlignment.Left
-	bDesc.TextSize = 11
-	bDesc.TextColor3 = C_TEXT_MUTED
-	bDesc.Text = "Accept high-value Hit Contracts on armored Syndicate Lieutenants (+460G–620G) or post a 250G bounty on a rival player."
-	bDesc.Parent = bntCard
-	makeBtn(bntCard, "BOUNTY 250G", C_BG_SUBTLE, UDim2.new(1, -242, 0.5, -17), UDim2.fromOffset(82, 34), function()
-		if dispatchAction then dispatchAction("PlacePlayerBounty", { Amount = 250 }) end
-	end)
-	makeBtn(bntCard, if hitLive then "WARP TARGET" elseif hitCd > 0 then string.format("READY %ds", hitCd) else "ACCEPT HIT", if hitLive or hitCd <= 0 then C_OXBLOOD else C_DISABLED, UDim2.new(1, -152, 0.5, -17), UDim2.fromOffset(140, 34), function()
-		if (hitLive or hitCd <= 0) and dispatchAction then
-			EmpireMenuController.Close()
-			dispatchAction("AcceptHitContract", nil)
-		end
-	end)
-
-	-- 3 Apex Mafia-Controlled City Restaurants (Conquer -> Hire Chef -> Sell Food -> Defend Revenge!)
-	local mafiaRests = state.MafiaRestaurants
-	if typeof(mafiaRests) == "table" then
-		for _, mr in ipairs(mafiaRests) do
-			if typeof(mr) == "table" and typeof(mr.Id) == "string" then
-				local rid = mr.Id
-				local owned = mr.OwnedByMe == true
-				local chefHired = mr.ChefHired == true
-				local underRev = mr.UnderRevenge == true
-				local cardAcc = if underRev then C_OXBLOOD elseif owned then C_OWNED else C_BRASS
-				local mCard = makeCard(scrollFrame :: ScrollingFrame, 88, cardAcc)
-				local restIcon = if rid == "ObsidianNoodleHouse" then "RST_Noodle" elseif rid == "VelvetSteakhouse" then "RST_Steak" else "RST_Oyster"
-				ModelPreviewHelper.CreatePreview(mCard, "Empire", restIcon, UDim2.fromOffset(54, 54), UDim2.new(0, 14, 0, 17), Color3.fromRGB(22, 24, 31), cardAcc)
-
-				local mTitle = Instance.new("TextLabel")
-				mTitle.Position = UDim2.new(0, 78, 0, 10)
-				mTitle.Size = UDim2.new(1, -334, 0, 20)
-				mTitle.BackgroundTransparency = 1
-				mTitle.Font = Enum.Font.GothamBlack
-				mTitle.TextXAlignment = Enum.TextXAlignment.Left
-				mTitle.TextSize = 13
-				mTitle.TextColor3 = C_TEXT_PRIMARY
-				mTitle.Text = if underRev
-					then string.format("%s  |  REVENGE RAID (%ds)!", string.upper(tostring(mr.DisplayName)), tonumber(mr.RevengeTimeLeft) or 0)
-					elseif owned and chefHired then string.format("%s  |  OWNED & SELLING (+%dG)", string.upper(tostring(mr.DisplayName)), tonumber(mr.CycleGold) or 100)
-					elseif owned then string.format("%s  |  CONQUERED (HIRE CHEF)", string.upper(tostring(mr.DisplayName)))
-					else string.format("%s  |  %s (%d ALIVE)", string.upper(tostring(mr.DisplayName)), string.upper(tostring(mr.FactionName)), tonumber(mr.DefendersAlive) or 3)
-				mTitle.Parent = mCard
-
-				local mDesc = Instance.new("TextLabel")
-				mDesc.Position = UDim2.new(0, 78, 0, 32)
-				mDesc.Size = UDim2.new(1, -334, 0, 44)
-				mDesc.BackgroundTransparency = 1
-				mDesc.Font = Enum.Font.Gotham
-				mDesc.TextWrapped = true
-				mDesc.TextXAlignment = Enum.TextXAlignment.Left
-				mDesc.TextSize = 11
-				mDesc.TextColor3 = C_TEXT_MUTED
-				mDesc.Text = if underRev
-					then "ALERT: Defeated Apex Mafia is raiding to take back this restaurant! Defend it or dispatch Samurai/Ninja Mafia!"
-					elseif owned then string.format("You control this City Restaurant! Hire a Chef (%dG) to cook & sell for +%dG & +%d Rep every 18s.", tonumber(mr.ChefHireCost) or 450, tonumber(mr.CycleGold) or 100, tonumber(mr.CycleRep) or 20)
-					else string.format("Guarded by strong %s! Wipe them out yourself or hire Samurai/Ninja Mafia in Black Market -> Mercenaries to conquer it.", tostring(mr.FactionName))
-				mDesc.Parent = mCard
-
-				makeBtn(mCard, "VISIT", C_BG_SUBTLE, UDim2.new(1, -242, 0.5, -17), UDim2.fromOffset(78, 34), function()
+		-- 3-Stage Crimson Don's Penthouse Heist
+		local heist = state.PenthouseHeist
+		local heistStage = if typeof(heist) == "table" and typeof(heist.ActiveStage) == "number" then heist.ActiveStage else 0
+		local heistCd = if typeof(heist) == "table" and typeof(heist.Cooldown) == "number" then heist.Cooldown else 0
+		addUpgradeRow(
+			"HST",
+			if heistStage > 0 then string.format("CRIMSON DON PENTHOUSE HEIST  |  STAGE %d / 3 LIVE", heistStage) else "PENTHOUSE HEIST [REC: LV.4+ & GUN]  |  3-STAGE RAID",
+			"Endgame Boss Raid: Breach the Syndicate Penthouse Compound, defeat 3 armored waves & the Crimson Don (+1,200G, +180 Rep & Trophy)! Bring a Black Market firearm.",
+			if heistStage > 0 then "WARP TO RAID" elseif heistCd > 0 then string.format("LOCKED %ds", heistCd) else "LAUNCH HEIST",
+			if heistStage > 0 or heistCd <= 0 then C_OXBLOOD else C_DISABLED,
+			function()
+				if (heistStage > 0 or heistCd <= 0) and dispatchAction then
 					EmpireMenuController.Close()
-					if dispatchAction then dispatchAction("TeleportMafiaRestaurant", rid) end
-				end)
-				if owned and not chefHired then
-					makeBtn(mCard, string.format("CHEF %dG", tonumber(mr.ChefHireCost) or 450), C_OWNED, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
-						if dispatchAction then dispatchAction("HireMafiaRestaurantChef", rid) end
-					end)
-				elseif owned and chefHired then
-					makeBtn(mCard, if underRev then "SEND MERCS" else "CHEF ACTIVE", if underRev then C_OXBLOOD else C_DISABLED, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
-						if underRev and dispatchAction then dispatchAction("OrderMercenaryAssault", rid) end
-					end)
-				else
-					makeBtn(mCard, "SEND MERCS", C_OXBLOOD, UDim2.new(1, -156, 0.5, -17), UDim2.fromOffset(144, 34), function()
-						if dispatchAction then dispatchAction("OrderMercenaryAssault", rid) end
-					end)
+					dispatchAction("StartPenthouseHeist", nil)
 				end
 			end
-		end
-	end
+		)
 
-	-- 3 Ownable Mafia Front Businesses (Passive Wall Safes + Permanent Perks)
-	local frontBiz = state.FrontBusinesses
-	if typeof(frontBiz) == "table" then
-		for _, biz in ipairs(frontBiz) do
-			if typeof(biz) == "table" and typeof(biz.Id) == "string" then
-				local bid = biz.Id
-				local owned = biz.Owned == true
-				local safeG = tonumber(biz.SafeGold) or 0
-				addUpgradeRow(
-					"BIZ_" .. bid,
-					if owned then string.format("%s  |  SAFE: %d / %dG", string.upper(tostring(biz.DisplayName)), safeG, tonumber(biz.MaxSafeGold) or 700) else string.format("FRONT BUSINESS: %s", string.upper(tostring(biz.DisplayName))),
-					tostring(biz.PerkLabel or "Passive Wall Safe Gold & Empire Perk."),
-					if owned then (if safeG > 0 then string.format("COLLECT +%dG", safeG) else "FILLING...") else string.format("BUY  %dG", tonumber(biz.Cost) or 800),
-					if owned then (if safeG > 0 then C_OWNED else C_DISABLED) else C_OXBLOOD,
-					function()
-						if dispatchAction then
-							dispatchAction(if owned then "CollectBusinessSafe" else "BuyFrontBusiness", bid)
+		-- Syndicate Bounty Board & Hit Contracts
+		local bnt = state.Bounties
+		local hitLive = typeof(bnt) == "table" and bnt.HitActive == true
+		local hitCd = if typeof(bnt) == "table" and typeof(bnt.HitCooldown) == "number" then bnt.HitCooldown else 0
+		local bntCard = makeCard(scrollFrame :: ScrollingFrame, 84, C_OXBLOOD)
+		ModelPreviewHelper.CreatePreview(bntCard, "Empire", "BNT", UDim2.fromOffset(54, 54), UDim2.new(0, 14, 0, 15), Color3.fromRGB(22, 24, 31), C_OXBLOOD)
+		local bLbl = Instance.new("TextLabel")
+		bLbl.Position = UDim2.new(0, 78, 0, 10)
+		bLbl.Size = UDim2.new(1, -334, 0, 20)
+		bLbl.BackgroundTransparency = 1
+		bLbl.Font = Enum.Font.GothamBlack
+		bLbl.TextXAlignment = Enum.TextXAlignment.Left
+		bLbl.TextSize = 13
+		bLbl.TextColor3 = C_TEXT_PRIMARY
+		bLbl.Text = if hitLive then string.format("ACTIVE HIT CONTRACT: %s", string.upper(tostring(bnt.HitTargetName or "TARGET"))) else "BOUNTY BOARD & HIT CONTRACTS [REC: LV.3+ & GUN]"
+		bLbl.Parent = bntCard
+		local bDesc = Instance.new("TextLabel")
+		bDesc.Position = UDim2.new(0, 78, 0, 32)
+		bDesc.Size = UDim2.new(1, -334, 0, 42)
+		bDesc.BackgroundTransparency = 1
+		bDesc.Font = Enum.Font.Gotham
+		bDesc.TextWrapped = true
+		bDesc.TextXAlignment = Enum.TextXAlignment.Left
+		bDesc.TextSize = 11
+		bDesc.TextColor3 = C_TEXT_MUTED
+		bDesc.Text = "Accept high-value Hit Contracts on armored Syndicate Lieutenants (+460G–620G) or post a 250G bounty on a rival player."
+		bDesc.Parent = bntCard
+		makeBtn(bntCard, "BOUNTY 250G", C_BG_SUBTLE, UDim2.new(1, -242, 0.5, -17), UDim2.fromOffset(82, 34), function()
+			if dispatchAction then dispatchAction("PlacePlayerBounty", { Amount = 250 }) end
+		end)
+		makeBtn(bntCard, if hitLive then "WARP TARGET" elseif hitCd > 0 then string.format("READY %ds", hitCd) else "ACCEPT HIT", if hitLive or hitCd <= 0 then C_OXBLOOD else C_DISABLED, UDim2.new(1, -152, 0.5, -17), UDim2.fromOffset(140, 34), function()
+			if (hitLive or hitCd <= 0) and dispatchAction then
+				EmpireMenuController.Close()
+				dispatchAction("AcceptHitContract", nil)
+			end
+		end)
+
+		local synOps = state.Syndicate
+		if typeof(synOps) == "table" then
+			local gwActive = synOps.GangWarActive == true
+			local gwCd = tonumber(synOps.GangWarCooldown) or 0
+			addUpgradeRow(
+				"WAR",
+				if gwActive then "GANG WAR CONTRABAND DROP  |  ACTIVE NOW" else "GANG WAR CONTRABAND DROP  |  SKIRMISH",
+				"Contested Central District contraband chest guarded by 2 Elite Enforcers (+380G, +55 Rep & 100 Kevlar Armor).",
+				if gwActive then "WARP TO DROP" elseif gwCd > 0 then string.format("READY %ds", gwCd) else "CALL DROP",
+				if gwActive or gwCd <= 0 then C_OXBLOOD else C_DISABLED,
+				function()
+					if (gwActive or gwCd <= 0) and dispatchAction then
+						EmpireMenuController.Close()
+						dispatchAction("StartGangWarDrop", nil)
+					end
+				end
+			)
+		end
+
+		makeSectionDivider(scrollFrame :: ScrollingFrame, "CONVOYS & CITY EVENTS", C_STEEL)
+
+		local isRunActive = state.DeliveryRunnerActive == true
+		local runCd = state.DeliveryRunnerCooldown or 0
+		addUpgradeRow(
+			"RUN",
+			"DELIVERY RUNNER  |  CENTRAL PLAZA",
+			"Dispatches a runner carrying high-value freight into Central Plaza (+165G). Escort with bodyguards.",
+			if isRunActive then "EN ROUTE" elseif runCd > 0 then string.format("READY %ds", runCd) else "DISPATCH",
+			if not isRunActive and runCd <= 0 then C_OWNED else C_DISABLED,
+			function() if not isRunActive and runCd <= 0 and dispatchAction then dispatchAction("DispatchDeliveryRunner", nil) end end
+		)
+
+		if typeof(synOps) == "table" then
+			local convoyActive = synOps.ConvoyActive == true
+			local convoyCd = tonumber(synOps.ConvoyCooldown) or 0
+			addUpgradeRow(
+				"CNV",
+				"SMUGGLER CONVOY ESCORT  |  CORNER -> PLAZA",
+				"Escort an armored supply transport against Rival Highway Ambushers (+420G, +65 Rep, +8 Ingredients & Ammo).",
+				if convoyActive then "CONVOY LIVE" elseif convoyCd > 0 then string.format("READY %ds", convoyCd) else "LAUNCH CONVOY",
+				if not convoyActive and convoyCd <= 0 then C_OXBLOOD else C_DISABLED,
+				function()
+					if not convoyActive and convoyCd <= 0 and dispatchAction then
+						dispatchAction("StartSmugglerConvoy", nil)
+					end
+				end
+			)
+		end
+
+		-- Dynamic Noir Weather & Midnight Blackout Bullion Truck
+		local weather = state.Weather
+		if typeof(weather) == "table" then
+			local blackoutLive = weather.BlackoutTruckActive == true
+			local cycleCd = tonumber(weather.CycleCooldown) or 0
+			local truckGold = tonumber(weather.TruckRewardGold) or 380
+			local btnLabel = if blackoutLive
+				then string.format("RAID TRUCK +%dG", truckGold)
+				elseif cycleCd > 0 then string.format("WAIT %ds", cycleCd)
+				else "SHIFT WEATHER"
+			local btnCol = if blackoutLive then C_OXBLOOD elseif cycleCd > 0 then C_DISABLED else C_STEEL
+			addUpgradeRow(
+				"WTH",
+				string.format("CITY WEATHER: %s", tostring(weather.Title or "CLEAR NOIR")),
+				tostring(weather.BonusDesc or "Dynamic Noir Rainstorm, Harbor Fog & Midnight Blackout events."),
+				btnLabel,
+				btnCol,
+				function()
+					if dispatchAction then
+						if blackoutLive then
+							EmpireMenuController.Close()
+							dispatchAction("RaidBlackoutTruck", nil)
+						elseif cycleCd <= 0 then
+							dispatchAction("CycleWeather", nil)
 						end
 					end
-				)
-			end
+				end
+			)
 		end
+		return
 	end
 
-	local raiderCount = state.RaiderCount or 0
-	local maxRaiders = state.MaxRaiders or 2
-	local nextRaider = state.NextRaiderCost
-	addUpgradeRow(
-		"RDR",
-		string.format("EMPIRE RAIDERS  |  %d / %d", raiderCount, maxRaiders),
-		"Autonomous syndicate raiders that march across the island capturing Neutral & Rival sectors.",
-		if nextRaider then string.format("HIRE  %dG", nextRaider) else "SQUAD ACTIVE",
-		if nextRaider then C_OXBLOOD else C_OWNED,
-		function() if nextRaider and dispatchAction then dispatchAction("HireRaider", nil) end end
-	)
-
-	local guardCount = state.BodyguardCount or 0
-	local maxGuards = state.MaxBodyguards or 4
-	addUpgradeRow(
-		"GRD",
-		string.format("BODYGUARD SQUAD  |  %d / %d", guardCount, maxGuards),
-		"Recruit up to 4 guards across all 8 specialized classes, outfit all 18 gear items, or deploy timed 5m/10m defenders in the Security Hub.",
-		"SECURITY HUB",
-		C_TEAL,
-		function()
-			currentTab = "Upgrades"
-			currentEmpireSubTab = "Security"
-			currentSecuritySubView = "Classes"
-			render()
-		end
-	)
-
-	local isRunActive = state.DeliveryRunnerActive == true
-	local runCd = state.DeliveryRunnerCooldown or 0
-	addUpgradeRow(
-		"RUN",
-		"DELIVERY RUNNER  |  CENTRAL PLAZA",
-		"Dispatches a runner carrying high-value freight into Central Plaza (+165G). Escort with bodyguards.",
-		if isRunActive then "EN ROUTE" elseif runCd > 0 then string.format("READY %ds", runCd) else "DISPATCH",
-		if not isRunActive and runCd <= 0 then C_OWNED else C_DISABLED,
-		function() if not isRunActive and runCd <= 0 and dispatchAction then dispatchAction("DispatchDeliveryRunner", nil) end end
-	)
+	-- -------------------------------------------------------------------------
+	-- 4. RANK, CONTRACTS & PRESTIGE VIEW
+	-- -------------------------------------------------------------------------
+	makeSectionDivider(scrollFrame :: ScrollingFrame, "SYNDICATE RANK & LIVE CONTRACTS", C_GOLD)
 
 	local syn = state.Syndicate
 	if typeof(syn) == "table" then
@@ -2750,37 +2834,6 @@ local function renderUpgrades(state: { [string]: any }): ()
 		)
 		rSub.Parent = rankCard
 
-		local convoyActive = syn.ConvoyActive == true
-		local convoyCd = tonumber(syn.ConvoyCooldown) or 0
-		addUpgradeRow(
-			"CNV",
-			"SMUGGLER CONVOY ESCORT  |  CORNER -> PLAZA",
-			"Escort an armored supply transport against Rival Highway Ambushers (+420G, +65 Rep, +8 Ingredients & Ammo).",
-			if convoyActive then "CONVOY LIVE" elseif convoyCd > 0 then string.format("READY %ds", convoyCd) else "LAUNCH CONVOY",
-			if not convoyActive and convoyCd <= 0 then C_OXBLOOD else C_DISABLED,
-			function()
-				if not convoyActive and convoyCd <= 0 and dispatchAction then
-					dispatchAction("StartSmugglerConvoy", nil)
-				end
-			end
-		)
-
-		local gwActive = syn.GangWarActive == true
-		local gwCd = tonumber(syn.GangWarCooldown) or 0
-		addUpgradeRow(
-			"WAR",
-			if gwActive then "GANG WAR CONTRABAND DROP  |  ACTIVE NOW" else "GANG WAR CONTRABAND DROP  |  SKIRMISH",
-			"Contested Central District contraband chest guarded by 2 Elite Enforcers (+380G, +55 Rep & 100 Kevlar Armor).",
-			if gwActive then "WARP TO DROP" elseif gwCd > 0 then string.format("READY %ds", gwCd) else "CALL DROP",
-			if gwActive or gwCd <= 0 then C_OXBLOOD else C_DISABLED,
-			function()
-				if (gwActive or gwCd <= 0) and dispatchAction then
-					EmpireMenuController.Close()
-					dispatchAction("StartGangWarDrop", nil)
-				end
-			end
-		)
-
 		local contracts = syn.Contracts
 		if typeof(contracts) == "table" then
 			for idx, c in ipairs(contracts) do
@@ -2806,6 +2859,59 @@ local function renderUpgrades(state: { [string]: any }): ()
 				end
 			end
 		end
+	end
+
+	makeSectionDivider(scrollFrame :: ScrollingFrame, "DAILY VAULT, TRIBUTE & PRESTIGE", C_BRASS)
+
+	local pv = state.PrestigeVault
+	if typeof(pv) == "table" then
+		local canClaim = pv.CanClaimToday == true
+		addUpgradeRow(
+			"DAY",
+			string.format("7-DAY SYNDICATE VAULT  |  STREAK: %d / 7", tonumber(pv.Streak) or 0),
+			tostring(pv.NextRewardLabel or "Daily login rewards escalating up to a FREE 5-Minute Samurai Mafia Contract on Day 7!"),
+			if canClaim then "CLAIM VAULT" else "CLAIMED TODAY",
+			if canClaim then C_OWNED else C_DISABLED,
+			function()
+				if canClaim and dispatchAction then dispatchAction("ClaimDailyVault", nil) end
+			end
+		)
+
+		addUpgradeRow(
+			"EMP",
+			"FOOD EMPEROR SYNDICATE MONUMENT  |  CENTRAL PLAZA",
+			"Claim your live Food Emperor Tribute (+150G & +25 Rep as #1 Food Emperor, or +65G Syndicate Stipend) from the Central Monument.",
+			"CLAIM TRIBUTE",
+			C_BRASS,
+			function()
+				if dispatchAction then
+					dispatchAction("ClaimEmperorTribute", nil)
+				end
+			end
+		)
+
+		local pLv = tonumber(pv.PrestigeLevel) or 0
+		local maxP = tonumber(pv.MaxPrestigeLevel) or 10
+		local reqRep = tonumber(pv.RequiredRep) or 2000
+		local isMaxP = pv.IsMaxPrestige == true
+		local canP = pv.CanPrestige == true
+		local reqLabel = if isMaxP
+			then "MAX PRESTIGE"
+			elseif pLv == 0 then string.format("REQ LV.10 / %s REP", formatCommaInt(reqRep))
+			else string.format("REQ LV.10 & %s REP", formatCommaInt(reqRep))
+		addUpgradeRow(
+			"PRS",
+			string.format("GODFATHER PRESTIGE  |  CURRENT: P%d / P%d (+%d%% GOLD & REP)", pLv, maxP, pLv * 25),
+			if isMaxP
+				then "Maximum Godfather Prestige reached! Enjoy your permanent +250% lifetime Gold & Reputation multiplier!"
+				elseif pLv == 0 then string.format("At HQ Lv.10 or %s Rep, rebirth your HQ for a permanent +25%% lifetime multiplier while keeping all weapons, gear & bodyguards!", formatCommaInt(reqRep))
+				else string.format("Rebuild HQ to Lv.10 & reach %s Rep to ascend to P%d (+%d%% lifetime Gold & Rep). Keeps all weapons, gear & bodyguards!", formatCommaInt(reqRep), pLv + 1, (pLv + 1) * 25),
+			if isMaxP then "MAXED" elseif canP then "PRESTIGE NOW" else reqLabel,
+			if canP then C_BRASS else C_DISABLED,
+			function()
+				if canP and dispatchAction then dispatchAction("TriggerGodfatherPrestige", nil) end
+			end
+		)
 	end
 end
 
@@ -5602,12 +5708,27 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 		for _, v in pairs(ogMap) do
 			if v then ogCnt += 1 end
 		end
+		local turfInfo = if typeof(state.Turf) == "table" then state.Turf else {}
+		local turfBlocks = if typeof(turfInfo.Blocks) == "table" then turfInfo.Blocks else {}
+		local turfHiredSum = 0
+		local turfAtkSum = 0
+		local turfRaidEscSum = 0
+		for _, blk in pairs(turfBlocks) do
+			if typeof(blk) == "table" then
+				turfHiredSum += tonumber(blk.HiredGuards) or 0
+				turfRaidEscSum += tonumber(blk.RaidEscalation) or 0
+				if blk.UnderAttack == true then
+					turfAtkSum += 1
+				end
+			end
+		end
 		local hcSig = table.concat(hcParts, ";")
 		return string.format(
-			"%s|U:%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d|%d|%d|%d|%s|%s",
+			"%s|U:%s|%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d|%d|%d|%d|%s|%s|%d:%d:%d:%d:%d:%d",
 			base,
 			currentEmpireSubTab,
 			currentSecuritySubView,
+			currentSyndicateSubView,
 			currentGuardGearFilter,
 			tonumber(prof.DefenseLevel) or 1,
 			tonumber(prof.CrewCount) or 0,
@@ -5627,7 +5748,13 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 			tonumber(state.WaiterTier) or 1,
 			tonumber(state.EngineStage) or 1,
 			tostring(state.UnderglowColor or "None"),
-			tostring(state.DriftSmokeColor or "Classic")
+			tostring(state.DriftSmokeColor or "Classic"),
+			tonumber(turfInfo.TurfGuardLevel) or 1,
+			tonumber(turfInfo.EffectiveTurfGuardLevel) or 1,
+			tonumber(turfInfo.OwnedCount) or 0,
+			turfHiredSum,
+			turfAtkSum,
+			turfRaidEscSum
 		)
 	end
 end

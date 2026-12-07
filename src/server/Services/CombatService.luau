@@ -266,7 +266,11 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 						BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
 						BlackMarketService.BroadcastSFX(if enemyHum.Health <= 0 then "EnemyDeathScream" else "EnemyHitScream", enemyRoot.Position)
 						if enemyHum.Health <= 0 then
-							PlayerDataService.AddRewards(owner, 65, 25, 15)
+							if unit:GetAttribute("IsEliteTurfGuard") == true then
+								PlayerDataService.AddRewards(owner, 105, 40, 22)
+							else
+								PlayerDataService.AddRewards(owner, 65, 25, 15)
+							end
 						end
 					end
 				end

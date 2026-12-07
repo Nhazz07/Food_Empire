@@ -23,6 +23,21 @@ export type MafiaFactionSpec = {
 
 export type BlockBuffType = "Speed" | "Heal" | "ArmorPatch" | "CombatStim"
 
+export type TurfGuardUpgradeSpec = {
+	Level: number,
+	Title: string,
+	Cost: number,
+	StandardHP: number,
+	EliteHP: number,
+	StandardPvPRangedDmg: number,
+	StandardPvPMeleeDmg: number,
+	ElitePvPRangedDmg: number,
+	ElitePvPMeleeDmg: number,
+	DetectRange: number,
+	StandardShootRange: number,
+	EliteShootRange: number,
+}
+
 export type TurfBlockSpec = {
 	Id: string,
 	DisplayName: string,
@@ -58,6 +73,95 @@ TurfConfig.PlayerSlotFallbackColors = {
 
 TurfConfig.ContestedColor = Color3.fromRGB(255, 174, 38)
 TurfConfig.NeutralColor = Color3.fromRGB(156, 166, 184)
+
+TurfConfig.MAX_GUARD_LEVEL = 5
+TurfConfig.MAX_BLOCK_GUARD_UPGRADES = 5
+TurfConfig.BLOCK_GUARD_COSTS_MINI = { [1] = 200, [2] = 350, [3] = 550, [4] = 800, [5] = 1150 }
+TurfConfig.BLOCK_GUARD_COSTS_MAJOR = { [1] = 350, [2] = 600, [3] = 950, [4] = 1400, [5] = 2000 }
+TurfConfig.MAX_RAID_ESCALATION = 3
+
+function TurfConfig.GetBlockGuardHireCost(isMiniOutpost: boolean, nextTier: number): number?
+	local costs = if isMiniOutpost then TurfConfig.BLOCK_GUARD_COSTS_MINI else TurfConfig.BLOCK_GUARD_COSTS_MAJOR
+	return costs[nextTier]
+end
+
+TurfConfig.GuardUpgrades = {
+	[1] = {
+		Level = 1,
+		Title = "STREET WATCH",
+		Cost = 0,
+		StandardHP = 280,
+		EliteHP = 520,
+		StandardPvPRangedDmg = 10,
+		StandardPvPMeleeDmg = 14,
+		ElitePvPRangedDmg = 15,
+		ElitePvPMeleeDmg = 22,
+		DetectRange = 78,
+		StandardShootRange = 66,
+		EliteShootRange = 72,
+	},
+	[2] = {
+		Level = 2,
+		Title = "ARMED PATROL",
+		Cost = 1800,
+		StandardHP = 360,
+		EliteHP = 660,
+		StandardPvPRangedDmg = 13,
+		StandardPvPMeleeDmg = 18,
+		ElitePvPRangedDmg = 19,
+		ElitePvPMeleeDmg = 28,
+		DetectRange = 82,
+		StandardShootRange = 70,
+		EliteShootRange = 76,
+	},
+	[3] = {
+		Level = 3,
+		Title = "SYNDICATE ENFORCERS",
+		Cost = 4500,
+		StandardHP = 460,
+		EliteHP = 820,
+		StandardPvPRangedDmg = 16,
+		StandardPvPMeleeDmg = 22,
+		ElitePvPRangedDmg = 23,
+		ElitePvPMeleeDmg = 34,
+		DetectRange = 86,
+		StandardShootRange = 74,
+		EliteShootRange = 80,
+	},
+	[4] = {
+		Level = 4,
+		Title = "VETERAN GARRISON",
+		Cost = 9500,
+		StandardHP = 580,
+		EliteHP = 1000,
+		StandardPvPRangedDmg = 19,
+		StandardPvPMeleeDmg = 27,
+		ElitePvPRangedDmg = 28,
+		ElitePvPMeleeDmg = 41,
+		DetectRange = 90,
+		StandardShootRange = 78,
+		EliteShootRange = 84,
+	},
+	[5] = {
+		Level = 5,
+		Title = "APEX TURF LEGION",
+		Cost = 18000,
+		StandardHP = 720,
+		EliteHP = 1220,
+		StandardPvPRangedDmg = 23,
+		StandardPvPMeleeDmg = 32,
+		ElitePvPRangedDmg = 34,
+		ElitePvPMeleeDmg = 48,
+		DetectRange = 94,
+		StandardShootRange = 82,
+		EliteShootRange = 88,
+	},
+} :: { [number]: TurfGuardUpgradeSpec }
+
+function TurfConfig.GetGuardUpgradeSpec(level: number?): TurfGuardUpgradeSpec
+	local lv = math.clamp(math.floor(tonumber(level) or 1), 1, TurfConfig.MAX_GUARD_LEVEL)
+	return TurfConfig.GuardUpgrades[lv] or TurfConfig.GuardUpgrades[1]
+end
 
 -- The 4 Main Mafia Factions (Samurai Mafia & Ninja Assassin Mafia clans) controlling the 4 urban quadrants at server start
 TurfConfig.MafiaFactions = {
