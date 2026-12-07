@@ -44,28 +44,31 @@ type GuardGearFilter = "All" | "Armor" | "Helmet" | "Outfit" | "Weapon" | "Attac
 
 local EmpireMenuController = {}
 
--- Front-Page Roblox Arcade-Syndicate Vibrant Palette (NOT dull flat dark AI slop!)
-local C_BG_MODAL = Color3.fromRGB(16, 22, 36)
-local C_BG_SIDEBAR = Color3.fromRGB(12, 16, 28)
-local C_BG_CARD = Color3.fromRGB(24, 33, 52)
-local C_BG_CARD_ALT = Color3.fromRGB(30, 41, 64)
-local C_BG_SUBTLE = Color3.fromRGB(38, 52, 82)
-local C_BORDER = Color3.fromRGB(54, 72, 108)
-local C_BORDER_STRONG = Color3.fromRGB(88, 114, 164)
-local C_OUTLINE_DARK = Color3.fromRGB(8, 11, 18)
-local C_TEXT_PRIMARY = Color3.fromRGB(252, 250, 246)
-local C_TEXT_MUTED = Color3.fromRGB(184, 196, 220)
-local C_TEXT_DIM = Color3.fromRGB(132, 148, 178)
-local C_OXBLOOD = Color3.fromRGB(220, 38, 62)
-local C_OXBLOOD_DARK = Color3.fromRGB(136, 24, 42)
-local C_TEAL = Color3.fromRGB(14, 158, 154)
-local C_TEAL_DARK = Color3.fromRGB(12, 88, 96)
-local C_BRASS = Color3.fromRGB(245, 168, 28)
-local C_GOLD_HI = Color3.fromRGB(255, 224, 94)
-local C_STEEL = Color3.fromRGB(37, 132, 236)
-local C_OWNED = Color3.fromRGB(22, 163, 74)
-local C_ROBUX = Color3.fromRGB(16, 172, 92)
-local C_DISABLED = Color3.fromRGB(48, 56, 74)
+-- Art-Deco Noir Syndicate & Michelin Bistro Palette (Matte Obsidian + Brushed Brass, Zero AI Slop)
+local C_BG_MODAL = Color3.fromRGB(11, 12, 16)
+local C_BG_SIDEBAR = Color3.fromRGB(9, 10, 14)
+local C_BG_CARD = Color3.fromRGB(18, 20, 26)
+local C_BG_CARD_ALT = Color3.fromRGB(23, 25, 32)
+local C_BG_SUBTLE = Color3.fromRGB(28, 31, 40)
+local C_BG_WELL = Color3.fromRGB(9, 10, 14)
+local C_BORDER = Color3.fromRGB(58, 50, 36)
+local C_BORDER_STRONG = Color3.fromRGB(96, 82, 54)
+local C_OUTLINE_DARK = Color3.fromRGB(6, 7, 10)
+local C_TEXT_PRIMARY = Color3.fromRGB(244, 239, 230)
+local C_TEXT_MUTED = Color3.fromRGB(168, 163, 152)
+local C_TEXT_DIM = Color3.fromRGB(118, 114, 106)
+local C_OXBLOOD = Color3.fromRGB(184, 44, 56)
+local C_OXBLOOD_DARK = Color3.fromRGB(96, 22, 30)
+local C_TEAL = Color3.fromRGB(46, 144, 138)
+local C_TEAL_DARK = Color3.fromRGB(20, 60, 60)
+local C_BRASS = Color3.fromRGB(216, 174, 94)
+local C_GOLD = Color3.fromRGB(216, 174, 94)
+local C_GOLD_LO = Color3.fromRGB(134, 108, 56)
+local C_GOLD_HI = Color3.fromRGB(242, 208, 130)
+local C_STEEL = Color3.fromRGB(70, 122, 178)
+local C_OWNED = Color3.fromRGB(40, 148, 94)
+local C_ROBUX = Color3.fromRGB(34, 154, 92)
+local C_DISABLED = Color3.fromRGB(36, 38, 46)
 
 local DEFENSE_COSTS: { [number]: number } = { [2] = 2500, [3] = 6000 }
 
@@ -81,50 +84,50 @@ local BLACK_MARKET_ROBUX_IDS = {
 }
 
 local RARITY_MUTED_COLORS: { [string]: Color3 } = {
-	Common = Color3.fromRGB(100, 116, 139),
-	Uncommon = Color3.fromRGB(34, 197, 94),
-	Rare = Color3.fromRGB(56, 152, 248),
-	Epic = Color3.fromRGB(168, 85, 247),
-	Legendary = Color3.fromRGB(245, 176, 28),
-	Mythic = Color3.fromRGB(239, 44, 72),
+	Common = Color3.fromRGB(116, 120, 132),
+	Uncommon = Color3.fromRGB(56, 158, 104),
+	Rare = Color3.fromRGB(76, 132, 196),
+	Epic = Color3.fromRGB(148, 92, 198),
+	Legendary = Color3.fromRGB(216, 174, 94),
+	Mythic = Color3.fromRGB(196, 52, 66),
 }
 
 local TAB_THEMES: { [MenuTab]: { Accent: Color3, Dark: Color3, Title: string, Sub: string } } = {
 	Kitchen = {
-		Accent = Color3.fromRGB(245, 158, 11),
-		Dark = Color3.fromRGB(146, 74, 12),
+		Accent = Color3.fromRGB(216, 174, 94),
+		Dark = Color3.fromRGB(36, 29, 18),
 		Title = "MASTER KITCHEN",
-		Sub = "Cook gourmet dishes, chase 2X Cravings & stack profits!",
+		Sub = "Prepare signature dishes, fulfill 2X City Cravings & build kitchen prestige.",
 	},
 	Warehouses = {
-		Accent = Color3.fromRGB(14, 165, 233),
-		Dark = Color3.fromRGB(16, 86, 146),
-		Title = "INGREDIENT WAREHOUSES",
-		Sub = "Unlock warehouses to unlock kitchen dishes & steal Mafia shipments!",
+		Accent = Color3.fromRGB(76, 136, 196),
+		Dark = Color3.fromRGB(18, 28, 42),
+		Title = "INGREDIENT STORAGE",
+		Sub = "Expand cold-chain vaults to unlock rare recipes & store stolen shipments.",
 	},
 	Upgrades = {
-		Accent = Color3.fromRGB(234, 179, 8),
-		Dark = Color3.fromRGB(142, 94, 14),
+		Accent = Color3.fromRGB(216, 174, 94),
+		Dark = Color3.fromRGB(34, 28, 17),
 		Title = "SYNDICATE EMPIRE",
-		Sub = "Upgrade HQ, hire crew & deploy Restaurant Defense Bodyguards!",
+		Sub = "Expand your HQ, promote Michelin staff & command Restaurant Security.",
 	},
 	Market = {
-		Accent = Color3.fromRGB(14, 165, 160),
-		Dark = Color3.fromRGB(12, 88, 98),
+		Accent = Color3.fromRGB(52, 152, 144),
+		Dark = Color3.fromRGB(16, 34, 34),
 		Title = "CITY MARKET",
-		Sub = "Standard firearms, ammo crates, medkits & city bodyguards — shop from anywhere!",
+		Sub = "Standard street arms, ammunition crates, armor plates & city guards.",
 	},
 	BlackMarket = {
-		Accent = Color3.fromRGB(225, 29, 72),
-		Dark = Color3.fromRGB(110, 14, 34),
+		Accent = Color3.fromRGB(196, 48, 60),
+		Dark = Color3.fromRGB(40, 15, 19),
 		Title = "BLACK MARKET",
-		Sub = "Underground contraband weapons, C4 & stealth gadgets, elite enforcers & mafia squads!",
+		Sub = "Underground contraband firearms, tactical explosives, elite enforcers & squads.",
 	},
 	Shop = {
-		Accent = Color3.fromRGB(16, 185, 104),
-		Dark = Color3.fromRGB(12, 108, 62),
+		Accent = Color3.fromRGB(44, 158, 100),
+		Dark = Color3.fromRGB(15, 34, 24),
 		Title = "ROBUX STORE",
-		Sub = "Permanent VIP Game Passes & instant empire power-ups!",
+		Sub = "Permanent Syndicate VIP passes & instant supply bundles.",
 	},
 }
 
@@ -196,57 +199,48 @@ local function addTextOutline(lbl: TextLabel | TextButton, thick: number?, col: 
 	local st = Instance.new("UIStroke")
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	st.Color = col or C_OUTLINE_DARK
-	st.Thickness = thick or 1.8
+	st.Thickness = math.min(thick or 1.0, 1.2)
+	st.Transparency = 0.35
 	st.Parent = lbl
 	return st
 end
 
--- Chunky Front-Page Roblox Game Card (vibrant top color wash, crisp 2px outline, 3D bottom depth lip!)
+-- Bespoke Matte Obsidian & Brushed Brass Game Card (crisp 1px hairline border, subtle top lighting, zero neon wash!)
 local function makeCard(parent: Instance, height: number, accentBar: Color3?): Frame
-	local accent = accentBar or C_BORDER_STRONG
+	local accent = accentBar or C_BORDER
 	local card = Instance.new("Frame")
 	card.Size = UDim2.new(1, -6, 0, height)
-	card.BackgroundColor3 = C_BG_CARD:Lerp(accent, 0.14)
+	card.BackgroundColor3 = C_BG_CARD
 	card.BorderSizePixel = 0
 	card.Parent = parent
-	makeCorner(card, 10)
-	makeStroke(card, accent:Lerp(C_OUTLINE_DARK, 0.35), 2.0)
+	makeCorner(card, 8)
+	makeStroke(card, if accentBar then accent:Lerp(C_BORDER, 0.55) else C_BORDER, 1.2)
 
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
 	grad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 186, 206)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(218, 220, 226)),
 	})
 	grad.Parent = card
 
-	-- Glossy top inner rim highlight
+	-- Subtle 1px brushed top specular highlight
 	local topGloss = Instance.new("Frame")
-	topGloss.Size = UDim2.new(1, -16, 0, 2)
-	topGloss.Position = UDim2.fromOffset(8, 2)
-	topGloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	topGloss.BackgroundTransparency = 0.84
+	topGloss.Size = UDim2.new(1, -16, 0, 1)
+	topGloss.Position = UDim2.fromOffset(8, 1)
+	topGloss.BackgroundColor3 = Color3.fromRGB(244, 239, 230)
+	topGloss.BackgroundTransparency = 0.90
 	topGloss.BorderSizePixel = 0
 	topGloss.Parent = card
 
-	-- Chunky 3D bottom shaded lip
-	local botLip = Instance.new("Frame")
-	botLip.AnchorPoint = Vector2.new(0, 1)
-	botLip.Position = UDim2.fromScale(0, 1)
-	botLip.Size = UDim2.new(1, 0, 0, 4)
-	botLip.BackgroundColor3 = C_OUTLINE_DARK
-	botLip.BackgroundTransparency = 0.45
-	botLip.BorderSizePixel = 0
-	botLip.Parent = card
-
 	if accentBar then
 		local bar = Instance.new("Frame")
-		bar.Size = UDim2.new(0, 5, 1, -16)
-		bar.Position = UDim2.new(0, 3, 0, 7)
+		bar.Size = UDim2.new(0, 3, 1, -16)
+		bar.Position = UDim2.new(0, 0, 0, 8)
 		bar.BackgroundColor3 = accentBar
 		bar.BorderSizePixel = 0
 		bar.Parent = card
-		makeCorner(bar, 3)
+		makeCorner(bar, 2)
 	end
 
 	return card
@@ -256,19 +250,18 @@ local function makeMonogramBox(parent: Instance, tagText: string, accent: Color3
 	local box = Instance.new("TextLabel")
 	box.Position = UDim2.new(0, 14, 0, yPos)
 	box.Size = UDim2.fromOffset(54, 54)
-	box.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
-	box.Font = Enum.Font.GothamBlack
+	box.BackgroundColor3 = C_BG_WELL
+	box.Font = Enum.Font.Oswald
 	box.Text = tagText
-	box.TextSize = 14
+	box.TextSize = 18
 	box.TextColor3 = C_GOLD_HI
 	box.Parent = parent
-	makeCorner(box, 9)
-	makeStroke(box, accent, 2.0)
-	addTextOutline(box, 1.8)
+	makeCorner(box, 7)
+	makeStroke(box, accent:Lerp(C_BORDER, 0.4), 1.3)
 	return box
 end
 
--- Chunky 3D Extruded Tactile Roblox Game Button (glossy top sheen, dark 3D bottom lip, outlined bold text & auto Coin/Robux icon!)
+-- Tactile Beveled AAA Syndicate Button (crisp 1px top rim + solid 3px dark bottom bevel lip, zero cartoon outline bloat!)
 local function makeBtn(parent: Instance, text: string, bg: Color3, pos: UDim2, size: UDim2, onClick: () -> ()): TextButton
 	local btn = Instance.new("TextButton")
 	btn.Position = pos
@@ -276,66 +269,63 @@ local function makeBtn(parent: Instance, text: string, bg: Color3, pos: UDim2, s
 	btn.BackgroundColor3 = bg
 	btn.BorderSizePixel = 0
 	btn.AutoButtonColor = false
-	btn.Font = Enum.Font.GothamBlack
+	btn.Font = Enum.Font.GothamBold
 	btn.Text = text
-	btn.TextSize = 12
-	btn.TextColor3 = C_TEXT_PRIMARY
+	btn.TextSize = 11
+	btn.TextColor3 = if bg == C_BRASS or bg == C_GOLD or bg == C_GOLD_HI then Color3.fromRGB(14, 12, 9) else C_TEXT_PRIMARY
 	btn.ClipsDescendants = true
 	btn.Parent = parent
-	makeCorner(btn, 8)
+	makeCorner(btn, 6)
 
-	local isVivid = (bg == C_OXBLOOD or bg == C_ROBUX or bg == C_BRASS or bg == C_OWNED or bg == C_STEEL or bg == C_TEAL)
-	local baseStrokeCol = if bg == C_ROBUX
-		then Color3.fromRGB(10, 68, 36)
-		elseif bg == C_OXBLOOD then Color3.fromRGB(88, 12, 24)
-		elseif bg == C_TEAL then Color3.fromRGB(8, 66, 68)
-		elseif bg == C_BRASS then Color3.fromRGB(112, 62, 6)
-		elseif bg == C_OWNED then Color3.fromRGB(12, 74, 34)
-		else C_OUTLINE_DARK
-	local stroke = makeStroke(btn, baseStrokeCol, if isVivid then 2.2 else 1.6)
+	local isVivid = (bg == C_OXBLOOD or bg == C_ROBUX or bg == C_BRASS or bg == C_GOLD or bg == C_OWNED or bg == C_STEEL or bg == C_TEAL)
+	local baseStrokeCol = if bg == C_ROBUX or bg == C_OWNED
+		then Color3.fromRGB(22, 96, 58)
+		elseif bg == C_OXBLOOD then Color3.fromRGB(118, 26, 36)
+		elseif bg == C_TEAL then Color3.fromRGB(28, 92, 88)
+		elseif bg == C_BRASS or bg == C_GOLD then Color3.fromRGB(154, 118, 52)
+		elseif bg == C_STEEL then Color3.fromRGB(42, 78, 122)
+		else C_BORDER
+	local stroke = makeStroke(btn, baseStrokeCol, 1.2)
 
-	-- Vibrant glossy vertical button gradient
+	-- Subtle vertical satin-metallic gradient
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
 	grad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(232, 236, 244)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(162, 170, 188)),
+		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(238, 238, 240)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(194, 194, 200)),
 	})
 	grad.Parent = btn
 
-	-- Bright glossy arcade top highlight strip
+	-- Razor-sharp 1px top specular highlight
 	local sheen = Instance.new("Frame")
 	sheen.Name = "TopSheen"
-	sheen.Position = UDim2.fromOffset(4, 2)
-	sheen.Size = UDim2.new(1, -8, 0, 3)
+	sheen.Position = UDim2.fromOffset(3, 1)
+	sheen.Size = UDim2.new(1, -6, 0, 1)
 	sheen.BackgroundColor3 = Color3.new(1, 1, 1)
-	sheen.BackgroundTransparency = if isVivid then 0.65 else 0.84
+	sheen.BackgroundTransparency = if isVivid then 0.72 else 0.88
 	sheen.BorderSizePixel = 0
 	sheen.Active = false
 	sheen.Selectable = false
 	sheen.ZIndex = btn.ZIndex + 1
 	sheen.Parent = btn
-	makeCorner(sheen, 3)
 
-	-- Chunky 3D shaded bottom extrusion lip!
+	-- Tactile 3px dark bottom extrusion bevel lip
 	local lip = Instance.new("Frame")
 	lip.Name = "BottomLip"
 	lip.AnchorPoint = Vector2.new(0, 1)
 	lip.Position = UDim2.fromScale(0, 1)
-	lip.Size = UDim2.new(1, 0, 0, 4)
+	lip.Size = UDim2.new(1, 0, 0, 3)
 	lip.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	lip.BackgroundTransparency = if isVivid then 0.58 else 0.68
+	lip.BackgroundTransparency = if isVivid then 0.52 else 0.65
 	lip.BorderSizePixel = 0
 	lip.Active = false
 	lip.Selectable = false
 	lip.ZIndex = btn.ZIndex + 1
 	lip.Parent = btn
 
-	addTextOutline(btn, 1.6)
-
 	-- Automatically embed studio-grade Gold Coin or Robux Icon on EVERY currency button!
-	CurrencyIconHelper.DecorateCurrencyButton(btn, text, 16)
+	CurrencyIconHelper.DecorateCurrencyButton(btn, text, 15)
 
 	btn:SetAttribute("BaseBg", bg)
 	btn:SetAttribute("BaseStroke", baseStrokeCol)
@@ -350,18 +340,18 @@ local function makeBtn(parent: Instance, text: string, bg: Color3, pos: UDim2, s
 
 	btn.MouseEnter:Connect(function()
 		local curBase = getBaseBg()
-		btn.BackgroundColor3 = curBase:Lerp(Color3.new(1, 1, 1), 0.16)
-		stroke.Color = if isVivid then C_GOLD_HI else Color3.fromRGB(168, 196, 240)
+		btn.BackgroundColor3 = curBase:Lerp(Color3.fromRGB(255, 248, 232), 0.10)
+		stroke.Color = if isVivid then C_GOLD_HI else C_BRASS
 	end)
 	btn.MouseLeave:Connect(function()
 		btn.BackgroundColor3 = getBaseBg()
 		stroke.Color = getBaseStroke()
 	end)
 	btn.MouseButton1Down:Connect(function()
-		btn.BackgroundColor3 = getBaseBg():Lerp(Color3.new(0, 0, 0), 0.12)
+		btn.BackgroundColor3 = getBaseBg():Lerp(Color3.new(0, 0, 0), 0.14)
 	end)
 	btn.MouseButton1Up:Connect(function()
-		btn.BackgroundColor3 = getBaseBg():Lerp(Color3.new(1, 1, 1), 0.12)
+		btn.BackgroundColor3 = getBaseBg():Lerp(Color3.fromRGB(255, 248, 232), 0.08)
 	end)
 	-- Use Activated (supports mouse clicks, quick clicks, touch taps & gamepad cleanly!)
 	btn.Activated:Connect(onClick)
@@ -372,15 +362,14 @@ local function makeTag(parent: Instance, text: string, bg: Color3, pos: UDim2, s
 	local lbl = Instance.new("TextLabel")
 	lbl.Position = pos
 	lbl.Size = size
-	lbl.BackgroundColor3 = bg
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.BackgroundColor3 = C_BG_WELL:Lerp(bg, 0.24)
+	lbl.Font = Enum.Font.GothamBold
 	lbl.Text = text
 	lbl.TextSize = 9
-	lbl.TextColor3 = C_TEXT_PRIMARY
+	lbl.TextColor3 = bg:Lerp(C_TEXT_PRIMARY, 0.65)
 	lbl.Parent = parent
-	makeCorner(lbl, 5)
-	makeStroke(lbl, C_OUTLINE_DARK, 1.4)
-	addTextOutline(lbl, 1.2)
+	makeCorner(lbl, 4)
+	makeStroke(lbl, bg:Lerp(C_BORDER, 0.35), 1.0)
 	return lbl
 end
 
@@ -404,7 +393,7 @@ local function makeGridContainer(parent: Instance, cols: number, cellHeight: num
 	return container
 end
 
--- Helper: Creates a vibrant Collectible Vertical Store Card (for 3-col Robux Store / Black Market VIP!)
+-- Bespoke Collectible Vertical Store Card (Matte Obsidian Showcase + Brushed Brass Hairline + Tactile Emerald CTA)
 local function makeStoreCollectibleCard(
 	parent: Instance,
 	layoutOrder: number,
@@ -422,79 +411,88 @@ local function makeStoreCollectibleCard(
 	local card = Instance.new("Frame")
 	card.Name = "StoreCard_" .. previewId
 	card.LayoutOrder = layoutOrder
-	card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, 0.14)
+	card.BackgroundColor3 = C_BG_CARD
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.Parent = parent
-	makeCorner(card, 12)
-	makeStroke(card, themeCol:Lerp(C_OUTLINE_DARK, 0.2), 2.2)
+	makeCorner(card, 9)
+	makeStroke(card, C_BORDER, 1.2)
 
-	-- Vibrant colored upper showcase bay
+	-- Dark Studio Obsidian Pedestal Bay (subtle 9% ambient tint — artwork pops cleanly!)
 	local topBay = Instance.new("Frame")
 	topBay.Size = UDim2.new(1, 0, 0, 118)
-	topBay.BackgroundColor3 = themeCol:Lerp(Color3.fromRGB(16, 22, 36), 0.42)
+	topBay.BackgroundColor3 = C_BG_WELL:Lerp(themeCol, 0.09)
 	topBay.BorderSizePixel = 0
 	topBay.Parent = card
 	local topGrad = Instance.new("UIGradient")
-	topGrad.Rotation = 135
+	topGrad.Rotation = 90
 	topGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(128, 138, 164)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 168, 178)),
 	})
 	topGrad.Parent = topBay
 
-	-- Glowing circular pedestal aura behind the 3D showcase model
+	-- Subtle hairline brass-accent bottom rule under showcase bay
+	local bayRule = Instance.new("Frame")
+	bayRule.AnchorPoint = Vector2.new(0, 1)
+	bayRule.Position = UDim2.fromScale(0, 1)
+	bayRule.Size = UDim2.new(1, 0, 0, 1)
+	bayRule.BackgroundColor3 = themeCol:Lerp(C_BORDER, 0.45)
+	bayRule.BackgroundTransparency = 0.25
+	bayRule.BorderSizePixel = 0
+	bayRule.Parent = topBay
+
+	-- Refined concentric brass pedestal ring behind 3D icon
 	local aura = Instance.new("Frame")
 	aura.AnchorPoint = Vector2.new(0.5, 0.5)
 	aura.Position = UDim2.fromScale(0.5, 0.56)
-	aura.Size = UDim2.fromOffset(96, 96)
+	aura.Size = UDim2.fromOffset(88, 88)
 	aura.BackgroundColor3 = themeCol
-	aura.BackgroundTransparency = 0.62
+	aura.BackgroundTransparency = 0.90
 	aura.BorderSizePixel = 0
 	aura.Parent = topBay
-	makeCorner(aura, 48)
-	makeStroke(aura, Color3.new(1, 1, 1), 1.4, 0.65)
+	makeCorner(aura, 44)
+	makeStroke(aura, themeCol:Lerp(C_BRASS, 0.5), 1.0, 0.55)
 
 	local vp = ModelPreviewHelper.CreatePreview(
 		topBay,
 		previewKind :: any,
 		previewId,
-		UDim2.fromOffset(96, 96),
-		UDim2.new(0.5, -48, 0.5, -44),
-		Color3.fromRGB(18, 24, 38)
+		UDim2.fromOffset(92, 92),
+		UDim2.new(0.5, -46, 0.5, -42),
+		C_BG_WELL
 	)
 	vp.BackgroundTransparency = 1
 	local vpSt = vp:FindFirstChildOfClass("UIStroke")
 	if vpSt then vpSt:Destroy() end
 
-	-- Crisp corner pill badges
-	makeTag(topBay, badgeText, themeCol:Lerp(C_OUTLINE_DARK, 0.25), UDim2.fromOffset(8, 7), UDim2.fromOffset(92, 17))
+	-- Crisp minimal corner tags
+	makeTag(topBay, badgeText, themeCol, UDim2.fromOffset(8, 7), UDim2.fromOffset(92, 17))
 	makeTag(
 		topBay,
 		kindText,
-		if kindText == "PERMANENT" then C_STEEL else C_OXBLOOD_DARK,
-		UDim2.new(1, -84, 0, 7),
-		UDim2.fromOffset(76, 17)
+		if kindText == "PERMANENT" then C_BRASS else C_OXBLOOD,
+		UDim2.new(1, -82, 0, 7),
+		UDim2.fromOffset(74, 17)
 	)
 
-	-- Bold outlined title
+	-- Clean champagne-ivory title
 	local nLbl = Instance.new("TextLabel")
 	nLbl.Position = UDim2.new(0, 10, 0, 124)
-	nLbl.Size = UDim2.new(1, -20, 0, 32)
+	nLbl.Size = UDim2.new(1, -20, 0, 30)
 	nLbl.BackgroundTransparency = 1
-	nLbl.Font = Enum.Font.GothamBlack
+	nLbl.Font = Enum.Font.Oswald
 	nLbl.TextWrapped = true
 	nLbl.TextXAlignment = Enum.TextXAlignment.Center
 	nLbl.TextYAlignment = Enum.TextYAlignment.Top
-	nLbl.TextSize = 13
+	nLbl.TextSize = 15
 	nLbl.TextColor3 = C_TEXT_PRIMARY
 	nLbl.Text = titleText
 	nLbl.Parent = card
-	addTextOutline(nLbl, 1.6)
 
 	local dLbl = Instance.new("TextLabel")
-	dLbl.Position = UDim2.new(0, 10, 0, 156)
-	dLbl.Size = UDim2.new(1, -20, 0, 44)
+	dLbl.Position = UDim2.new(0, 12, 0, 155)
+	dLbl.Size = UDim2.new(1, -24, 0, 44)
 	dLbl.BackgroundTransparency = 1
 	dLbl.Font = Enum.Font.GothamMedium
 	dLbl.TextWrapped = true
@@ -506,22 +504,22 @@ local function makeStoreCollectibleCard(
 	dLbl.Text = descText
 	dLbl.Parent = card
 
-	-- Chunky full-width 3D Buy Button across the bottom!
+	-- Tactile beveled Buy Button across bottom
 	local btn = makeBtn(card, btnText, btnCol, UDim2.new(0, 10, 1, -46), UDim2.new(1, -20, 0, 36), onClick)
-	btn.TextSize = 13
+	btn.TextSize = 12
 
-	-- Smooth AAA hover border highlight on store cards
+	-- Restrained brass hover lift
 	local cardSt = card:FindFirstChildOfClass("UIStroke")
 	local origBg = card.BackgroundColor3
-	local origStCol = if cardSt then cardSt.Color else themeCol
+	local origStCol = if cardSt then cardSt.Color else C_BORDER
 	card.MouseEnter:Connect(function()
 		TweenService:Create(card, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			BackgroundColor3 = origBg:Lerp(themeCol, 0.14),
+			BackgroundColor3 = C_BG_CARD_ALT,
 		}):Play()
 		if cardSt then
 			TweenService:Create(cardSt, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Color = themeCol:Lerp(C_GOLD_HI, 0.45),
-				Thickness = 2.7,
+				Color = C_BRASS,
+				Thickness = 1.6,
 			}):Play()
 		end
 	end)
@@ -532,7 +530,7 @@ local function makeStoreCollectibleCard(
 		if cardSt then
 			TweenService:Create(cardSt, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Color = origStCol,
-				Thickness = 2.2,
+				Thickness = 1.2,
 			}):Play()
 		end
 	end)
@@ -540,20 +538,20 @@ local function makeStoreCollectibleCard(
 	return card
 end
 
--- Helper: Subtle AAA hover border highlight & tint lift on collectible cards!
+-- Restrained hover highlight on collectible cards (subtle elevation + burnished brass border!)
 local function attachCardHoverGlow(card: Frame, glowCol: Color3): ()
 	local st = card:FindFirstChildOfClass("UIStroke")
 	local origBg = card.BackgroundColor3
-	local origStroke = if st then st.Color else glowCol
-	local origThick = if st then st.Thickness else 2.2
+	local origStroke = if st then st.Color else C_BORDER
+	local origThick = if st then st.Thickness else 1.2
 	card.MouseEnter:Connect(function()
 		TweenService:Create(card, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			BackgroundColor3 = origBg:Lerp(glowCol, 0.14),
+			BackgroundColor3 = origBg:Lerp(Color3.fromRGB(32, 35, 44), 0.35),
 		}):Play()
 		if st then
 			TweenService:Create(st, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Color = glowCol:Lerp(C_GOLD_HI, 0.45),
-				Thickness = origThick + 0.5,
+				Color = glowCol:Lerp(C_BRASS, 0.55),
+				Thickness = origThick + 0.4,
 			}):Play()
 		end
 	end)
@@ -570,7 +568,7 @@ local function attachCardHoverGlow(card: Frame, glowCol: Color3): ()
 	end)
 end
 
--- Helper: Creates a vibrant studio-lit Showcase Pedestal Bay at the top of any modern collectible card!
+-- Museum-Grade Obsidian Display Pedestal Bay (ZERO loud neon boxes, ZERO cartoon diagonal stripes!)
 local function createShowcasePedestalBay(
 	card: Frame,
 	bayHeight: number,
@@ -584,83 +582,49 @@ local function createShowcasePedestalBay(
 	local topBay = Instance.new("Frame")
 	topBay.Name = "ShowcaseBay"
 	topBay.Size = UDim2.new(1, 0, 0, bayHeight)
-	topBay.BackgroundColor3 = themeCol:Lerp(Color3.fromRGB(12, 18, 32), 0.44)
+	topBay.BackgroundColor3 = C_BG_WELL:Lerp(themeCol, 0.08)
 	topBay.BorderSizePixel = 0
 	topBay.ClipsDescendants = true
 	topBay.Parent = card
 
 	local topGrad = Instance.new("UIGradient")
-	topGrad.Rotation = 135
+	topGrad.Rotation = 90
 	topGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(184, 194, 220)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(108, 120, 152)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 172, 182)),
 	})
 	topGrad.Parent = topBay
 
-	-- Crisp top glass rim reflection
+	-- Subtle 1px top inner specular highlight
 	local topGloss = Instance.new("Frame")
-	topGloss.Position = UDim2.fromOffset(10, 2)
-	topGloss.Size = UDim2.new(1, -20, 0, 2)
-	topGloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	topGloss.BackgroundTransparency = 0.72
+	topGloss.Position = UDim2.fromOffset(10, 1)
+	topGloss.Size = UDim2.new(1, -20, 0, 1)
+	topGloss.BackgroundColor3 = Color3.fromRGB(244, 239, 230)
+	topGloss.BackgroundTransparency = 0.88
 	topGloss.BorderSizePixel = 0
 	topGloss.Parent = topBay
-	makeCorner(topGloss, 2)
 
-	-- Twin angled studio light beams
-	local ray = Instance.new("Frame")
-	ray.AnchorPoint = Vector2.new(0.5, 0.5)
-	ray.Position = UDim2.fromScale(0.30, 0.5)
-	ray.Size = UDim2.new(0, 44, 2.2, 0)
-	ray.Rotation = 22
-	ray.BackgroundColor3 = Color3.new(1, 1, 1)
-	ray.BackgroundTransparency = 0.89
-	ray.BorderSizePixel = 0
-	ray.Parent = topBay
-
-	local ray2 = Instance.new("Frame")
-	ray2.AnchorPoint = Vector2.new(0.5, 0.5)
-	ray2.Position = UDim2.fromScale(0.72, 0.5)
-	ray2.Size = UDim2.new(0, 20, 2.2, 0)
-	ray2.Rotation = 22
-	ray2.BackgroundColor3 = Color3.new(1, 1, 1)
-	ray2.BackgroundTransparency = 0.93
-	ray2.BorderSizePixel = 0
-	ray2.Parent = topBay
-
-	-- Double-ring glowing circular studio spotlight pedestal behind artwork icon
-	local auraSz = math.max(70, bayHeight - 10)
+	-- Soft museum pedestal halo ring behind 3D object
+	local auraSz = math.max(66, bayHeight - 16)
 	local aura = Instance.new("Frame")
 	aura.AnchorPoint = Vector2.new(0.5, 0.5)
 	aura.Position = UDim2.fromScale(0.5, 0.53)
 	aura.Size = UDim2.fromOffset(auraSz, auraSz)
 	aura.BackgroundColor3 = themeCol
-	aura.BackgroundTransparency = 0.64
+	aura.BackgroundTransparency = 0.90
 	aura.BorderSizePixel = 0
 	aura.Parent = topBay
 	makeCorner(aura, math.floor(auraSz * 0.5))
-	makeStroke(aura, Color3.new(1, 1, 1), 1.4, 0.58)
-
-	local innerAuraSz = math.max(46, auraSz - 20)
-	local innerAura = Instance.new("Frame")
-	innerAura.AnchorPoint = Vector2.new(0.5, 0.5)
-	innerAura.Position = UDim2.fromScale(0.5, 0.5)
-	innerAura.Size = UDim2.fromOffset(innerAuraSz, innerAuraSz)
-	innerAura.BackgroundColor3 = Color3.new(1, 1, 1)
-	innerAura.BackgroundTransparency = 0.84
-	innerAura.BorderSizePixel = 0
-	innerAura.Parent = aura
-	makeCorner(innerAura, math.floor(innerAuraSz * 0.5))
+	makeStroke(aura, themeCol:Lerp(C_BRASS, 0.45), 1.0, 0.60)
 
 	local vpSize: UDim2
 	local vpPos: UDim2
 	if isWideWeapon then
-		local h = bayHeight - 6
+		local h = bayHeight - 8
 		vpSize = UDim2.new(1, -20, 0, h)
-		vpPos = UDim2.new(0, 10, 0, 3)
+		vpPos = UDim2.new(0, 10, 0, 4)
 	else
-		local sz = bayHeight - 4
+		local sz = bayHeight - 8
 		vpSize = UDim2.fromOffset(sz, sz)
 		vpPos = UDim2.new(0.5, -math.floor(sz * 0.5), 0.5, -math.floor(sz * 0.5) + 1)
 	end
@@ -671,54 +635,63 @@ local function createShowcasePedestalBay(
 		previewId,
 		vpSize,
 		vpPos,
-		Color3.fromRGB(16, 22, 36)
+		C_BG_WELL
 	)
 	vp.BackgroundTransparency = 1
 	local vpStroke = vp:FindFirstChildOfClass("UIStroke")
 	if vpStroke then vpStroke:Destroy() end
 
-	-- Crisp glowing bottom accent trim separating bay from card body
+	-- Crisp 1px hairline accent divider separating display bay from card details
 	local trim = Instance.new("Frame")
 	trim.AnchorPoint = Vector2.new(0, 1)
 	trim.Position = UDim2.fromScale(0, 1)
-	trim.Size = UDim2.new(1, 0, 0, 2)
-	trim.BackgroundColor3 = themeCol:Lerp(Color3.new(1, 1, 1), 0.25)
-	trim.BackgroundTransparency = 0.25
+	trim.Size = UDim2.new(1, 0, 0, 1)
+	trim.BackgroundColor3 = themeCol:Lerp(C_BORDER, 0.4)
+	trim.BackgroundTransparency = 0.20
 	trim.BorderSizePixel = 0
 	trim.Parent = topBay
 
 	return topBay
 end
 
+-- Editorial Art-Deco Section Divider (clean diamond pip + tracked uppercase title + extending 1px brass hairline!)
 local function makeSectionDivider(parent: Instance, titleText: string, accentCol: Color3): Frame
 	local bar = Instance.new("Frame")
 	bar.Name = "SectionDivider"
-	bar.Size = UDim2.new(1, -6, 0, 26)
-	bar.BackgroundColor3 = C_BG_CARD:Lerp(accentCol, 0.18)
+	bar.Size = UDim2.new(1, -6, 0, 24)
+	bar.BackgroundTransparency = 1
 	bar.BorderSizePixel = 0
 	bar.Parent = parent
-	makeCorner(bar, 7)
-	makeStroke(bar, accentCol:Lerp(C_OUTLINE_DARK, 0.35), 1.4)
 
-	local pip = Instance.new("Frame")
-	pip.Position = UDim2.fromOffset(8, 5)
-	pip.Size = UDim2.fromOffset(4, 16)
-	pip.BackgroundColor3 = accentCol
-	pip.BorderSizePixel = 0
-	pip.Parent = bar
-	makeCorner(pip, 2)
+	local diamond = Instance.new("Frame")
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = UDim2.new(0, 8, 0.5, 0)
+	diamond.Size = UDim2.fromOffset(7, 7)
+	diamond.Rotation = 45
+	diamond.BackgroundColor3 = accentCol:Lerp(C_BRASS, 0.4)
+	diamond.BorderSizePixel = 0
+	diamond.Parent = bar
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Position = UDim2.fromOffset(18, 0)
-	lbl.Size = UDim2.new(1, -24, 1, 0)
+	lbl.Position = UDim2.fromOffset(20, 0)
+	lbl.Size = UDim2.new(1, -24, 1, -2)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Enum.Font.GothamBold
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.TextSize = 11
-	lbl.TextColor3 = C_TEXT_PRIMARY
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
+	lbl.TextSize = 10
+	lbl.TextColor3 = C_GOLD_HI
 	lbl.Text = titleText
 	lbl.Parent = bar
-	addTextOutline(lbl, 1.3)
+
+	local rule = Instance.new("Frame")
+	rule.AnchorPoint = Vector2.new(0, 1)
+	rule.Position = UDim2.new(0, 0, 1, 0)
+	rule.Size = UDim2.new(1, 0, 0, 1)
+	rule.BackgroundColor3 = C_BORDER
+	rule.BackgroundTransparency = 0.15
+	rule.BorderSizePixel = 0
+	rule.Parent = bar
 	return bar
 end
 
@@ -782,25 +755,29 @@ local function refreshTabStyles(): ()
 		local bar = tabActiveBars[tabName]
 		local tLbl = tabLabels[tabName]
 		if active then
-			btn.BackgroundColor3 = theme.Accent
-			btn:SetAttribute("BaseBg", theme.Accent)
-			btn:SetAttribute("BaseStroke", Color3.new(1, 1, 1))
-			btn.TextColor3 = Color3.new(1, 1, 1)
-			if tLbl then tLbl.TextColor3 = Color3.new(1, 1, 1) end
+			local activeBg = Color3.fromRGB(26, 24, 21):Lerp(theme.Accent, 0.12)
+			btn.BackgroundColor3 = activeBg
+			btn:SetAttribute("BaseBg", activeBg)
+			btn:SetAttribute("BaseStroke", theme.Accent)
+			btn.TextColor3 = C_TEXT_PRIMARY
+			if tLbl then tLbl.TextColor3 = C_GOLD_HI end
 			if stroke then
-				stroke.Color = Color3.new(1, 1, 1)
-				stroke.Thickness = 2.2
+				stroke.Color = theme.Accent:Lerp(C_BRASS, 0.45)
+				stroke.Thickness = 1.4
 			end
-			if bar then bar.Visible = true end
+			if bar then
+				bar.BackgroundColor3 = theme.Accent
+				bar.Visible = true
+			end
 		else
-			btn.BackgroundColor3 = C_BG_CARD
-			btn:SetAttribute("BaseBg", C_BG_CARD)
-			btn:SetAttribute("BaseStroke", C_OUTLINE_DARK)
+			btn.BackgroundColor3 = Color3.fromRGB(15, 16, 21)
+			btn:SetAttribute("BaseBg", Color3.fromRGB(15, 16, 21))
+			btn:SetAttribute("BaseStroke", Color3.fromRGB(36, 33, 28))
 			btn.TextColor3 = C_TEXT_MUTED
 			if tLbl then tLbl.TextColor3 = C_TEXT_MUTED end
 			if stroke then
-				stroke.Color = C_OUTLINE_DARK
-				stroke.Thickness = 1.8
+				stroke.Color = Color3.fromRGB(36, 33, 28)
+				stroke.Thickness = 1.0
 			end
 			if bar then bar.Visible = false end
 		end
@@ -808,12 +785,16 @@ local function refreshTabStyles(): ()
 
 	local curTheme = TAB_THEMES[currentTab]
 	if stageHeaderBar and curTheme then
-		stageHeaderBar.BackgroundColor3 = curTheme.Accent
+		stageHeaderBar.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
+		local hRule = stageHeaderBar:FindFirstChild("HeaderBottomRule")
+		if hRule and hRule:IsA("Frame") then
+			hRule.BackgroundColor3 = curTheme.Accent:Lerp(C_BRASS, 0.45)
+		end
 	end
 	if stageHeaderGrad and curTheme then
 		stageHeaderGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, curTheme.Accent),
-			ColorSequenceKeypoint.new(0.65, curTheme.Dark),
+			ColorSequenceKeypoint.new(0, curTheme.Dark:Lerp(Color3.fromRGB(16, 18, 24), 0.35)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(14, 15, 21)),
 			ColorSequenceKeypoint.new(1, C_BG_MODAL),
 		})
 	end
@@ -825,7 +806,11 @@ local function refreshTabStyles(): ()
 			end
 		end
 		local iconKind = TAB_ICON_MAP[currentTab]
-		CurrencyIconHelper.CreateCategoryIcon(stageHeaderIconSlot, iconKind, if iconKind == "Robux" then 32 else 40, if iconKind == "Robux" then UDim2.fromOffset(9, 9) else UDim2.fromOffset(5, 5), 4)
+		CurrencyIconHelper.CreateCategoryIcon(stageHeaderIconSlot, iconKind, if iconKind == "Robux" then 30 else 36, if iconKind == "Robux" then UDim2.fromOffset(9, 9) else UDim2.fromOffset(6, 6), 4)
+		local hSt = stageHeaderIconSlot:FindFirstChildOfClass("UIStroke")
+		if hSt and curTheme then
+			hSt.Color = curTheme.Accent:Lerp(C_BRASS, 0.5)
+		end
 	end
 end
 
@@ -977,8 +962,8 @@ local function renderKitchen(state: { [string]: any }): ()
 		local orderAcc = if isCookingOrder then C_BRASS else C_OWNED
 		local orderCard = makeCard(scrollFrame, 74, orderAcc)
 		orderCard.Name = "ActiveOrderSpotlight"
-		orderCard.BackgroundColor3 = C_BG_CARD:Lerp(orderAcc, 0.22)
-		ModelPreviewHelper.CreatePreview(orderCard, "Dish", "ActiveOrder", UDim2.fromOffset(58, 58), UDim2.new(0, 14, 0.5, -29), Color3.fromRGB(16, 22, 36), orderAcc)
+		orderCard.BackgroundColor3 = C_BG_CARD:Lerp(orderAcc, 0.06)
+		ModelPreviewHelper.CreatePreview(orderCard, "Dish", "ActiveOrder", UDim2.fromOffset(58, 58), UDim2.new(0, 14, 0.5, -29), C_BG_WELL, orderAcc)
 
 		makeTag(orderCard, if isCookingOrder then "PREPARING" else "GUEST WAITING", orderAcc:Lerp(C_OUTLINE_DARK, 0.2), UDim2.fromOffset(80, 8), UDim2.fromOffset(96, 17))
 
@@ -1122,13 +1107,13 @@ local function renderKitchen(state: { [string]: any }): ()
 			card.Name = "DishCard_" .. recipeId
 			card.LayoutOrder = recipeOrder
 			card.BackgroundColor3 = if whLocked
-				then Color3.fromRGB(22, 18, 28)
-				else C_BG_CARD:Lerp(themeCol, if isCravingDish then 0.22 else 0.14)
+				then Color3.fromRGB(14, 14, 18)
+				else C_BG_CARD
 			card.BorderSizePixel = 0
 			card.ClipsDescendants = true
 			card.Parent = recipeGrid
-			makeCorner(card, 12)
-			makeStroke(card, if isCravingDish then C_GOLD_HI else themeCol:Lerp(C_OUTLINE_DARK, 0.22), if isCravingDish then 2.6 else 2.2)
+			makeCorner(card, 9)
+			makeStroke(card, if isCravingDish then C_BRASS else themeCol:Lerp(C_BORDER, 0.55), if isCravingDish then 1.8 else 1.2)
 
 			-- Radiant AAA Culinary Showcase Bay with huge floating hand-painted dish icon!
 			local topBay = createShowcasePedestalBay(card, 94, themeCol, "Dish", recipeId, false)
@@ -1324,15 +1309,15 @@ local function renderWarehouses(state: { [string]: any }): ()
 	local caps = wh.Capacities or {}
 
 	local catColors: { [string]: Color3 } = {
-		Fish = Color3.fromRGB(14, 165, 233),
-		Meat = Color3.fromRGB(225, 29, 72),
-		Vegetable = Color3.fromRGB(22, 163, 74),
-		Fruit = Color3.fromRGB(245, 158, 11),
+		Fish = Color3.fromRGB(76, 142, 198),
+		Meat = Color3.fromRGB(186, 54, 66),
+		Vegetable = Color3.fromRGB(54, 152, 98),
+		Fruit = Color3.fromRGB(216, 168, 84),
 	}
 
 	makeSectionDivider(scrollFrame, "INGREDIENT SUPPLY WAREHOUSES  •  STEAL MAFIA SHIPMENTS TO FILL FAST", C_STEEL)
 
-	-- 2x2 Big AAA Isometric Warehouse Showcase Grid!
+	-- 2x2 Obsidian Isometric Warehouse Vault Grid
 	local grid = makeGridContainer(scrollFrame, 2, 272, 10)
 	grid.Name = "WarehouseCardGrid"
 	for idx, category in ipairs(WarehouseConfig.Categories) do
@@ -1347,59 +1332,58 @@ local function renderWarehouses(state: { [string]: any }): ()
 		local card = Instance.new("Frame")
 		card.Name = "WarehouseCard_" .. category
 		card.LayoutOrder = idx
-		card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, if isLocked then 0.08 else 0.16)
+		card.BackgroundColor3 = if isLocked then Color3.fromRGB(14, 15, 20) else C_BG_CARD
 		card.BorderSizePixel = 0
 		card.ClipsDescendants = true
 		card.Parent = grid
-		makeCorner(card, 12)
-		makeStroke(card, themeCol:Lerp(C_OUTLINE_DARK, 0.2), 2.2)
+		makeCorner(card, 9)
+		makeStroke(card, if isLocked then C_BORDER else themeCol:Lerp(C_BORDER, 0.45), 1.2)
 
-		-- Radiant AAA Isometric Warehouse Building Pedestal Bay!
+		-- Museum-Grade Obsidian Isometric Warehouse Pedestal Bay
 		local topBay = createShowcasePedestalBay(card, 102, themeCol, "Warehouse", category, false)
-		makeTag(topBay, spec.Tag, themeCol:Lerp(C_OUTLINE_DARK, 0.25), UDim2.fromOffset(8, 7), UDim2.fromOffset(56, 17))
+		makeTag(topBay, spec.Tag, themeCol, UDim2.fromOffset(8, 7), UDim2.fromOffset(56, 17))
 		makeTag(
 			topBay,
 			if isLocked then "LOCKED" else string.format("LV.%d / %d", level, WarehouseConfig.MaxLevel),
-			if isLocked then C_OXBLOOD_DARK else C_OWNED,
+			if isLocked then C_OXBLOOD else C_OWNED,
 			UDim2.new(1, -74, 0, 7),
 			UDim2.fromOffset(66, 17)
 		)
 		makeTag(
 			topBay,
 			if isLocked then "UNLOCK TO STEAL" else string.format("STOCK %d / %d", total, cap),
-			Color3.fromRGB(16, 22, 36),
+			C_BORDER_STRONG,
 			UDim2.new(0, 8, 1, -22),
 			UDim2.fromOffset(108, 15)
 		)
 
 		local hLbl = Instance.new("TextLabel")
 		hLbl.Position = UDim2.new(0, 10, 0, 107)
-		hLbl.Size = UDim2.new(1, -20, 0, 19)
+		hLbl.Size = UDim2.new(1, -20, 0, 20)
 		hLbl.BackgroundTransparency = 1
-		hLbl.Font = Enum.Font.GothamBlack
+		hLbl.Font = Enum.Font.Oswald
 		hLbl.TextXAlignment = Enum.TextXAlignment.Left
 		hLbl.TextTruncate = Enum.TextTruncate.AtEnd
-		hLbl.TextSize = 13
+		hLbl.TextSize = 15
 		hLbl.TextColor3 = C_TEXT_PRIMARY
 		hLbl.Text = string.upper(spec.DisplayName)
 		hLbl.Parent = card
-		addTextOutline(hLbl, 1.5)
 
-		-- Chunky Glossy Capacity Progress Bar
+		-- Recessed Obsidian Capacity Meter
 		local barBg = Instance.new("Frame")
-		barBg.Position = UDim2.new(0, 10, 0, 129)
-		barBg.Size = UDim2.new(1, -20, 0, 10)
-		barBg.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+		barBg.Position = UDim2.new(0, 10, 0, 130)
+		barBg.Size = UDim2.new(1, -20, 0, 8)
+		barBg.BackgroundColor3 = C_BG_WELL
 		barBg.BorderSizePixel = 0
 		barBg.Parent = card
-		makeCorner(barBg, 5)
-		makeStroke(barBg, C_OUTLINE_DARK, 1.4)
+		makeCorner(barBg, 4)
+		makeStroke(barBg, C_BORDER, 1.0)
 		local barFill = Instance.new("Frame")
 		barFill.Size = UDim2.fromScale(if not isLocked and cap > 0 then math.clamp(total / cap, 0, 1) else 0, 1)
 		barFill.BackgroundColor3 = themeCol
 		barFill.BorderSizePixel = 0
 		barFill.Parent = barBg
-		makeCorner(barFill, 5)
+		makeCorner(barFill, 4)
 
 		-- Individual Ingredient Stock Pill Chips!
 		local ingRow = Instance.new("Frame")
@@ -1531,7 +1515,7 @@ local function renderTimedSecurityContracts(state: { [string]: any }): ()
 		local card = Instance.new("Frame")
 		card.Name = "TimedDefenderCard_" .. compType
 		card.LayoutOrder = idx
-		card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, 0.14)
+		card.BackgroundColor3 = C_BG_CARD
 		card.BorderSizePixel = 0
 		card.ClipsDescendants = true
 		card.Parent = grid
@@ -2092,56 +2076,6 @@ local function renderUpgrades(state: { [string]: any }): ()
 		if nextWtrTierCost then string.format("UPGRADE %sG", formatCommaInt(nextWtrTierCost)) else "MAX STEWARD",
 		if nextWtrTierCost then C_GOLD else C_DISABLED,
 		function() if nextWtrTierCost and dispatchAction then dispatchAction("UpgradeWaiterMastery", nil) end end
-	)
-
-	-- Option 2: Superbike & Fleet Garage Tuning (Engine Stages, Neon Underglow & Custom Drift Smoke!)
-	local engStage = tonumber(state.EngineStage) or 1
-	local engLabels = { "STAGE 1 STOCK", "STAGE 2 SPORT ECU", "STAGE 3 RACE SUPERBIKE" }
-	local engCosts = { [2] = 4500, [3] = 11000 }
-	local nextEngCost = engCosts[engStage + 1]
-	addUpgradeRow(
-		"ENG",
-		string.format("SUPERBIKE ENGINE  |  %s", engLabels[engStage] or "STAGE 1"),
-		"Upgrade ECU & Race Exhaust for +8/+16 Top Speed and +10/+20 Nitro Overdrive speed!",
-		if nextEngCost then string.format("TUNE %sG", formatCommaInt(nextEngCost)) else "MAX STAGE 3",
-		if nextEngCost then C_OXBLOOD else C_DISABLED,
-		function() if nextEngCost and dispatchAction then dispatchAction("UpgradeEngineStage", nil) end end
-	)
-
-	local curGlow = tostring(state.UnderglowColor or "None")
-	local glowCycle = { "Crimson", "Cyan", "Gold", "Violet", "Emerald", "None" }
-	local nextGlow = glowCycle[1]
-	for idx, gId in ipairs(glowCycle) do
-		if gId == curGlow then
-			nextGlow = glowCycle[(idx % #glowCycle) + 1]
-			break
-		end
-	end
-	addUpgradeRow(
-		"GLW",
-		string.format("NEON UNDERGLOW  |  %s", string.upper(curGlow)),
-		"Install glowing neon underbody light bar beneath your Superbike for night cruising (1,200G per color; Off is free).",
-		if nextGlow == "None" then "TURN OFF" else string.format("%s 1.2K", string.upper(nextGlow)),
-		C_OWNED,
-		function() if dispatchAction then dispatchAction("SetUnderglowColor", nextGlow) end end
-	)
-
-	local curSmoke = tostring(state.DriftSmokeColor or "Classic")
-	local smokeCycle = { "Crimson", "NeonBlue", "Gold", "ToxicGreen", "Classic" }
-	local nextSmoke = smokeCycle[1]
-	for idx, sId in ipairs(smokeCycle) do
-		if sId == curSmoke then
-			nextSmoke = smokeCycle[(idx % #smokeCycle) + 1]
-			break
-		end
-	end
-	addUpgradeRow(
-		"SMK",
-		string.format("DRIFT TIRE SMOKE  |  %s", string.upper(curSmoke)),
-		"Customize your rear racing slick drift smoke color when carving corners with [LeftControl] (900G per color).",
-		if nextSmoke == "Classic" then "CLASSIC" else string.format("%s 900G", string.upper(nextSmoke)),
-		C_OWNED,
-		function() if dispatchAction then dispatchAction("SetDriftSmokeColor", nextSmoke) end end
 	)
 
 	local courierCount = state.CourierCount or 0
@@ -2814,7 +2748,7 @@ local function renderShop(state: { [string]: any }): ()
 	if not scrollFrame then return end
 	local owned = state.OwnedPasses or {}
 
-	-- 1. HERO FEATURED SPOTLIGHT BANNER AT TOP OF ROBUX STORE!
+	-- 1. BLACK-CARD VIP VAULT HERO BANNER AT TOP OF ROBUX STORE
 	local heroId = "DoubleEmpireVIP"
 	local heroSpec = MonetizationConfig.Items[heroId]
 	if heroSpec then
@@ -2822,75 +2756,70 @@ local function renderShop(state: { [string]: any }): ()
 		local heroCard = Instance.new("Frame")
 		heroCard.Name = "FeaturedHeroBanner"
 		heroCard.LayoutOrder = 1
-		heroCard.Size = UDim2.new(1, -6, 0, 134)
-		heroCard.BackgroundColor3 = Color3.fromRGB(24, 58, 42)
+		heroCard.Size = UDim2.new(1, -6, 0, 128)
+		heroCard.BackgroundColor3 = Color3.fromRGB(16, 22, 20)
 		heroCard.BorderSizePixel = 0
 		heroCard.ClipsDescendants = true
 		heroCard.Parent = scrollFrame
-		makeCorner(heroCard, 12)
-		makeStroke(heroCard, C_GOLD_HI, 2.4)
+		makeCorner(heroCard, 10)
+		makeStroke(heroCard, C_BRASS, 1.5)
 
 		local heroGrad = Instance.new("UIGradient")
 		heroGrad.Rotation = 15
 		heroGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 152, 86)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(18, 64, 52)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 30, 52)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 38, 32)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(17, 20, 22)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 19, 15)),
 		})
 		heroGrad.Parent = heroCard
 
-		-- Decorative angled diagonal game-shop accent rays
-		for r = 1, 3 do
-			local stripe = Instance.new("Frame")
-			stripe.AnchorPoint = Vector2.new(0.5, 0.5)
-			stripe.Position = UDim2.fromScale(0.18 + r * 0.24, 0.5)
-			stripe.Size = UDim2.new(0, 34, 1.8, 0)
-			stripe.Rotation = 22
-			stripe.BackgroundColor3 = C_GOLD_HI
-			stripe.BackgroundTransparency = 0.90
-			stripe.BorderSizePixel = 0
-			stripe.Parent = heroCard
-		end
+		-- Crisp top gold specular bar
+		local heroTopRule = Instance.new("Frame")
+		heroTopRule.Size = UDim2.new(1, -24, 0, 1)
+		heroTopRule.Position = UDim2.fromOffset(12, 1)
+		heroTopRule.BackgroundColor3 = C_GOLD_HI
+		heroTopRule.BackgroundTransparency = 0.65
+		heroTopRule.BorderSizePixel = 0
+		heroTopRule.Parent = heroCard
 
 		local pedestal = Instance.new("Frame")
-		pedestal.Position = UDim2.fromOffset(16, 14)
-		pedestal.Size = UDim2.fromOffset(106, 106)
-		pedestal.BackgroundColor3 = Color3.fromRGB(14, 24, 34)
-		pedestal.BackgroundTransparency = 0.2
+		pedestal.Position = UDim2.fromOffset(16, 13)
+		pedestal.Size = UDim2.fromOffset(102, 102)
+		pedestal.BackgroundColor3 = C_BG_WELL
+		pedestal.BorderSizePixel = 0
 		pedestal.Parent = heroCard
-		makeCorner(pedestal, 53)
-		makeStroke(pedestal, C_GOLD_HI, 2.2)
+		makeCorner(pedestal, 51)
+		makeStroke(pedestal, C_BRASS, 1.4)
 
-		local heroVp = ModelPreviewHelper.CreatePreview(heroCard, "Premium", heroId, UDim2.fromOffset(104, 104), UDim2.fromOffset(17, 15), Color3.fromRGB(14, 24, 34))
+		local heroVp = ModelPreviewHelper.CreatePreview(heroCard, "Premium", heroId, UDim2.fromOffset(96, 96), UDim2.fromOffset(19, 16), C_BG_WELL)
 		heroVp.BackgroundTransparency = 1
 		local heroVpSt = heroVp:FindFirstChildOfClass("UIStroke")
 		if heroVpSt then heroVpSt:Destroy() end
 
-		makeTag(heroCard, "MOST POPULAR  |  VIP", C_BRASS, UDim2.fromOffset(136, 14), UDim2.fromOffset(146, 20))
-		makeTag(heroCard, "PERMANENT PASS", C_STEEL, UDim2.fromOffset(288, 14), UDim2.fromOffset(108, 20))
+		makeTag(heroCard, "MOST POPULAR  •  VIP", C_BRASS, UDim2.fromOffset(134, 14), UDim2.fromOffset(136, 18))
+		makeTag(heroCard, "PERMANENT PASS", C_ROBUX, UDim2.fromOffset(276, 14), UDim2.fromOffset(104, 18))
 
 		local hTitle = Instance.new("TextLabel")
-		hTitle.Position = UDim2.fromOffset(136, 40)
-		hTitle.Size = UDim2.new(1, -320, 0, 28)
+		hTitle.Position = UDim2.fromOffset(134, 38)
+		hTitle.Size = UDim2.new(1, -318, 0, 28)
 		hTitle.BackgroundTransparency = 1
-		hTitle.Font = Enum.Font.GothamBlack
+		hTitle.Font = Enum.Font.Oswald
 		hTitle.TextXAlignment = Enum.TextXAlignment.Left
-		hTitle.TextSize = 20
+		hTitle.TextSize = 24
 		hTitle.TextColor3 = C_GOLD_HI
 		hTitle.Text = string.upper(heroSpec.DisplayName)
 		hTitle.Parent = heroCard
-		addTextOutline(hTitle, 2.0)
 
 		local hDesc = Instance.new("TextLabel")
-		hDesc.Position = UDim2.fromOffset(136, 72)
-		hDesc.Size = UDim2.new(1, -320, 0, 46)
+		hDesc.Position = UDim2.fromOffset(134, 70)
+		hDesc.Size = UDim2.new(1, -318, 0, 44)
 		hDesc.BackgroundTransparency = 1
-		hDesc.Font = Enum.Font.GothamBold
+		hDesc.Font = Enum.Font.GothamMedium
 		hDesc.TextWrapped = true
 		hDesc.TextXAlignment = Enum.TextXAlignment.Left
 		hDesc.TextYAlignment = Enum.TextYAlignment.Top
-		hDesc.TextSize = 12
-		hDesc.TextColor3 = C_TEXT_PRIMARY
+		hDesc.TextSize = 11
+		hDesc.TextColor3 = C_TEXT_MUTED
 		hDesc.Text = heroSpec.Description
 		hDesc.Parent = heroCard
 
@@ -2898,8 +2827,8 @@ local function renderShop(state: { [string]: any }): ()
 			heroCard,
 			if heroOwned then "OWNED" else string.format("R$ %d", heroSpec.RobuxPrice),
 			if heroOwned then C_DISABLED else C_ROBUX,
-			UDim2.new(1, -172, 0.5, -22),
-			UDim2.fromOffset(156, 44),
+			UDim2.new(1, -172, 0.5, -21),
+			UDim2.fromOffset(156, 42),
 			function()
 				if not heroOwned and dispatchAction then
 					showConfirmDialog(
@@ -2914,22 +2843,23 @@ local function renderShop(state: { [string]: any }): ()
 				end
 			end
 		)
-		hBtn.TextSize = 15
+		hBtn.TextSize = 14
 	end
 
-	-- 2. 3-COLUMN COLLECTIBLE GAME STORE CARD GRID!
+	-- 2. 3-COLUMN OBSIDIAN SYNDICATE STORE GRID (NO rainbow card fills — cohesive dark luxury!)
 	local storeGrid = makeGridContainer(scrollFrame, 3, 250, 10)
 	storeGrid.LayoutOrder = 2
-	local cardColors = { C_BRASS, C_STEEL, C_OXBLOOD, Color3.fromRGB(168, 85, 247), C_ROBUX }
 	local orderIdx = 0
 	for _, itemId in ipairs(MonetizationConfig.Order) do
-		if itemId ~= heroId then
+		if itemId ~= heroId and itemId ~= "DeliveryMotorbike" then
 			local spec = MonetizationConfig.Items[itemId]
 			if spec then
 				orderIdx += 1
-				local isBike = (itemId == "DeliveryMotorbike")
-				local isOwned = (spec.Kind == "GamePass" and owned[itemId] == true) or (isBike and state.OwnsMotorbike == true)
-				local themeCol = if isOwned then C_OWNED else cardColors[((orderIdx - 1) % #cardColors) + 1]
+				local isOwned = (spec.Kind == "GamePass" and owned[itemId] == true)
+				local themeCol = if isOwned
+					then C_OWNED
+					elseif spec.Kind == "GamePass" then C_BRASS
+					else C_TEAL
 				makeStoreCollectibleCard(
 					storeGrid,
 					orderIdx,
@@ -3056,7 +2986,7 @@ local function renderWeaponsForTier(state: { [string]: any }, targetTier: Weapon
 			local card = Instance.new("Frame")
 			card.Name = "WeaponCard_" .. wid
 			card.LayoutOrder = cardOrder
-			card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, if isSmugglerDeal then 0.20 else 0.14)
+			card.BackgroundColor3 = if isSmugglerDeal then C_BG_CARD:Lerp(C_BRASS, 0.06) else C_BG_CARD
 			card.BorderSizePixel = 0
 			card.ClipsDescendants = true
 			card.Parent = grid
@@ -3444,7 +3374,7 @@ local function renderBlackMarketGadgets(state: { [string]: any }): ()
 		local card = Instance.new("Frame")
 		card.Name = "GadgetCard_" .. g.Id
 		card.LayoutOrder = idx
-		card.BackgroundColor3 = C_BG_CARD:Lerp(g.Col, if g.IsDeal then 0.20 else 0.14)
+		card.BackgroundColor3 = if g.IsDeal then C_BG_CARD:Lerp(C_BRASS, 0.06) else C_BG_CARD
 		card.BorderSizePixel = 0
 		card.ClipsDescendants = true
 		card.Parent = grid
@@ -3516,7 +3446,7 @@ local function renderBlackMarketAmmo(state: { [string]: any }): ()
 			local card = Instance.new("Frame")
 			card.Name = "AmmoCard_" .. ammoId
 			card.LayoutOrder = aIdx
-			card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, 0.14)
+			card.BackgroundColor3 = C_BG_CARD
 			card.BorderSizePixel = 0
 			card.ClipsDescendants = true
 			card.Parent = ammoGrid
@@ -3690,7 +3620,7 @@ local function renderMarketSupplies(state: { [string]: any }): ()
 		local card = Instance.new("Frame")
 		card.Name = "SupplyCard_" .. item.Id
 		card.LayoutOrder = idx
-		card.BackgroundColor3 = C_BG_CARD:Lerp(item.Col, 0.14)
+		card.BackgroundColor3 = C_BG_CARD
 		card.BorderSizePixel = 0
 		card.ClipsDescendants = true
 		card.Parent = supGrid
@@ -3953,7 +3883,7 @@ renderBodyguardsForTier = function(state: { [string]: any }, targetTier: Bodygua
 				local card = Instance.new("Frame")
 				card.Name = "GuardClassCard_" .. classId
 				card.LayoutOrder = classOrder
-				card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, if isSmugglerDeal then 0.20 else 0.14)
+				card.BackgroundColor3 = if isSmugglerDeal then C_BG_CARD:Lerp(C_BRASS, 0.06) else C_BG_CARD
 				card.BorderSizePixel = 0
 				card.ClipsDescendants = true
 				card.Parent = classGrid
@@ -4189,7 +4119,7 @@ renderBodyguardsForTier = function(state: { [string]: any }, targetTier: Bodygua
 				local card = Instance.new("Frame")
 				card.Name = "GuardGearCard_" .. gearId
 				card.LayoutOrder = gearOrder
-				card.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, if isSmugglerDeal then 0.20 else 0.14)
+				card.BackgroundColor3 = if isSmugglerDeal then C_BG_CARD:Lerp(C_BRASS, 0.06) else C_BG_CARD
 				card.BorderSizePixel = 0
 				card.ClipsDescendants = true
 				card.Parent = gearGrid
@@ -4399,7 +4329,7 @@ local function renderBlackMarketMercenaries(state: { [string]: any }): ()
 	for idx, ms in ipairs(mercSpecs) do
 		local c = Instance.new("Frame")
 		c.LayoutOrder = idx
-		c.BackgroundColor3 = C_BG_CARD:Lerp(ms.Col, 0.18)
+		c.BackgroundColor3 = C_BG_CARD
 		c.BorderSizePixel = 0
 		c.ClipsDescendants = true
 		c.Parent = vsGrid
@@ -4750,13 +4680,13 @@ local function renderBlackMarket(state: { [string]: any }): ()
 		local remS = remSec % 60
 		local isNightSale = deal.IsNightBonus == true
 
-		local dropCard = makeCard(scrollFrame, 72, if isNightSale then Color3.fromRGB(168, 85, 247) else C_GOLD_HI)
+		local dropCard = makeCard(scrollFrame, 72, if isNightSale then Color3.fromRGB(148, 92, 198) else C_BRASS)
 		dropCard.Name = "SmugglerDropCard"
-		dropCard.BackgroundColor3 = C_BG_CARD:Lerp(if isNightSale then Color3.fromRGB(124, 58, 237) else C_BRASS, 0.20)
+		dropCard.BackgroundColor3 = C_BG_CARD:Lerp(if isNightSale then Color3.fromRGB(124, 58, 237) else C_BRASS, 0.07)
 		local dropStroke = dropCard:FindFirstChildOfClass("UIStroke")
 		if dropStroke then
-			dropStroke.Color = C_GOLD_HI
-			dropStroke.Thickness = 2.2
+			dropStroke.Color = C_BRASS
+			dropStroke.Thickness = 1.5
 		end
 
 		local prevCat = tostring(deal.PreviewCategory or "Weapon")
@@ -5016,7 +4946,7 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	dim.Parent = menuGui
 	backdropFrame = dim
 
-	-- FRONT-PAGE ROBLOX GAME WINDOW CHASSIS (Left Game Sidebar + Right Dynamic Showcase Stage!)
+	-- ART-DECO NOIR SYNDICATE WINDOW CHASSIS (Matte Obsidian + Double Brushed Brass Frame)
 	local modal = Instance.new("Frame")
 	modal.Name = "EmpireMenuModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -5028,33 +4958,33 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	modal.ClipsDescendants = true
 	modal.ZIndex = 2
 	modal.Parent = menuGui
-	makeCorner(modal, 14)
-	makeStroke(modal, C_OUTLINE_DARK, 3.2)
+	makeCorner(modal, 10)
+	makeStroke(modal, C_BORDER_STRONG, 1.6)
 	local sizeCon = Instance.new("UISizeConstraint")
 	sizeCon.MinSize = Vector2.new(680, 420)
-	sizeCon.MaxSize = Vector2.new(940, 570)
+	sizeCon.MaxSize = Vector2.new(960, 580)
 	sizeCon.Parent = modal
 	modalFrame = modal
 
-	-- Thick 3D Bottom Chassis Shadow Bar
-	local chassisBottomLip = Instance.new("Frame")
-	chassisBottomLip.AnchorPoint = Vector2.new(0, 1)
-	chassisBottomLip.Position = UDim2.fromScale(0, 1)
-	chassisBottomLip.Size = UDim2.new(1, 0, 0, 6)
-	chassisBottomLip.BackgroundColor3 = C_OUTLINE_DARK
-	chassisBottomLip.BackgroundTransparency = 0.25
-	chassisBottomLip.BorderSizePixel = 0
-	chassisBottomLip.Active = false
-	chassisBottomLip.ZIndex = 20
-	chassisBottomLip.Parent = modal
+	-- Subtle inner hairline brass accent rim
+	local chassisInnerRim = Instance.new("Frame")
+	chassisInnerRim.Position = UDim2.fromOffset(4, 4)
+	chassisInnerRim.Size = UDim2.new(1, -8, 1, -8)
+	chassisInnerRim.BackgroundTransparency = 1
+	chassisInnerRim.BorderSizePixel = 0
+	chassisInnerRim.Active = false
+	chassisInnerRim.ZIndex = 20
+	chassisInnerRim.Parent = modal
+	makeCorner(chassisInnerRim, 7)
+	makeStroke(chassisInnerRim, C_BRASS, 1.0, 0.72)
 
 	-- =========================================================================
-	-- LEFT VERTICAL GAME NAVIGATION SIDEBAR (184px wide with Real 3D Category Icons!)
+	-- LEFT ARCHITECTURAL NAVIGATION RAIL (192px wide — Smoked Obsidian & Brass)
 	-- =========================================================================
 	local sidebar = Instance.new("Frame")
 	sidebar.Name = "GameNavSidebar"
 	sidebar.Position = UDim2.new(0, 0, 0, 0)
-	sidebar.Size = UDim2.new(0, 184, 1, 0)
+	sidebar.Size = UDim2.new(0, 192, 1, 0)
 	sidebar.BackgroundColor3 = C_BG_SIDEBAR
 	sidebar.BorderSizePixel = 0
 	sidebar.ZIndex = 4
@@ -5063,116 +4993,121 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	local sideDivider = Instance.new("Frame")
 	sideDivider.AnchorPoint = Vector2.new(1, 0)
 	sideDivider.Position = UDim2.fromScale(1, 0)
-	sideDivider.Size = UDim2.new(0, 2, 1, 0)
+	sideDivider.Size = UDim2.new(0, 1, 1, 0)
 	sideDivider.BackgroundColor3 = C_BORDER
 	sideDivider.BorderSizePixel = 0
 	sideDivider.Parent = sidebar
 
-	-- Bold Game Logo Emblem at Top-Left of Sidebar (Y = 12..62)
+	-- Luxury Embossed Obsidian Brand Plaque at Top-Left of Sidebar (Y = 12..64)
 	local brandCard = Instance.new("Frame")
 	brandCard.Position = UDim2.fromOffset(12, 12)
-	brandCard.Size = UDim2.new(1, -24, 0, 50)
-	brandCard.BackgroundColor3 = Color3.fromRGB(28, 38, 62)
+	brandCard.Size = UDim2.new(1, -24, 0, 52)
+	brandCard.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
 	brandCard.BorderSizePixel = 0
 	brandCard.Parent = sidebar
-	makeCorner(brandCard, 10)
-	makeStroke(brandCard, C_BRASS, 2.0)
+	makeCorner(brandCard, 7)
+	makeStroke(brandCard, C_BORDER_STRONG, 1.2)
 
-	local bGrad = Instance.new("UIGradient")
-	bGrad.Rotation = 135
-	bGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(245, 168, 28)),
-		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(168, 32, 48)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 32, 54)),
-	})
-	bGrad.Parent = brandCard
+	local brandTopRule = Instance.new("Frame")
+	brandTopRule.Position = UDim2.fromOffset(14, 4)
+	brandTopRule.Size = UDim2.new(1, -28, 0, 1)
+	brandTopRule.BackgroundColor3 = C_BRASS
+	brandTopRule.BackgroundTransparency = 0.55
+	brandTopRule.BorderSizePixel = 0
+	brandTopRule.Parent = brandCard
 
 	local brandTop = Instance.new("TextLabel")
-	brandTop.Position = UDim2.fromOffset(0, 5)
-	brandTop.Size = UDim2.new(1, 0, 0, 22)
+	brandTop.Position = UDim2.fromOffset(0, 7)
+	brandTop.Size = UDim2.new(1, 0, 0, 24)
 	brandTop.BackgroundTransparency = 1
-	brandTop.Font = Enum.Font.GothamBlack
+	brandTop.Font = Enum.Font.Oswald
 	brandTop.Text = "FOOD EMPIRE"
-	brandTop.TextSize = 16
-	brandTop.TextColor3 = Color3.new(1, 1, 1)
+	brandTop.TextSize = 21
+	brandTop.TextColor3 = C_TEXT_PRIMARY
 	brandTop.Parent = brandCard
-	addTextOutline(brandTop, 2.0)
 
 	local brandSub = Instance.new("TextLabel")
-	brandSub.Position = UDim2.fromOffset(0, 28)
-	brandSub.Size = UDim2.new(1, 0, 0, 16)
+	brandSub.Position = UDim2.fromOffset(0, 31)
+	brandSub.Size = UDim2.new(1, 0, 0, 14)
 	brandSub.BackgroundTransparency = 1
-	brandSub.Font = Enum.Font.GothamBlack
+	brandSub.Font = Enum.Font.GothamBold
 	brandSub.Text = "SYNDICATE HQ"
-	brandSub.TextSize = 10
-	brandSub.TextColor3 = C_GOLD_HI
+	brandSub.TextSize = 9
+	brandSub.TextColor3 = C_BRASS
 	brandSub.Parent = brandCard
-	addTextOutline(brandSub, 1.4)
 
-	-- Live Player Wallet Card directly under Logo (Y = 66..148) — keeps ALL 6 nav buttons safely BELOW CoreGui ExperienceChat's top-left hitbox and inside 420px min modal height!
+	local brandBotRule = Instance.new("Frame")
+	brandBotRule.AnchorPoint = Vector2.new(0, 1)
+	brandBotRule.Position = UDim2.new(0, 14, 1, -4)
+	brandBotRule.Size = UDim2.new(1, -28, 0, 1)
+	brandBotRule.BackgroundColor3 = C_BRASS
+	brandBotRule.BackgroundTransparency = 0.55
+	brandBotRule.BorderSizePixel = 0
+	brandBotRule.Parent = brandCard
+
+	-- Recessed Obsidian Balance Plate directly under Brand Plaque (Y = 70..152)
 	local walletCard = Instance.new("Frame")
 	walletCard.Name = "SidebarWalletCard"
-	walletCard.Position = UDim2.fromOffset(12, 66)
-	walletCard.Size = UDim2.new(1, -24, 0, 82)
-	walletCard.BackgroundColor3 = Color3.fromRGB(22, 30, 48)
+	walletCard.Position = UDim2.fromOffset(12, 70)
+	walletCard.Size = UDim2.new(1, -24, 0, 80)
+	walletCard.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
 	walletCard.BorderSizePixel = 0
 	walletCard.Parent = sidebar
-	makeCorner(walletCard, 10)
-	makeStroke(walletCard, C_BRASS, 1.8)
+	makeCorner(walletCard, 7)
+	makeStroke(walletCard, C_BORDER, 1.1)
 
 	local wLabel = Instance.new("TextLabel")
 	wLabel.Position = UDim2.fromOffset(10, 5)
-	wLabel.Size = UDim2.new(1, -20, 0, 13)
+	wLabel.Size = UDim2.new(1, -20, 0, 12)
 	wLabel.BackgroundTransparency = 1
-	wLabel.Font = Enum.Font.GothamBlack
+	wLabel.Font = Enum.Font.GothamBold
 	wLabel.TextXAlignment = Enum.TextXAlignment.Left
-	wLabel.Text = "YOUR BALANCE"
-	wLabel.TextSize = 9
+	wLabel.Text = "SYNDICATE VAULT"
+	wLabel.TextSize = 8
 	wLabel.TextColor3 = C_TEXT_DIM
 	wLabel.Parent = walletCard
 
 	local goldPill = Instance.new("Frame")
 	goldPill.Name = "HeaderGoldPill"
 	goldPill.Position = UDim2.fromOffset(8, 20)
-	goldPill.Size = UDim2.new(1, -16, 0, 30)
-	goldPill.BackgroundColor3 = Color3.fromRGB(34, 26, 12)
+	goldPill.Size = UDim2.new(1, -16, 0, 29)
+	goldPill.BackgroundColor3 = C_BG_WELL
 	goldPill.BorderSizePixel = 0
 	goldPill.Parent = walletCard
-	makeCorner(goldPill, 7)
-	makeStroke(goldPill, C_GOLD_HI, 1.6)
-	CurrencyIconHelper.CreateGoldCoin(goldPill, 20, UDim2.new(0, 7, 0.5, -10), 4)
+	makeCorner(goldPill, 5)
+	makeStroke(goldPill, C_BORDER_STRONG, 1.1)
+	CurrencyIconHelper.CreateGoldCoin(goldPill, 18, UDim2.new(0, 7, 0.5, -9), 4)
 	local gVal = Instance.new("TextLabel")
-	gVal.Position = UDim2.new(0, 32, 0, 0)
-	gVal.Size = UDim2.new(1, -36, 1, 0)
+	gVal.Position = UDim2.new(0, 30, 0, 0)
+	gVal.Size = UDim2.new(1, -34, 1, 0)
 	gVal.BackgroundTransparency = 1
-	gVal.Font = Enum.Font.GothamBlack
+	gVal.Font = Enum.Font.Oswald
 	gVal.TextXAlignment = Enum.TextXAlignment.Left
 	gVal.Text = "0"
-	gVal.TextSize = 15
+	gVal.TextSize = 18
 	gVal.TextColor3 = C_GOLD_HI
 	gVal.Parent = goldPill
-	addTextOutline(gVal, 1.6)
 	headerGoldValLbl = gVal
 
 	local rankPill = Instance.new("TextLabel")
 	rankPill.Name = "HeaderRankPill"
-	rankPill.Position = UDim2.fromOffset(8, 55)
-	rankPill.Size = UDim2.new(1, -16, 0, 20)
-	rankPill.BackgroundColor3 = Color3.fromRGB(16, 22, 36)
-	rankPill.Font = Enum.Font.GothamBlack
-	rankPill.Text = "LV.1  |  0 REP"
-	rankPill.TextSize = 10
-	rankPill.TextColor3 = C_TEXT_PRIMARY
+	rankPill.Position = UDim2.fromOffset(8, 54)
+	rankPill.Size = UDim2.new(1, -16, 0, 19)
+	rankPill.BackgroundColor3 = C_BG_WELL
+	rankPill.Font = Enum.Font.GothamBold
+	rankPill.Text = "LV.1  •  0 REP"
+	rankPill.TextSize = 9
+	rankPill.TextColor3 = C_TEXT_MUTED
 	rankPill.Parent = walletCard
-	makeCorner(rankPill, 5)
-	makeStroke(rankPill, C_BORDER, 1.2)
+	makeCorner(rankPill, 4)
+	makeStroke(rankPill, Color3.fromRGB(36, 38, 46), 1.0)
 	headerRankValLbl = rankPill
 
-	-- 6 Chunky Tactile 3D Sidebar Nav Buttons (Y = 156..409 — fits cleanly at 420px min height & 100% clear of Chat!)
+	-- 6 Sleek Obsidian Sidebar Navigation Tabs (with restrained keybind chips!)
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TabBar"
-	tabBar.Position = UDim2.fromOffset(12, 156)
-	tabBar.Size = UDim2.new(1, -24, 1, -166)
+	tabBar.Position = UDim2.fromOffset(12, 158)
+	tabBar.Size = UDim2.new(1, -24, 1, -168)
 	tabBar.BackgroundTransparency = 1
 	tabBar.Parent = sidebar
 
@@ -5182,19 +5117,19 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	tabLayout.Padding = UDim.new(0, 5)
 	tabLayout.Parent = tabBar
 
-	local tabs: { { Id: MenuTab, Label: string, Icon: "Food" | "Storage" | "Empire" | "Market" | "Gun" | "Robux", BadgeBg: Color3 } } = {
-		{ Id = "Kitchen", Label = "KITCHEN", Icon = "Food", BadgeBg = Color3.fromRGB(64, 42, 16) },
-		{ Id = "Warehouses", Label = "STORAGE", Icon = "Storage", BadgeBg = Color3.fromRGB(16, 48, 76) },
-		{ Id = "Upgrades", Label = "EMPIRE", Icon = "Empire", BadgeBg = Color3.fromRGB(68, 52, 14) },
-		{ Id = "Market", Label = "MARKET", Icon = "Market", BadgeBg = Color3.fromRGB(12, 62, 68) },
-		{ Id = "BlackMarket", Label = "BLACK MARKET", Icon = "Gun", BadgeBg = Color3.fromRGB(76, 18, 30) },
-		{ Id = "Shop", Label = "ROBUX STORE", Icon = "Robux", BadgeBg = Color3.fromRGB(14, 60, 40) },
+	local tabs: { { Id: MenuTab, Label: string, Key: string, Icon: "Food" | "Storage" | "Empire" | "Market" | "Gun" | "Robux" } } = {
+		{ Id = "Kitchen", Label = "KITCHEN", Key = "C", Icon = "Food" },
+		{ Id = "Warehouses", Label = "STORAGE", Key = "B", Icon = "Storage" },
+		{ Id = "Upgrades", Label = "EMPIRE", Key = "U", Icon = "Empire" },
+		{ Id = "Market", Label = "MARKET", Key = "M", Icon = "Market" },
+		{ Id = "BlackMarket", Label = "BLACK MARKET", Key = "", Icon = "Gun" },
+		{ Id = "Shop", Label = "ROBUX STORE", Key = "P", Icon = "Robux" },
 	}
 	table.clear(tabButtons)
 	table.clear(tabLabels)
 	table.clear(tabActiveBars)
 	for tIdx, t in ipairs(tabs) do
-		local tb = makeBtn(tabBar, "", C_BG_CARD, UDim2.new(), UDim2.new(1, 0, 0, 38), function()
+		local tb = makeBtn(tabBar, "", Color3.fromRGB(15, 16, 21), UDim2.new(), UDim2.new(1, 0, 0, 38), function()
 			AudioController.PlayClick()
 			hideConfirmDialog()
 			if currentTab ~= t.Id and scrollFrame then
@@ -5208,31 +5143,31 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 		tb.LayoutOrder = tIdx
 
 		local activeBar = Instance.new("Frame")
-		activeBar.Position = UDim2.fromOffset(4, 6)
-		activeBar.Size = UDim2.new(0, 4, 1, -15)
-		activeBar.BackgroundColor3 = Color3.new(1, 1, 1)
+		activeBar.Position = UDim2.fromOffset(0, 6)
+		activeBar.Size = UDim2.new(0, 3, 1, -12)
+		activeBar.BackgroundColor3 = C_BRASS
 		activeBar.BorderSizePixel = 0
 		activeBar.Active = false
 		activeBar.Visible = false
 		activeBar.ZIndex = 5
 		activeBar.Parent = tb
-		makeCorner(activeBar, 3)
+		makeCorner(activeBar, 2)
 
-		-- Framed high-contrast Icon Medallion so EVERY category icon pops sharply on any tab state!
+		-- Recessed dark obsidian Icon Medallion (crisp 1px brass-tinted hairline!)
 		local iconMedallion = Instance.new("Frame")
 		iconMedallion.Name = "IconMedallion"
-		iconMedallion.Position = UDim2.new(0, 10, 0.5, -15)
-		iconMedallion.Size = UDim2.fromOffset(28, 28)
-		iconMedallion.BackgroundColor3 = t.BadgeBg
+		iconMedallion.Position = UDim2.new(0, 9, 0.5, -13)
+		iconMedallion.Size = UDim2.fromOffset(26, 26)
+		iconMedallion.BackgroundColor3 = C_BG_WELL
 		iconMedallion.BorderSizePixel = 0
 		iconMedallion.Active = false
 		iconMedallion.ZIndex = 4
 		iconMedallion.Parent = tb
-		makeCorner(iconMedallion, 7)
-		makeStroke(iconMedallion, Color3.fromRGB(12, 14, 22), 1.4)
+		makeCorner(iconMedallion, 5)
+		makeStroke(iconMedallion, C_BORDER, 1.0)
 
-		local iconSz = if t.Icon == "Robux" then 20 else 22
-		local iconOff = math.floor((28 - iconSz) * 0.5)
+		local iconSz = if t.Icon == "Robux" then 18 else 20
+		local iconOff = math.floor((26 - iconSz) * 0.5)
 		CurrencyIconHelper.CreateCategoryIcon(
 			iconMedallion,
 			t.Icon,
@@ -5243,19 +5178,35 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 
 		local tLbl = Instance.new("TextLabel")
 		tLbl.Name = "TabLabel"
-		tLbl.Position = UDim2.fromOffset(44, 0)
-		tLbl.Size = UDim2.new(1, -48, 1, -3)
+		tLbl.Position = UDim2.fromOffset(42, 0)
+		tLbl.Size = UDim2.new(1, if t.Key ~= "" then -68 else -46, 1, -2)
 		tLbl.BackgroundTransparency = 1
-		tLbl.Font = Enum.Font.GothamBlack
+		tLbl.Font = Enum.Font.GothamBold
 		tLbl.TextXAlignment = Enum.TextXAlignment.Left
 		tLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		tLbl.Text = t.Label
-		tLbl.TextSize = 11
+		tLbl.TextSize = 10
 		tLbl.TextColor3 = C_TEXT_MUTED
 		tLbl.Active = false
 		tLbl.ZIndex = 4
 		tLbl.Parent = tb
-		addTextOutline(tLbl, 1.6)
+
+		if t.Key ~= "" then
+			local kChip = Instance.new("TextLabel")
+			kChip.AnchorPoint = Vector2.new(1, 0.5)
+			kChip.Position = UDim2.new(1, -8, 0.5, -1)
+			kChip.Size = UDim2.fromOffset(18, 17)
+			kChip.BackgroundColor3 = C_BG_WELL
+			kChip.Font = Enum.Font.GothamBold
+			kChip.Text = t.Key
+			kChip.TextSize = 9
+			kChip.TextColor3 = C_TEXT_DIM
+			kChip.Active = false
+			kChip.ZIndex = 4
+			kChip.Parent = tb
+			makeCorner(kChip, 4)
+			makeStroke(kChip, Color3.fromRGB(44, 40, 32), 1.0)
+		end
 
 		tabActiveBars[t.Id] = activeBar
 		tabLabels[t.Id] = tLbl
@@ -5263,116 +5214,107 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	end
 
 	-- =========================================================================
-	-- RIGHT DYNAMIC SHOWCASE STAGE (Vibrant Themed Header + Multi-Column Scroll Stage!)
+	-- RIGHT OBSIDIAN SHOWCASE STAGE (Restrained Architectural Header + Clean Grid)
 	-- =========================================================================
 	local stagePane = Instance.new("Frame")
 	stagePane.Name = "StagePane"
-	stagePane.Position = UDim2.fromOffset(184, 0)
-	stagePane.Size = UDim2.new(1, -184, 1, 0)
+	stagePane.Position = UDim2.fromOffset(192, 0)
+	stagePane.Size = UDim2.new(1, -192, 1, 0)
 	stagePane.BackgroundTransparency = 1
 	stagePane.ZIndex = 3
 	stagePane.Parent = modal
 
-	-- Dynamic Per-Tab Colored Header Banner with Diagonal Light Rays & Hero Category Icon!
+	-- Smoked Obsidian Header Bar with Restrained Ambient Sheen & Crisp Brushed Brass Rule
 	local headBar = Instance.new("Frame")
 	headBar.Name = "StageHeaderBanner"
-	headBar.Size = UDim2.new(1, 0, 0, 72)
-	headBar.BackgroundColor3 = C_BRASS
+	headBar.Size = UDim2.new(1, 0, 0, 68)
+	headBar.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
 	headBar.BorderSizePixel = 0
 	headBar.ClipsDescendants = true
 	headBar.Parent = stagePane
 	stageHeaderBar = headBar
 
 	local hGrad = Instance.new("UIGradient")
-	hGrad.Rotation = 12
+	hGrad.Rotation = 0
 	hGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, C_BRASS),
-		ColorSequenceKeypoint.new(0.65, Color3.fromRGB(128, 72, 16)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(26, 22, 16)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(14, 15, 21)),
 		ColorSequenceKeypoint.new(1, C_BG_MODAL),
 	})
 	hGrad.Parent = headBar
 	stageHeaderGrad = hGrad
 
-	-- Dynamic diagonal shine stripes across header
-	for sIdx = 1, 3 do
-		local ray = Instance.new("Frame")
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Position = UDim2.fromScale(0.25 + sIdx * 0.22, 0.5)
-		ray.Size = UDim2.new(0, 30, 2.2, 0)
-		ray.Rotation = 24
-		ray.BackgroundColor3 = Color3.new(1, 1, 1)
-		ray.BackgroundTransparency = 0.88
-		ray.BorderSizePixel = 0
-		ray.Parent = headBar
-	end
-
 	local headLine = Instance.new("Frame")
+	headLine.Name = "HeaderBottomRule"
 	headLine.AnchorPoint = Vector2.new(0, 1)
 	headLine.Position = UDim2.fromScale(0, 1)
-	headLine.Size = UDim2.new(1, 0, 0, 3)
-	headLine.BackgroundColor3 = C_OUTLINE_DARK
+	headLine.Size = UDim2.new(1, 0, 0, 1)
+	headLine.BackgroundColor3 = C_BRASS
 	headLine.BackgroundTransparency = 0.25
 	headLine.BorderSizePixel = 0
 	headLine.Parent = headBar
 
-	-- Glowing Category Hero Icon Medallion inside the Stage Header Banner!
+	-- Recessed Obsidian Category Emblem Frame
 	local hIconSlot = Instance.new("Frame")
 	hIconSlot.Name = "StageHeaderIconSlot"
-	hIconSlot.Position = UDim2.fromOffset(14, 11)
-	hIconSlot.Size = UDim2.fromOffset(50, 50)
-	hIconSlot.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
-	hIconSlot.BackgroundTransparency = 0.28
+	hIconSlot.Position = UDim2.fromOffset(16, 10)
+	hIconSlot.Size = UDim2.fromOffset(48, 48)
+	hIconSlot.BackgroundColor3 = C_BG_WELL
 	hIconSlot.BorderSizePixel = 0
 	hIconSlot.ZIndex = 3
 	hIconSlot.Parent = headBar
-	makeCorner(hIconSlot, 12)
-	makeStroke(hIconSlot, Color3.new(1, 1, 1), 1.6, 0.45)
+	makeCorner(hIconSlot, 8)
+	makeStroke(hIconSlot, C_BRASS, 1.3)
 	stageHeaderIconSlot = hIconSlot
 	lastHeaderIconTab = nil
 
 	local header = Instance.new("TextLabel")
-	header.Position = UDim2.new(0, 74, 0, 10)
-	header.Size = UDim2.new(1, -142, 0, 30)
+	header.Position = UDim2.new(0, 74, 0, 9)
+	header.Size = UDim2.new(1, -138, 0, 29)
 	header.BackgroundTransparency = 1
-	header.Font = Enum.Font.GothamBlack
+	header.Font = Enum.Font.Oswald
 	header.Text = "FOOD EMPIRE"
-	header.TextSize = 24
+	header.TextSize = 26
 	header.TextXAlignment = Enum.TextXAlignment.Left
-	header.TextColor3 = Color3.new(1, 1, 1)
+	header.TextColor3 = C_TEXT_PRIMARY
 	header.Parent = headBar
-	addTextOutline(header, 2.4)
 	titleLabel = header
 
 	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 74, 0, 42)
-	sub.Size = UDim2.new(1, -142, 0, 18)
+	sub.Position = UDim2.new(0, 74, 0, 40)
+	sub.Size = UDim2.new(1, -138, 0, 16)
 	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.GothamBold
+	sub.Font = Enum.Font.GothamMedium
 	sub.Text = ""
 	sub.TextSize = 11
 	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextColor3 = Color3.fromRGB(242, 246, 255)
+	sub.TextColor3 = C_TEXT_MUTED
 	sub.Parent = headBar
-	addTextOutline(sub, 1.3)
 	subtitleLabel = sub
 
-	-- Chunky 3D Bright-Red [X] Close Button!
-	local closeBtn = makeBtn(headBar, "X", Color3.fromRGB(225, 29, 64), UDim2.new(1, -54, 0.5, -20), UDim2.fromOffset(40, 40), function()
+	-- Refined Brushed-Metal Square Close [X] Button (turns crimson on hover!)
+	local closeBtn = makeBtn(headBar, "X", Color3.fromRGB(28, 22, 26), UDim2.new(1, -50, 0.5, -18), UDim2.fromOffset(36, 36), function()
 		AudioController.PlayClick()
 		EmpireMenuController.Close()
 	end)
 	closeBtn.Name = "CloseMenuBtn"
-	closeBtn.TextSize = 18
+	closeBtn.TextSize = 15
+	closeBtn.TextColor3 = C_TEXT_PRIMARY
+	local closeSt = closeBtn:FindFirstChildOfClass("UIStroke")
+	if closeSt then
+		closeSt.Color = C_OXBLOOD:Lerp(C_BORDER, 0.45)
+	end
+	closeBtn:SetAttribute("BaseStroke", C_OXBLOOD:Lerp(C_BORDER, 0.45))
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Position = UDim2.new(0, 14, 0, 82)
-	scroll.Size = UDim2.new(1, -24, 1, -96)
+	scroll.Position = UDim2.new(0, 16, 0, 78)
+	scroll.Size = UDim2.new(1, -28, 1, -90)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = C_BRASS
+	scroll.ScrollBarThickness = 5
+	scroll.ScrollBarImageColor3 = C_BORDER_STRONG
 	scroll.Parent = stagePane
 
 	local layout = Instance.new("UIListLayout")
@@ -5498,7 +5440,7 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 		local op = if typeof(state.OwnedPasses) == "table" then state.OwnedPasses else {}
 		local cnt = 0
 		for _, v in pairs(op) do if v then cnt += 1 end end
-		return string.format("%s|S:%d|%s", base, cnt, tostring(state.OwnsMotorbike == true))
+		return string.format("%s|S:%d", base, cnt)
 	elseif tab == "Market" then
 		local bm = if typeof(state.BlackMarket) == "table" then state.BlackMarket else {}
 		local ow = if typeof(bm.OwnedWeapons) == "table" then bm.OwnedWeapons else {}

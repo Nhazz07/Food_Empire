@@ -95,13 +95,8 @@ local function getPaintColor(player: Player): Color3
 	return if spec then spec.Color else Color3.fromRGB(16, 18, 22)
 end
 
-function ScooterService.OwnsMotorbike(player: Player): boolean
-	if PlayerDataService.GetProfile(player).OwnsMotorbike then
-		return true
-	end
-	if MonetizationService.HasPass(player, "DeliveryMotorbike") then
-		return true
-	end
+function ScooterService.OwnsMotorbike(_player: Player): boolean
+	-- Permanent player motorbike removed per design direction
 	return false
 end
 
@@ -1253,25 +1248,16 @@ function ScooterService.ToggleMafiaSedan(player: Player): (boolean, string)
 	return mountMafiaSedan(player)
 end
 
-function ScooterService.BuyWithCoins(player: Player): (boolean, string)
-	if ScooterService.OwnsMotorbike(player) then
-		return false, "You already own the Sport Motorbike!"
-	end
-	if not PlayerDataService.SpendCoins(player, ScooterService.MOTORBIKE_COIN_COST) then
-		return false, string.format("Need %d Gold to buy Motorbike (or unlock with 79 R$!)", ScooterService.MOTORBIKE_COIN_COST)
-	end
-	PlayerDataService.SetOwnsMotorbike(player, true)
-	mountMotorbike(player)
-	print(string.format("[ScooterService] %s bought the Sport Delivery Motorbike with %d Gold!", player.Name, ScooterService.MOTORBIKE_COIN_COST))
-	return true, "Unlocked Sport Delivery Motorbike! (Press V anytime to ride)"
+function ScooterService.BuyWithCoins(_player: Player): (boolean, string)
+	return false, "Motorbike has been removed from Food Empires."
 end
 
 function ScooterService.ToggleScooter(player: Player): (boolean, string)
 	if activeBikes[player] and activeBikes[player].Parent then
 		local bail = unmountMotorbike(player, true)
-		return true, bail or "Motorbike Parked"
+		return true, bail or "Vehicle Parked"
 	end
-	return mountMotorbike(player)
+	return false, "Motorbike has been removed from Food Empires."
 end
 
 function ScooterService.IsOnScooter(player: Player): boolean

@@ -37,15 +37,15 @@ local SECTOR_TAGS: { [string]: string } = {
 	FruitOrchard = "FRUIT",
 }
 
--- Luxury "Noir Syndicate Bistro" Palette
-local C_OBS = Color3.fromRGB(15, 18, 25)
-local C_OBS_DEEP = Color3.fromRGB(11, 13, 19)
-local C_INNER = Color3.fromRGB(22, 26, 36)
-local C_BORDER = Color3.fromRGB(54, 60, 74)
-local C_GOLD = Color3.fromRGB(212, 178, 102)
-local C_GOLD_DIM = Color3.fromRGB(122, 102, 58)
-local C_BONE = Color3.fromRGB(240, 238, 232)
-local C_ASH = Color3.fromRGB(158, 165, 180)
+-- Luxury "Noir Syndicate Bistro" Palette (Obsidian & Brushed Brass)
+local C_OBS = Color3.fromRGB(11, 12, 16)
+local C_OBS_DEEP = Color3.fromRGB(9, 10, 14)
+local C_INNER = Color3.fromRGB(19, 21, 28)
+local C_BORDER = Color3.fromRGB(58, 50, 36)
+local C_GOLD = Color3.fromRGB(216, 174, 94)
+local C_GOLD_DIM = Color3.fromRGB(132, 108, 58)
+local C_BONE = Color3.fromRGB(244, 239, 230)
+local C_ASH = Color3.fromRGB(164, 159, 148)
 local C_EMERALD = Color3.fromRGB(46, 152, 92)
 local C_EMERALD_BRIGHT = Color3.fromRGB(68, 178, 112)
 local C_OXBLOOD = Color3.fromRGB(152, 34, 44)
@@ -69,9 +69,9 @@ local expressOrderLabel: TextLabel? = nil
 local expressAcceptBtn: TextButton? = nil
 local sellBadgeBtn: TextButton? = nil
 local sellTextLabel: TextLabel? = nil
-local bikeTextLabel: TextLabel? = nil
-local bikeKeyLabel: TextLabel? = nil
-local bikeBtnRef: TextButton? = nil
+local smokeMainLbl: TextLabel? = nil
+local smokeKeyLabel: TextLabel? = nil
+local smokeBtnRef: TextButton? = nil
 local toastLabel: TextLabel? = nil
 local receiptTicket: Frame? = nil
 local receiptHeaderLbl: TextLabel? = nil
@@ -207,82 +207,89 @@ local function computeHudScale(): number
 	return math.clamp(math.min(vp.X / 1360, vp.Y / 760), 0.62, 1.15)
 end
 
+-- Bespoke Matte Obsidian & Brushed Brass Dock Tile (ZERO rainbow cartoon fills!)
 local function createDockGridButton(
 	parent: Instance,
 	name: string,
 	labelText: string,
 	keyHint: string,
-	bg: Color3,
-	borderCol: Color3,
-	accentText: Color3,
+	accentCol: Color3,
+	_borderCol: Color3,
+	_accentText: Color3,
 	layoutOrder: number,
 	onClick: () -> ()
 ): TextButton
+	local baseBg = Color3.fromRGB(19, 21, 28)
+	local baseBorder = Color3.fromRGB(56, 48, 36)
+
 	local btn = Instance.new("TextButton")
 	btn.Name = name
 	btn.LayoutOrder = layoutOrder
-	btn.BackgroundColor3 = bg
+	btn.BackgroundColor3 = baseBg
 	btn.BackgroundTransparency = 0.02
 	btn.Text = ""
 	btn.AutoButtonColor = false
 	btn.ClipsDescendants = true
 	btn.Parent = parent
-	makeCorner(btn, 8)
-	local stroke = makeBorderStroke(btn, borderCol, 1.8)
+	makeCorner(btn, 6)
+	local stroke = makeBorderStroke(btn, baseBorder, 1.1)
 
-	local sheen = Instance.new("Frame")
-	sheen.Position = UDim2.fromOffset(3, 2)
-	sheen.Size = UDim2.new(1, -6, 0, 3)
-	sheen.BackgroundColor3 = Color3.new(1, 1, 1)
-	sheen.BackgroundTransparency = 0.72
-	sheen.BorderSizePixel = 0
-	sheen.Active = false
-	sheen.Parent = btn
-	makeCorner(sheen, 2)
+	-- Subtle 2px top semantic micro-bar
+	local topPip = Instance.new("Frame")
+	topPip.Position = UDim2.fromOffset(0, 0)
+	topPip.Size = UDim2.new(1, 0, 0, 2)
+	topPip.BackgroundColor3 = accentCol
+	topPip.BackgroundTransparency = 0.12
+	topPip.BorderSizePixel = 0
+	topPip.Active = false
+	topPip.Parent = btn
 
+	-- Tactile 3px dark bottom bevel lip
 	local lip = Instance.new("Frame")
 	lip.AnchorPoint = Vector2.new(0, 1)
 	lip.Position = UDim2.fromScale(0, 1)
-	lip.Size = UDim2.new(1, 0, 0, 4)
+	lip.Size = UDim2.new(1, 0, 0, 3)
 	lip.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	lip.BackgroundTransparency = 0.56
+	lip.BackgroundTransparency = 0.52
 	lip.BorderSizePixel = 0
 	lip.Active = false
 	lip.Parent = btn
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Label"
-	lbl.Position = UDim2.new(0, 2, 0, 8)
+	lbl.Position = UDim2.new(0, 2, 0, 7)
 	lbl.Size = UDim2.new(1, -4, 0, 16)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = FONT_TITLE
+	lbl.Font = Enum.Font.GothamBold
 	lbl.Text = string.upper(labelText)
-	lbl.TextSize = 10
-	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.TextSize = 9.5
+	lbl.TextColor3 = C_BONE
 	lbl.Active = false
 	lbl.Parent = btn
-	makeTextOutline(lbl, 1.5)
 
+	-- Recessed dark obsidian keycap pill
 	local keyLbl = Instance.new("TextLabel")
 	keyLbl.Name = "KeyCap"
-	keyLbl.Position = UDim2.new(0, 2, 0, 25)
-	keyLbl.Size = UDim2.new(1, -4, 0, 14)
-	keyLbl.BackgroundTransparency = 1
-	keyLbl.Font = FONT_TITLE
-	keyLbl.Text = "[" .. keyHint .. "]"
-	keyLbl.TextSize = 10
-	keyLbl.TextColor3 = accentText
+	keyLbl.AnchorPoint = Vector2.new(0.5, 0)
+	keyLbl.Position = UDim2.new(0.5, 0, 0, 26)
+	keyLbl.Size = UDim2.fromOffset(26, 15)
+	keyLbl.BackgroundColor3 = Color3.fromRGB(10, 11, 16)
+	keyLbl.Font = Enum.Font.Oswald
+	keyLbl.Text = keyHint
+	keyLbl.TextSize = 11
+	keyLbl.TextColor3 = C_GOLD
 	keyLbl.Active = false
 	keyLbl.Parent = btn
-	makeTextOutline(keyLbl, 1.2)
+	makeCorner(keyLbl, 4)
+	makeBorderStroke(keyLbl, Color3.fromRGB(48, 42, 32), 1.0)
 
 	btn.MouseEnter:Connect(function()
-		btn.BackgroundColor3 = bg:Lerp(Color3.new(1, 1, 1), 0.16)
-		stroke.Color = Color3.new(1, 1, 1)
+		btn.BackgroundColor3 = Color3.fromRGB(28, 30, 39)
+		stroke.Color = accentCol:Lerp(C_GOLD, 0.5)
 	end)
 	btn.MouseLeave:Connect(function()
-		btn.BackgroundColor3 = bg
-		stroke.Color = borderCol
+		btn.BackgroundColor3 = baseBg
+		stroke.Color = baseBorder
 	end)
 	btn.Activated:Connect(onClick)
 	return btn
@@ -1168,61 +1175,68 @@ function HUDController.Init(
 	end
 
 	-- =========================================================================
-	-- 3. BOTTOM-LEFT: CLEAN 2x3 EMPIRE MENU DOCK (ZERO OVERLAP!)
+	-- 3. BOTTOM-LEFT: BESPOKE OBSIDIAN & BRUSHED BRASS 2x3 EMPIRE MENU DOCK
 	-- =========================================================================
 	local menuDock = Instance.new("Frame")
 	menuDock.Name = "BottomDock"
 	menuDock.AnchorPoint = Vector2.new(0, 1)
 	menuDock.Position = UDim2.new(0, 14, 1, -14)
 	menuDock.Size = UDim2.fromOffset(224, 136)
-	menuDock.BackgroundColor3 = Color3.fromRGB(14, 20, 34)
+	menuDock.BackgroundColor3 = Color3.fromRGB(11, 12, 16)
 	menuDock.BackgroundTransparency = 0.04
 	menuDock.ZIndex = 12
 	menuDock.Parent = gui
-	makeCorner(menuDock, 10)
-	makeBorderStroke(menuDock, C_GOLD, 1.8)
+	makeCorner(menuDock, 8)
+	makeBorderStroke(menuDock, Color3.fromRGB(132, 108, 62), 1.2)
+
+	local dockTopRule = Instance.new("Frame")
+	dockTopRule.Position = UDim2.fromOffset(10, 1)
+	dockTopRule.Size = UDim2.new(1, -20, 0, 1)
+	dockTopRule.BackgroundColor3 = C_GOLD
+	dockTopRule.BackgroundTransparency = 0.65
+	dockTopRule.BorderSizePixel = 0
+	dockTopRule.Parent = menuDock
 
 	local dockTitle = Instance.new("TextLabel")
-	dockTitle.Position = UDim2.new(0, 0, 0, 4)
-	dockTitle.Size = UDim2.new(1, 0, 0, 14)
+	dockTitle.Position = UDim2.new(0, 0, 0, 3)
+	dockTitle.Size = UDim2.new(1, 0, 0, 16)
 	dockTitle.BackgroundTransparency = 1
-	dockTitle.Font = FONT_TITLE
-	dockTitle.Text = "EMPIRE MENU DOCK"
-	dockTitle.TextSize = 9
-	dockTitle.TextColor3 = Color3.fromRGB(255, 224, 94)
+	dockTitle.Font = Enum.Font.Oswald
+	dockTitle.Text = "EMPIRE MENU"
+	dockTitle.TextSize = 11
+	dockTitle.TextColor3 = C_GOLD
 	dockTitle.Parent = menuDock
-	makeTextOutline(dockTitle, 1.2)
 
 	local dockGrid = Instance.new("Frame")
-	dockGrid.Position = UDim2.new(0, 8, 0, 21)
-	dockGrid.Size = UDim2.new(1, -16, 1, -28)
+	dockGrid.Position = UDim2.new(0, 8, 0, 22)
+	dockGrid.Size = UDim2.new(1, -16, 1, -29)
 	dockGrid.BackgroundTransparency = 1
 	dockGrid.Parent = menuDock
 
 	local dockGridLayout = Instance.new("UIGridLayout")
-	dockGridLayout.CellSize = UDim2.fromOffset(65, 50)
+	dockGridLayout.CellSize = UDim2.fromOffset(65, 49)
 	dockGridLayout.CellPadding = UDim2.fromOffset(6, 6)
 	dockGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	dockGridLayout.Parent = dockGrid
 
-	createDockGridButton(dockGrid, "BaseBtn", "Base", "H", Color3.fromRGB(40, 48, 72), C_GOLD, Color3.fromRGB(255, 224, 94), 1, function()
+	createDockGridButton(dockGrid, "BaseBtn", "Base", "H", Color3.fromRGB(178, 146, 86), C_GOLD, C_GOLD, 1, function()
 		if onReturnHome then
 			onReturnHome()
 		end
 	end)
-	createDockGridButton(dockGrid, "KitchenBtn", "Kitchen", "C", Color3.fromRGB(186, 102, 16), Color3.fromRGB(252, 186, 56), Color3.fromRGB(255, 236, 172), 2, function()
+	createDockGridButton(dockGrid, "KitchenBtn", "Kitchen", "C", Color3.fromRGB(216, 174, 94), C_GOLD, C_GOLD, 2, function()
 		onOpenMenu("Kitchen")
 	end)
-	createDockGridButton(dockGrid, "WarehouseBtn", "Storage", "B", Color3.fromRGB(20, 104, 174), Color3.fromRGB(56, 189, 248), Color3.fromRGB(196, 238, 255), 3, function()
+	createDockGridButton(dockGrid, "WarehouseBtn", "Storage", "B", Color3.fromRGB(76, 136, 196), C_GOLD, C_GOLD, 3, function()
 		onOpenMenu("Warehouses")
 	end)
-	createDockGridButton(dockGrid, "UpgradeBtn", "Empire", "U", Color3.fromRGB(154, 112, 16), Color3.fromRGB(250, 204, 21), Color3.fromRGB(255, 240, 172), 4, function()
+	createDockGridButton(dockGrid, "UpgradeBtn", "Empire", "U", Color3.fromRGB(216, 174, 94), C_GOLD, C_GOLD, 4, function()
 		onOpenMenu("Upgrades")
 	end)
-	createDockGridButton(dockGrid, "MarketBtn", "Market", "M", Color3.fromRGB(14, 132, 138), Color3.fromRGB(45, 212, 191), Color3.fromRGB(188, 255, 248), 5, function()
+	createDockGridButton(dockGrid, "MarketBtn", "Market", "M", Color3.fromRGB(52, 152, 144), C_GOLD, C_GOLD, 5, function()
 		onOpenMenu("Market")
 	end)
-	createDockGridButton(dockGrid, "RobuxShopBtn", "Store", "P", Color3.fromRGB(16, 128, 68), Color3.fromRGB(52, 211, 153), Color3.fromRGB(196, 255, 224), 6, function()
+	createDockGridButton(dockGrid, "RobuxShopBtn", "Store", "P", Color3.fromRGB(44, 158, 100), C_GOLD, C_GOLD, 6, function()
 		onOpenMenu("Shop")
 	end)
 
@@ -1302,7 +1316,7 @@ function HUDController.Init(
 	makeTextOutline(arLbl, 1.0)
 	playerArmorLabel = arLbl
 
-	-- Left of Hotbar: 2x2 Tactical Grid (C4 [7], FLASH [6], DASH [8], BIKE [V])
+	-- Left of Hotbar: 2x2 Tactical Grid (C4 [7], FLASH [6], DASH [8], SMOKE [T])
 	local tacGrid = Instance.new("Frame")
 	tacGrid.Name = "SquadTacticalCommandBar"
 	tacGrid.AnchorPoint = Vector2.new(1, 1)
@@ -1333,10 +1347,11 @@ function HUDController.Init(
 	dashMainLbl = dashTop
 	dashBtn:SetAttribute("IsGadgetBtn", "Dash")
 
-	local bikeBtn, bikeTop, bikeKey = createTacticalTile(tacGrid, "ScooterBtn", "BIKE", "[V]", C_OBS, C_BORDER, C_ASH, 4, onToggleScooter)
-	bikeBtnRef = bikeBtn
-	bikeTextLabel = bikeTop
-	bikeKeyLabel = bikeKey
+	local smokeBtn, smokeTop, smokeKey = createTacticalTile(tacGrid, "GadgetSmokeBtn", "SMOKE", "[T]", C_OBS, C_BORDER, C_ASH, 4, onToggleScooter)
+	smokeBtnRef = smokeBtn
+	smokeMainLbl = smokeTop
+	smokeKeyLabel = smokeKey
+	smokeBtn:SetAttribute("IsGadgetBtn", "Smoke")
 
 	gui:SetAttribute("HasGadgetStrip", true)
 
@@ -2201,14 +2216,18 @@ function HUDController.Update(state: { [string]: any }): ()
 		end
 	end
 
-	-- Compact 2x2 Bike Tile update
-	if bikeTextLabel and bikeKeyLabel then
-		local ownsBike = state.OwnsMotorbike == true
-		bikeTextLabel.Text = "BIKE"
-		bikeKeyLabel.Text = if ownsBike then "[V]" else "[LOCK]"
-		bikeKeyLabel.TextColor3 = if ownsBike then C_GOLD else C_ASH
-		if bikeBtnRef then
-			bikeBtnRef.BackgroundTransparency = if ownsBike then 0.04 else 0.16
+	-- Compact 2x2 Smoke Grenade Tile update (replaced retired Bike tile)
+	if smokeMainLbl and smokeKeyLabel then
+		local bmSmoke = state.BlackMarket
+		local smokeCnt = if typeof(bmSmoke) == "table" then (tonumber(bmSmoke.SmokeGrenades) or 0) else 0
+		smokeMainLbl.Text = if smokeCnt > 0 then string.format("SMOKE %d", smokeCnt) else "SMOKE"
+		smokeKeyLabel.Text = "[T]"
+		smokeKeyLabel.TextColor3 = if smokeCnt > 0 then C_GOLD else C_ASH
+		if smokeBtnRef then
+			smokeBtnRef.BackgroundColor3 = if smokeCnt > 0 then Color3.fromRGB(28, 32, 42) else C_OBS
+			smokeBtnRef.BackgroundTransparency = if smokeCnt > 0 then 0.04 else 0.16
+			local st = smokeBtnRef:FindFirstChildOfClass("UIStroke")
+			if st then st.Color = if smokeCnt > 0 then C_GOLD_DIM else C_BORDER end
 		end
 	end
 

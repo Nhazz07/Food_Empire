@@ -6,7 +6,7 @@
 --   1. Zero-Latency Momentum Sprint ([LeftShift]) with smooth acceleration/deceleration & dynamic FOV punch
 --   2. Tactical Knee-Slide ([LeftControl] while sprinting) with downhill slope boost, sparks/dust & Slide-Jump Launch
 --   3. Universal Smooth Crouch ([LeftControl] while walking/standing — works unarmed AND armed!)
---   4. 8-Way Tactical Combat Dash ([Q] or [LeftAlt], respects Sniper Scope) with Noir-Gold ghost afterimages
+--   4. 8-Way Tactical Combat Dash ([Q], respects Sniper Scope) with Noir-Gold ghost afterimages
 --   5. Responsive Parkour Jumping: Coyote Time (0.14s), Jump Buffering (0.14s), Mid-Air Double Jump & Ledge Vault
 --   6. Unarmed R15 Procedural Locomotion: athletic turn banking, sprint lean, landing squash & boot dust VFX
 --   7. Sleek Auto-Fading Agility Charge Micro-HUD (2 fast-recharging charges for Dash & Slide; unlimited Sprint!)
@@ -1282,9 +1282,6 @@ function MovementController.Init(hudGui: ScreenGui): ()
 					return
 				end
 			end
-			tryStartDash()
-		elseif input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
-			-- Alternate Combat Dash key (works even while carrying a Sniper Rifle!)
 			tryStartDash()
 		end
 	end)

@@ -78,16 +78,6 @@ local Items: { [string]: MonetizationItem } = {
 		Description = "Instant +600 Coins & +10 of EVERY ingredient (Fish, Meat, Veg & Fruit) straight into your Warehouses!",
 		AccentColor = Color3.fromRGB(48, 156, 234),
 	},
-	DeliveryMotorbike = {
-		Id = "DeliveryMotorbike",
-		DisplayName = "Sport Delivery Motorbike",
-		Kind = "GamePass",
-		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 79,
-		Badge = "FAST RIDE",
-		Description = "Realistic Sport Delivery Motorbike (42 Speed, spinning wheels, corner lean & seated rider)! Unlock with 3,750 Gold OR 79 R$.",
-		AccentColor = Color3.fromRGB(42, 174, 184),
-	},
 	GoldenEmperorPistolPass = {
 		Id = "GoldenEmperorPistolPass",
 		DisplayName = "Golden Emperor Pistol",
@@ -221,7 +211,6 @@ end
 
 local MonetizationConfig: MonetizationConfigType = {
 	Order = {
-		"DeliveryMotorbike",
 		"RaiderChefSquad",
 		"MasterProChef",
 		"VIPEmpireStaff",

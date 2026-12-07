@@ -748,20 +748,15 @@ function SpinWheelController.Init(parentGui: ScreenGui, stateCallback: (any) -> 
 	makeCorner(innerRim, 7)
 	makeStroke(innerRim, C_BORDER, 1, 0.45)
 
-	-- Top Crimson-to-Gold Luxury Crown Strip
+	-- Top Brushed-Brass Art-Deco Hairline Accent
 	local accentBar = Instance.new("Frame")
-	accentBar.Size = UDim2.new(1, 0, 0, 4)
-	accentBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	accentBar.Size = UDim2.new(1, -24, 0, 1)
+	accentBar.Position = UDim2.fromOffset(12, 1)
+	accentBar.BackgroundColor3 = C_GOLD_HI
+	accentBar.BackgroundTransparency = 0.45
 	accentBar.BorderSizePixel = 0
 	accentBar.ZIndex = 36
 	accentBar.Parent = frame
-	local accentGrad = Instance.new("UIGradient")
-	accentGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, C_OXBLOOD),
-		ColorSequenceKeypoint.new(0.5, C_GOLD_HI),
-		ColorSequenceKeypoint.new(1, C_OXBLOOD),
-	})
-	accentGrad.Parent = accentBar
 
 	-- Header Section (3D Wheel Emblem + Title + Live Gold Pill + Event Status Pill + Close)
 	local headerIconHost = Instance.new("Frame")
@@ -787,13 +782,13 @@ function SpinWheelController.Init(parentGui: ScreenGui, stateCallback: (any) -> 
 	headerPreviewVp = hVp
 
 	local title = Instance.new("TextLabel")
-	title.Position = UDim2.new(0, 78, 0, 14)
-	title.Size = UDim2.fromOffset(340, 24)
+	title.Position = UDim2.new(0, 78, 0, 12)
+	title.Size = UDim2.fromOffset(340, 26)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBlack
+	title.Font = Enum.Font.Oswald
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = "SYNDICATE VAULT ROULETTE"
-	title.TextSize = 18
+	title.TextSize = 24
 	title.TextColor3 = C_BONE
 	title.ZIndex = 36
 	title.Parent = frame
@@ -971,28 +966,50 @@ function SpinWheelController.Init(parentGui: ScreenGui, stateCallback: (any) -> 
 	lHost.Parent = frame
 	legendHost = lHost
 
-	-- Upgraded Beveled Luxury SPIN Action Button
+	-- Upgraded Tactile Beveled Luxury SPIN Action Button
 	local sBtn = Instance.new("TextButton")
 	sBtn.Name = "SpinActionBtn"
 	sBtn.AnchorPoint = Vector2.new(0.5, 0)
 	sBtn.Position = UDim2.new(0.5, 0, 0, 268)
 	sBtn.Size = UDim2.fromOffset(320, 44)
 	sBtn.BackgroundColor3 = C_OXBLOOD
-	sBtn.Font = Enum.Font.GothamBlack
+	sBtn.AutoButtonColor = false
+	sBtn.ClipsDescendants = true
+	sBtn.Font = Enum.Font.Oswald
 	sBtn.Text = "SPIN SYNDICATE VAULT  (350 GOLD)"
-	sBtn.TextSize = 14
+	sBtn.TextSize = 18
 	sBtn.TextColor3 = C_BONE
 	sBtn.ZIndex = 37
 	sBtn.Parent = frame
 	makeCorner(sBtn, 6)
-	makeStroke(sBtn, C_GOLD_HI, 1.6)
+	makeStroke(sBtn, C_BRASS, 1.4)
 	local sBtnGrad = Instance.new("UIGradient")
 	sBtnGrad.Rotation = 90
 	sBtnGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 185, 195)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 198, 204)),
 	})
 	sBtnGrad.Parent = sBtn
+
+	local sSheen = Instance.new("Frame")
+	sSheen.Position = UDim2.fromOffset(4, 1)
+	sSheen.Size = UDim2.new(1, -8, 0, 1)
+	sSheen.BackgroundColor3 = Color3.new(1, 1, 1)
+	sSheen.BackgroundTransparency = 0.72
+	sSheen.BorderSizePixel = 0
+	sSheen.ZIndex = 38
+	sSheen.Parent = sBtn
+
+	local sLip = Instance.new("Frame")
+	sLip.AnchorPoint = Vector2.new(0, 1)
+	sLip.Position = UDim2.fromScale(0, 1)
+	sLip.Size = UDim2.new(1, 0, 0, 3)
+	sLip.BackgroundColor3 = Color3.new(0, 0, 0)
+	sLip.BackgroundTransparency = 0.50
+	sLip.BorderSizePixel = 0
+	sLip.ZIndex = 38
+	sLip.Parent = sBtn
+
 	sBtn.MouseButton1Click:Connect(runSpinAnimation)
 	spinBtn = sBtn
 

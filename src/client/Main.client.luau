@@ -70,12 +70,6 @@ local function sendAction(action: string, arg: any?): ()
 	if typeof(response.State) == "table" then
 		applyState(response.State)
 	end
-	if response.Message == "LOCKED_BIKE" then
-		AudioController.PlayClick()
-		HUDController.ShowToast("Unlock the Sport Motorbike for 3,750 Gold OR 79 R$!", false)
-		EmpireMenuController.ToggleTab("Shop")
-		return
-	end
 	if typeof(response.Message) == "string" and response.Message ~= "OK" then
 		HUDController.ShowToast(response.Message, not response.Success)
 		if action == "RedeemPromoCode" or action == "ClaimPlaytimeReward" or action == "ClaimDailyVault" then
@@ -121,7 +115,7 @@ end, function()
 end, function()
 	sendAction("ReturnHome", nil)
 end, function()
-	sendAction("ToggleScooter", nil)
+	sendAction("ThrowSmokeGrenade", nil)
 end, function()
 	sendAction("AcceptExpressDelivery", nil)
 end, function()
@@ -264,8 +258,6 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 		sendAction("SkipDayNight", nil)
 	elseif input.KeyCode == Enum.KeyCode.H then
 		sendAction("ReturnHome", nil)
-	elseif input.KeyCode == Enum.KeyCode.V then
-		sendAction("ToggleScooter", nil)
 	elseif input.KeyCode == Enum.KeyCode.J then
 		sendAction("ToggleMafiaSedan", nil)
 	elseif input.KeyCode == Enum.KeyCode.K then
