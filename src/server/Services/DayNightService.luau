@@ -648,6 +648,33 @@ local function isAestheticNightAccent(inst: Instance): boolean
 		or string.find(n, "WindowGlow", 1, true) ~= nil
 end
 
+local function isIndoorAlwaysLit(inst: Instance): boolean
+	if inst:GetAttribute("KeepAlwaysOn") == true then
+		return true
+	end
+	local p = inst.Parent
+	if p and p:GetAttribute("KeepAlwaysOn") == true then
+		return true
+	end
+	if not inst:FindFirstAncestor("RestaurantHQ") then
+		return false
+	end
+	local n = if p and (inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight")) then p.Name else inst.Name
+	local isExterior = string.find(n, "FacadeSconce", 1, true) ~= nil
+		or string.find(n, "CornerLamp", 1, true) ~= nil
+		or string.find(n, "Portico", 1, true) ~= nil
+		or string.find(n, "GrandDoor_Lantern", 1, true) ~= nil
+		or string.find(n, "Sky", 1, true) ~= nil
+		or string.find(n, "Cupola", 1, true) ~= nil
+		or string.find(n, "DrumWin", 1, true) ~= nil
+		or string.find(n, "Spire", 1, true) ~= nil
+		or string.find(n, "ArchWin", 1, true) ~= nil
+		or string.find(n, "WindowGlow", 1, true) ~= nil
+		or string.find(n, "Triumph", 1, true) ~= nil
+		or string.find(n, "ArcadeSconce", 1, true) ~= nil
+	return not isExterior
+end
+
 local function applyLightInstanceState(d: Instance, on: boolean): ()
 	if (d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight")) and not isCharacterOrTransient(d) then
 		if d:GetAttribute("DayBrightness") == nil then
@@ -657,20 +684,31 @@ local function applyLightInstanceState(d: Instance, on: boolean): ()
 		end
 		local dayB = d:GetAttribute("DayBrightness") :: number
 		local dayR = d:GetAttribute("DayRange") :: number
-		if on then
+		if isIndoorAlwaysLit(d) then
+			-- Keep indoor restaurant lights softly & warmly lit 24/7 (prevents dark caves by day AND prevents bright white wall blowout!)
+			d.Enabled = true
+			if on then
+				d.Brightness = math.clamp(dayB * 1.05, 0.65, 1.05)
+				d.Range = math.clamp(dayR * 1.05, 24, 38)
+			else
+				d.Brightness = math.clamp(dayB * 0.58, 0.34, 0.58)
+				d.Range = math.clamp(dayR * 0.92, 20, 34)
+			end
+			d.Shadows = false
+		elseif on then
 			d.Enabled = true
 			if isAestheticNightAccent(d) then
 				-- Rich, atmospheric night mood lighting for the Rooftop Sky Bar & Grand Palace Facade!
 				d.Brightness = math.clamp(dayB * 1.15, 0.72, 1.55)
 				d.Range = math.clamp(dayR * 1.10, 20, 38)
 			else
-				-- Soft, warm, non-blinding evening/night lamps for streets & interiors!
+				-- Soft, warm, non-blinding evening/night lamps for streets & outdoor patios!
 				d.Brightness = math.clamp(dayB * 0.56, 0.42, 0.78)
 				d.Range = math.clamp(dayR * 0.92, 14, 28)
 			end
 			d.Shadows = false
 		else
-			-- Morning / Daytime: turn OFF town street lights & restaurant lamps cleanly!
+			-- Morning / Daytime: turn OFF outdoor town street lights & patio lamps cleanly!
 			d.Enabled = false
 		end
 	elseif d:IsA("BasePart") and isToggleableGlowFixture(d) and not isCharacterOrTransient(d) then
@@ -679,7 +717,7 @@ local function applyLightInstanceState(d: Instance, on: boolean): ()
 			d:SetAttribute("NightMat", d.Material.Name)
 			d:SetAttribute("NightTransp", d.Transparency)
 		end
-		if on then
+		if on or isIndoorAlwaysLit(d) then
 			local nc = d:GetAttribute("NightColor")
 			local nt = d:GetAttribute("NightTransp")
 			d.Material = Enum.Material.Neon

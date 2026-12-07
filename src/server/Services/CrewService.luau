@@ -58,20 +58,21 @@ local unsubscribeProfile: (() -> ())? = nil
 local unsubscribeBase: (() -> ())? = nil
 local unsubscribeBaseReleased: (() -> ())? = nil
 
--- Spacious Rear Commercial Kitchen Line Stations (supports up to 12 Chefs across HQ Lv.1-15 + VIP bonuses!)
+-- Unified Pushed-Back Commercial Kitchen & Artisan Bakery Room Stations (X=-37.2..-4.0, Z=-30.5..-13.2)
+-- Supports up to 12 Chefs & Bakers cleanly across the Brick Pizza Oven, Dough Island, Dual Stoves, Back Prep & Chef's Pass!
 local CREW_STATIONS: { { Pos: Vector3, Action: string, Label: string } } = {
-	{ Pos = Vector3.new(-28.0, 0.85, -21.5), Action = "TossingPan", Label = "TOSSING PAN" },
-	{ Pos = Vector3.new(-22.5, 0.85, -21.5), Action = "Searing",    Label = "SEARING" },
-	{ Pos = Vector3.new(-17.0, 0.85, -21.5), Action = "Chopping",   Label = "PREP & CHOP" },
-	{ Pos = Vector3.new(-11.5, 0.85, -21.5), Action = "Plating",    Label = "PLATING" },
-	{ Pos = Vector3.new(-6.0,  0.85, -21.5), Action = "Searing",    Label = "GRILLING" },
-	{ Pos = Vector3.new(-32.5, 0.85, -16.5), Action = "Plating",    Label = "GARNISHING" },
-	{ Pos = Vector3.new(-27.0, 0.85, -13.5), Action = "Chopping",   Label = "SAUCE & PREP" },
-	{ Pos = Vector3.new(-12.0, 0.85, -13.5), Action = "TossingPan", Label = "FLAMBE LINE" },
-	{ Pos = Vector3.new(-6.0,  0.85, -13.5), Action = "Plating",    Label = "PASS EXPEDITE" },
-	{ Pos = Vector3.new(-32.5, 0.85, -22.5), Action = "Searing",    Label = "ROAST STATION" },
-	{ Pos = Vector3.new(-20.0, 0.85, -25.5), Action = "Chopping",   Label = "BUTCHER PREP" },
-	{ Pos = Vector3.new(-14.0, 0.85, -25.5), Action = "Plating",    Label = "PASTRY & GOLD" },
+	{ Pos = Vector3.new(-21.0, 0.85, -24.8), Action = "TossingPan", Label = "TOSSING PAN" },
+	{ Pos = Vector3.new(-16.5, 0.85, -24.8), Action = "Searing",    Label = "SEARING" },
+	{ Pos = Vector3.new(-11.2, 0.85, -24.8), Action = "Searing",    Label = "GRILLING" },
+	{ Pos = Vector3.new(-29.2, 0.85, -22.2), Action = "Chopping",   Label = "ARTISAN BAKER" },
+	{ Pos = Vector3.new(-7.4,  0.85, -24.8), Action = "TossingPan", Label = "FLAMBE LINE" },
+	{ Pos = Vector3.new(-29.2, 0.85, -15.6), Action = "Plating",    Label = "PASTRY & DOUGH" },
+	{ Pos = Vector3.new(-19.0, 0.85, -16.4), Action = "Chopping",   Label = "SAUCE & PREP" },
+	{ Pos = Vector3.new(-14.2, 0.85, -16.0), Action = "Plating",    Label = "PASS EXPEDITE" },
+	{ Pos = Vector3.new(-9.5,  0.85, -16.4), Action = "Plating",    Label = "PLATING DISH" },
+	{ Pos = Vector3.new(-30.0, 0.85, -25.8), Action = "Searing",    Label = "WOOD-OVEN PIZZA" },
+	{ Pos = Vector3.new(-16.2, 0.85, -25.2), Action = "Chopping",   Label = "BUTCHER PREP" },
+	{ Pos = Vector3.new(-24.8, 0.85, -23.0), Action = "Plating",    Label = "GARDE-MANGER" },
 }
 
 local CHEF_CYCLE_ACTIONS: { { Action: string, Label: string } } = {

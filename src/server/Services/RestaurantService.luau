@@ -1283,6 +1283,49 @@ local function startCustomerPatience(player: Player, wc: WalkingCustomer, zoneTa
 	pushStateToBase(player)
 end
 
+local function getSpiralFloorWaypoints(targetFloor: number, descending: boolean): { Vector3 }
+	local wp = RestaurantExpansionConfig.STAIR_WAYPOINTS
+	local seq: { Vector3 } = { wp.RearAtriumDoor }
+	if targetFloor >= 2 then
+		table.insert(seq, wp.BottomLobby)
+		table.insert(seq, wp.Stair1FQ1)
+		table.insert(seq, wp.MidStairs)
+		table.insert(seq, wp.Stair1FQ3)
+		table.insert(seq, wp.TopLanding)
+	end
+	if targetFloor >= 3 then
+		table.insert(seq, wp.Stair2FQ1)
+		table.insert(seq, wp.Floor2StairMid)
+		table.insert(seq, wp.Stair2FQ3)
+		table.insert(seq, wp.Floor3TopLanding)
+	end
+	if targetFloor >= 4 then
+		table.insert(seq, wp.Stair3FQ1)
+		table.insert(seq, wp.Floor3StairMid)
+		table.insert(seq, wp.Stair3FQ3)
+		table.insert(seq, wp.Floor4TopLanding)
+	end
+	if targetFloor >= 5 then
+		table.insert(seq, wp.Stair4FQ1)
+		table.insert(seq, wp.Floor4StairMid)
+		table.insert(seq, wp.Stair4FQ3)
+		table.insert(seq, wp.Floor5TopLanding)
+	end
+	local entry = if targetFloor == 5 then wp.Floor5Entry
+		elseif targetFloor == 4 then wp.Floor4Entry
+		elseif targetFloor == 3 then wp.Floor3Entry
+		else wp.Floor2Entry
+	table.insert(seq, entry)
+	if descending then
+		local rev: { Vector3 } = {}
+		for i = #seq, 1, -1 do
+			table.insert(rev, seq[i])
+		end
+		return rev
+	end
+	return seq
+end
+
 local function handleCustomerPatienceExpired(player: Player, wc: WalkingCustomer): ()
 	-- Strict atomic guard: never punish twice, never expire an already-served customer
 	if wc.IsExpired or wc.IsServed or wc.PenaltyApplied then
@@ -1351,51 +1394,12 @@ local function handleCustomerPatienceExpired(player: Player, wc: WalkingCustomer
 				releaseCustomerSeat(bKey, wc)
 				local doorWaypointPos = (hqCF * CFrame.new(0, 3.6, 22.0)).Position
 				local wp = RestaurantExpansionConfig.STAIR_WAYPOINTS
-				if spot.Floor == 5 or spot.Zone == "FifthFloor" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor5Entry)).Position, 7)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor5TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
-					moveCustomerTo(wc, doorWaypointPos, 7)
-				elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4Entry)).Position, 7)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor4TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
-					moveCustomerTo(wc, doorWaypointPos, 7)
-				elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3Entry)).Position, 7)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
-					moveCustomerTo(wc, doorWaypointPos, 7)
-				elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2Entry)).Position, 7)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-					moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 6)
+				local spotFloor = spot.Floor or 1
+				if spotFloor >= 2 or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" or spot.Zone == "FourthFloor" or spot.Zone == "FifthFloor" then
+					local fl = math.max(spotFloor, if spot.Zone == "FifthFloor" then 5 elseif spot.Zone == "FourthFloor" then 4 elseif spot.Zone == "ThirdFloor" then 3 else 2)
+					for _, pt in ipairs(getSpiralFloorWaypoints(fl, true)) do
+						moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
+					end
 					moveCustomerTo(wc, doorWaypointPos, 7)
 				elseif spot.Zone == "EastWing" then
 					moveCustomerTo(wc, (hqCF * CFrame.new(wp.EastWingArchway)).Position, 7)
@@ -1597,84 +1601,23 @@ spawnSingleCityCustomer = function(player: Player, startDistanceZ: number): ()
 			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 9)
 			if isWalkInvalid() then return end
-		elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
-			wc.BubbleText.Text = displayName .. ": Heading up to the 5th Floor Penthouse!"
+		elseif (spot.Floor or 1) >= 2 or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" or spot.Zone == "FourthFloor" or spot.Zone == "FifthFloor" then
+			local targetFl = math.max(spot.Floor or 1, if spot.Zone == "FifthFloor" then 5 elseif spot.Zone == "FourthFloor" then 4 elseif spot.Zone == "ThirdFloor" then 3 else 2)
+			wc.BubbleText.Text = string.format("%s: Taking the spiral staircase to Floor %d!", displayName, targetFl)
 			moveCustomerTo(wc, doorPos, 7)
 			if isWalkInvalid() then return end
-			for _, wpKey in ipairs({
-				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
-				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
-				"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding",
-				"Floor4StairStart", "Floor4StairMid", "Floor5TopLanding", "Floor5Entry",
-			}) do
-				local pt = (wp :: any)[wpKey]
-				if typeof(pt) == "Vector3" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
-					if isWalkInvalid() then return end
-				end
+			for _, pt in ipairs(getSpiralFloorWaypoints(targetFl, false)) do
+				moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
+				if isWalkInvalid() then return end
 			end
-			moveCustomerTo(wc, seatPos, 8)
-			if isWalkInvalid() then return end
-		elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
-			wc.BubbleText.Text = displayName .. ": Heading up to the 4th Floor Lounge!"
-			moveCustomerTo(wc, doorPos, 7)
-			if isWalkInvalid() then return end
-			for _, wpKey in ipairs({
-				"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
-				"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
-				"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding", "Floor4Entry",
-			}) do
-				local pt = (wp :: any)[wpKey]
-				if typeof(pt) == "Vector3" then
-					moveCustomerTo(wc, (hqCF * CFrame.new(pt)).Position, 6)
-					if isWalkInvalid() then return end
-				end
-			end
-			moveCustomerTo(wc, seatPos, 8)
-			if isWalkInvalid() then return end
-		elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
-			wc.BubbleText.Text = displayName .. ": Heading up to the 3rd Floor!"
-			moveCustomerTo(wc, doorPos, 7)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 7)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor3Entry)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, seatPos, 8)
-			if isWalkInvalid() then return end
-		elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
-			wc.BubbleText.Text = displayName .. ": Heading up to the 2nd floor!"
-			moveCustomerTo(wc, doorPos, 7)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 7)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.BottomLobby)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.MidStairs)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.TopLanding)).Position, 6)
-			if isWalkInvalid() then return end
-			moveCustomerTo(wc, (hqCF * CFrame.new(wp.Floor2Entry)).Position, 6)
-			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 8)
 			if isWalkInvalid() then return end
 		else
 			wc.BubbleText.Text = displayName .. ": Stepping inside for a table."
 			moveCustomerTo(wc, doorPos, 7)
 			if isWalkInvalid() then return end
-			local aislePos = (hqCF * CFrame.new(if spot.TableOffset.X > 0 then 9.5 else -11.0, 3.6, math.clamp(spot.TableOffset.Z, -18, 12))).Position
+			local aisleZ = if spot.TableOffset.X > 0 then math.clamp(spot.TableOffset.Z, -18, 12) else math.clamp(spot.TableOffset.Z, -9.5, 12)
+			local aislePos = (hqCF * CFrame.new(if spot.TableOffset.X > 0 then 9.5 else -11.0, 3.6, aisleZ)).Position
 			moveCustomerTo(wc, aislePos, 7)
 			if isWalkInvalid() then return end
 			moveCustomerTo(wc, seatPos, 7)
@@ -1791,7 +1734,7 @@ local function dispatchCustomerToEatAndLeave(
 	local hqCF = hq.PrimaryPart.CFrame
 	local spot = ALL_DINING_SPOTS[servedCust.TableIndex] or ALL_DINING_SPOTS[1]
 	local tablePos, platePos, seatPos, waiterDropPos = resolveSpotWorldPositions(spot, bCF, hqCF)
-	local kitchenPickupPos = (hqCF * CFrame.new(-11.0, 3.6, -10.0)).Position
+	local kitchenPickupPos = (hqCF * CFrame.new(-14.2, 3.6, -11.2)).Position
 	local doorWaypointPos = (hqCF * CFrame.new(0, 3.6, 22.0)).Position
 
 	-- VIP patron bonus tip (strictly paid at most once per customer, shared with co-op teammate!)
@@ -1859,47 +1802,11 @@ local function dispatchCustomerToEatAndLeave(
 			elseif spot.Zone == "WestWing" then
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.WestWingArchway)).Position, 5, 4.2)
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
-			elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
-				for _, wpKey in ipairs({
-					"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
-					"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
-					"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding",
-					"Floor4StairStart", "Floor4StairMid", "Floor5TopLanding", "Floor5Entry",
-				}) do
-					local pt = (wp :: any)[wpKey]
-					if typeof(pt) == "Vector3" then
-						moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(pt)).Position, 4, 4.2)
-					end
+			elseif (spot.Floor or 1) >= 2 or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" or spot.Zone == "FourthFloor" or spot.Zone == "FifthFloor" then
+				local targetFl = math.max(spot.Floor or 1, if spot.Zone == "FifthFloor" then 5 elseif spot.Zone == "FourthFloor" then 4 elseif spot.Zone == "ThirdFloor" then 3 else 2)
+				for _, pt in ipairs(getSpiralFloorWaypoints(targetFl, false)) do
+					moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(pt)).Position, 4, 4.2)
 				end
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
-			elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
-				for _, wpKey in ipairs({
-					"RearAtriumDoor", "BottomLobby", "MidStairs", "TopLanding",
-					"Floor2StairStart", "Floor2StairMid", "Floor3TopLanding",
-					"Floor3StairStart", "Floor3StairMid", "Floor4TopLanding", "Floor4Entry",
-				}) do
-					local pt = (wp :: any)[wpKey]
-					if typeof(pt) == "Vector3" then
-						moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(pt)).Position, 4, 4.2)
-					end
-				end
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
-			elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.BottomLobby)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.MidStairs)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.TopLanding)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.Floor2StairStart)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.Floor2StairMid)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.Floor3TopLanding)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.Floor3Entry)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
-			elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.RearAtriumDoor)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.BottomLobby)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.MidStairs)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.TopLanding)).Position, 4, 4.2)
-				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hqCF * CFrame.new(wp.Floor2Entry)).Position, 4, 4.2)
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
 			else
 				moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, waiterDropPos, 6, 4.0)
@@ -1940,44 +1847,11 @@ local function dispatchCustomerToEatAndLeave(
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.EastWingArchway)).Position, 5, 4.2)
 						elseif spot.Zone == "WestWing" then
 							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.WestWingArchway)).Position, 5, 4.2)
-						elseif spot.Floor == 5 or spot.Zone == "FifthFloor" then
-							for _, wpKey in ipairs({
-								"Floor5Entry", "Floor5TopLanding", "Floor4StairMid", "Floor4StairStart",
-								"Floor4TopLanding", "Floor3StairMid", "Floor3StairStart",
-								"Floor3TopLanding", "Floor2StairMid", "Floor2StairStart",
-								"TopLanding", "MidStairs", "BottomLobby", "RearAtriumDoor",
-							}) do
-								local pt = (wpBack :: any)[wpKey]
-								if typeof(pt) == "Vector3" then
-									moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(pt)).Position, 4, 4.2)
-								end
+						elseif (spot.Floor or 1) >= 2 or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" or spot.Zone == "FourthFloor" or spot.Zone == "FifthFloor" then
+							local targetFl = math.max(spot.Floor or 1, if spot.Zone == "FifthFloor" then 5 elseif spot.Zone == "FourthFloor" then 4 elseif spot.Zone == "ThirdFloor" then 3 else 2)
+							for _, pt in ipairs(getSpiralFloorWaypoints(targetFl, true)) do
+								moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(pt)).Position, 4, 4.2)
 							end
-						elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
-							for _, wpKey in ipairs({
-								"Floor4Entry", "Floor4TopLanding", "Floor3StairMid", "Floor3StairStart",
-								"Floor3TopLanding", "Floor2StairMid", "Floor2StairStart",
-								"TopLanding", "MidStairs", "BottomLobby", "RearAtriumDoor",
-							}) do
-								local pt = (wpBack :: any)[wpKey]
-								if typeof(pt) == "Vector3" then
-									moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(pt)).Position, 4, 4.2)
-								end
-							end
-						elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor3Entry)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor3TopLanding)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor2StairMid)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor2StairStart)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.TopLanding)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.MidStairs)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.BottomLobby)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.RearAtriumDoor)).Position, 4, 4.2)
-						elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.Floor2Entry)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.TopLanding)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.MidStairs)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.BottomLobby)).Position, 4, 4.2)
-							moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, (hq.PrimaryPart.CFrame * CFrame.new(wpBack.RearAtriumDoor)).Position, 4, 4.2)
 						end
 						local homePos = (hq.PrimaryPart.CFrame * CFrame.new(waiter.HomeOffset)).Position
 						moveNpcTo(waiter.Model, waiter.Humanoid, waiter.Root, homePos, 5, 3.8)
@@ -2027,51 +1901,11 @@ local function dispatchCustomerToEatAndLeave(
 			releaseCustomerSeat(bKey, servedCust)
 			servedCust.BubbleText.Text = servedCust.Name .. ": Incredible food! Heading back to the city!"
 			local wpExit = RestaurantExpansionConfig.STAIR_WAYPOINTS
-			if spot.Floor == 5 or spot.Zone == "FifthFloor" then
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor5Entry)).Position, 7)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor5TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
-				moveCustomerTo(servedCust, doorWaypointPos, 7)
-			elseif spot.Floor == 4 or spot.Zone == "FourthFloor" then
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4Entry)).Position, 7)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor4TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
-				moveCustomerTo(servedCust, doorWaypointPos, 7)
-			elseif spot.Floor == 3 or spot.Zone == "ThirdFloor" then
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3Entry)).Position, 7)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor3TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairMid)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2StairStart)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
-				moveCustomerTo(servedCust, doorWaypointPos, 7)
-			elseif spot.Floor == 2 or spot.Zone == "SecondFloor" then
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.Floor2Entry)).Position, 7)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.TopLanding)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.MidStairs)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.BottomLobby)).Position, 6)
-				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.RearAtriumDoor)).Position, 6)
+			if (spot.Floor or 1) >= 2 or spot.Zone == "SecondFloor" or spot.Zone == "ThirdFloor" or spot.Zone == "FourthFloor" or spot.Zone == "FifthFloor" then
+				local targetFl = math.max(spot.Floor or 1, if spot.Zone == "FifthFloor" then 5 elseif spot.Zone == "FourthFloor" then 4 elseif spot.Zone == "ThirdFloor" then 3 else 2)
+				for _, pt in ipairs(getSpiralFloorWaypoints(targetFl, true)) do
+					moveCustomerTo(servedCust, (hqCF * CFrame.new(pt)).Position, 6)
+				end
 				moveCustomerTo(servedCust, doorWaypointPos, 7)
 			elseif spot.Zone == "EastWing" then
 				moveCustomerTo(servedCust, (hqCF * CFrame.new(wpExit.EastWingArchway)).Position, 7)
@@ -2560,7 +2394,27 @@ local function getFoodEmperor(): { Name: string, Reputation: number }
 	}
 end
 
-local function syncRestaurantVisuals(player: Player): ()
+local function getEffectiveRestaurantLevel(player: Player): (number, boolean)
+	local slot = BaseService.GetPlayerBaseSlot(player)
+	local maxLevel = 1
+	local anyVIP = false
+	if slot then
+		for _, member in ipairs(BaseService.GetBasePlayers(slot)) do
+			local mProf = PlayerDataService.GetProfile(member)
+			maxLevel = math.max(maxLevel, mProf.RestaurantLevel or 1)
+			if mProf.HasVIPBooths == true then
+				anyVIP = true
+			end
+		end
+	else
+		local prof = PlayerDataService.GetProfile(player)
+		maxLevel = prof.RestaurantLevel or 1
+		anyVIP = prof.HasVIPBooths == true
+	end
+	return math.clamp(math.floor(maxLevel), 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER), anyVIP
+end
+
+local function syncRestaurantVisuals(player: Player, forceRebuild: boolean?): ()
 	local slot = BaseService.GetPlayerBaseSlot(player)
 	if not slot then
 		return
@@ -2571,9 +2425,31 @@ local function syncRestaurantVisuals(player: Player): ()
 		return
 	end
 
-	local prof = PlayerDataService.GetProfile(player)
-	local level = math.clamp(prof.RestaurantLevel or 1, 1, RestaurantExpansionConfig.MAX_PHYSICAL_TIER)
-	local hasVIP = prof.HasVIPBooths == true
+	local level, hasVIP = getEffectiveRestaurantLevel(player)
+	local unlockedSeats = RestaurantExpansionConfig.GetAvailableSeatCount(level, hasVIP)
+	local seatCapacity = getMaxCustomersForHQ(player)
+
+	local expFolder = hq:FindFirstChild("HQPhysicalExpansion")
+	local builtTier = hq:GetAttribute("PhysicalTier")
+	local plaza = baseModel:FindFirstChild("FrontDiningPlaza")
+	local roofFolder = if plaza then plaza:FindFirstChild("PergolaPavilionRoofs") else nil
+	local builtPavilion = if roofFolder then roofFolder:GetAttribute("PavilionLevel") else nil
+
+	local needsRebuild = (forceRebuild == true)
+		or (expFolder == nil)
+		or (builtTier ~= level)
+		or (builtPavilion ~= level)
+
+	if not needsRebuild then
+		if hq:GetAttribute("UnlockedSeatCount") ~= unlockedSeats then
+			hq:SetAttribute("UnlockedSeatCount", unlockedSeats)
+		end
+		if hq:GetAttribute("SeatingCapacity") ~= seatCapacity then
+			hq:SetAttribute("SeatingCapacity", seatCapacity)
+		end
+		return
+	end
+
 	local result = RestaurantExpansionBuilder.BuildTierForHQ(baseModel, hq, slot, level)
 	RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel, slot, level)
 	if result.BoundsViolations > 0 then
@@ -2581,8 +2457,6 @@ local function syncRestaurantVisuals(player: Player): ()
 	end
 
 	-- Recalculate unlocked seating & capacity immediately whenever restaurant level/visuals sync!
-	local unlockedSeats = RestaurantExpansionConfig.GetAvailableSeatCount(level, hasVIP)
-	local seatCapacity = getMaxCustomersForHQ(player)
 	hq:SetAttribute("UnlockedSeatCount", unlockedSeats)
 	hq:SetAttribute("SeatingCapacity", seatCapacity)
 	pruneStaleSeatReservations(slot)
@@ -3594,7 +3468,7 @@ function RestaurantService.TryUpgradeRestaurant(player: Player, bypassGold: bool
 	end
 
 	PlayerDataService.SetRestaurantLevel(player, nextTier.Level)
-	syncRestaurantVisuals(player)
+	syncRestaurantVisuals(player, true)
 	-- Immediately invite a guest into the newly unlocked seating capacity if space opened up!
 	task.defer(function()
 		if isRunning and player.Parent then
@@ -4057,7 +3931,7 @@ local function setupRemotes(): ()
 				ok, msg = PrestigeVaultService.ClaimDailyVault(player)
 			elseif action == "TriggerGodfatherPrestige" then
 				ok, msg = PrestigeVaultService.TriggerGodfatherPrestige(player)
-				if ok then syncRestaurantVisuals(player) end
+				if ok then syncRestaurantVisuals(player, true) end
 			elseif action == "TeleportSpinWheel" then
 				ok, msg = SpinEventService.TeleportToWheel(player)
 			elseif action == "SpinMarketWheel" then
@@ -4421,6 +4295,7 @@ function RestaurantService.Start(): ()
 
 	unsubProfile = PlayerDataService.OnProfileChanged(function(player)
 		if BaseService.GetPlayerBaseSlot(player) then
+			syncRestaurantVisuals(player, false)
 			spawnWaitStaffForPlayer(player, false)
 		end
 		RestaurantService.PushStateToClient(player)
@@ -4449,8 +4324,8 @@ function RestaurantService.Start(): ()
 	end)
 
 	unsubBase = BaseService.OnBaseAssigned(function(player)
+		syncRestaurantVisuals(player, false)
 		spawnCustomersForPlayer(player)
-		syncRestaurantVisuals(player)
 		syncPrimaryWaitingOrder(player)
 		for _, p in ipairs(Players:GetPlayers()) do
 			RestaurantService.PushStateToClient(p)
@@ -4481,8 +4356,8 @@ function RestaurantService.Start(): ()
 	for _, slot in ipairs(BaseService.GetSlotOrder()) do
 		local lead = BaseService.GetBaseLeadPlayer(slot)
 		if lead then
+			syncRestaurantVisuals(lead, false)
 			spawnCustomersForPlayer(lead)
-			syncRestaurantVisuals(lead)
 			syncPrimaryWaitingOrder(lead)
 		end
 	end
@@ -4548,7 +4423,8 @@ function RestaurantService.Start(): ()
 			for _, slot in ipairs(BaseService.GetSlotOrder()) do
 				local lead = BaseService.GetBaseLeadPlayer(slot)
 				if lead then
-					-- Self-healing watchdog: keep all hired Chefs & Waiters visibly active and healthy!
+					-- Self-healing watchdog: keep HQ physical tier, Chefs & Waiters visibly synced and healthy!
+					syncRestaurantVisuals(lead, false)
 					CrewService.EnsureCrewVisualsForSlot(slot, false)
 					spawnWaitStaffForPlayer(lead, false)
 

@@ -498,8 +498,8 @@ local starterSpots: { ExpansionDiningSpot } = {
 	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -23.35), SeatOffset = Vector3.new(18.0, 2.95, -25.25), WaiterOffset = Vector3.new(13.2, 3.6, -22.8), IsVIP = false },
 	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 7.35), SeatOffset = Vector3.new(-22.0, 2.95, 9.25), WaiterOffset = Vector3.new(-17.0, 3.6, 6.8), IsVIP = false },
 	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 4.65), SeatOffset = Vector3.new(-22.0, 2.95, 2.75), WaiterOffset = Vector3.new(-17.0, 3.6, 5.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-32.5, 3.92, 28.0), PlateOffset = Vector3.new(-31.2, 3.92, 28.0), SeatOffset = Vector3.new(-29.2, 2.85, 28.0), WaiterOffset = Vector3.new(-26.0, 3.6, 26.5), IsVIP = false },
-	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(33.0, 3.92, 28.0), PlateOffset = Vector3.new(31.7, 3.92, 28.0), SeatOffset = Vector3.new(29.7, 2.85, 28.0), WaiterOffset = Vector3.new(26.5, 3.6, 26.5), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-37.5, 3.92, 28.0), PlateOffset = Vector3.new(-36.2, 3.92, 28.0), SeatOffset = Vector3.new(-34.2, 2.85, 28.0), WaiterOffset = Vector3.new(-30.5, 3.6, 26.5), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(37.5, 3.92, 28.0), PlateOffset = Vector3.new(36.2, 3.92, 28.0), SeatOffset = Vector3.new(34.2, 2.85, 28.0), WaiterOffset = Vector3.new(30.5, 3.6, 26.5), IsVIP = false },
 
 	-- LEVEL 3: Front Pergola Patio Row (+4 seats)
 	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-69.0, 3.72, 43.0), PlateOffset = Vector3.new(-69.0, 3.72, 44.35), SeatOffset = Vector3.new(-69.0, 2.68, 46.5), WaiterOffset = Vector3.new(-63.5, 3.6, 44.5), IsVIP = false },
@@ -513,9 +513,9 @@ local starterSpots: { ExpansionDiningSpot } = {
 	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(47.0, 3.72, 62.0), PlateOffset = Vector3.new(47.0, 3.72, 63.35), SeatOffset = Vector3.new(47.0, 2.68, 65.5), WaiterOffset = Vector3.new(41.8, 3.6, 63.5), IsVIP = false },
 	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(69.0, 3.72, 62.0), PlateOffset = Vector3.new(69.0, 3.72, 63.35), SeatOffset = Vector3.new(69.0, 2.68, 65.5), WaiterOffset = Vector3.new(63.5, 3.6, 63.5), IsVIP = false },
 
-	-- LEVEL 5 (or VIP Booths upgrade): Indoor VIP Private Booth (+2 VIP seats)
-	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -7.85), SeatOffset = Vector3.new(-25.5, 2.95, -9.45), WaiterOffset = Vector3.new(-19.5, 3.6, -7.2), IsVIP = true },
-	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -6.5), PlateOffset = Vector3.new(-25.5, 4.02, -5.15), SeatOffset = Vector3.new(-25.5, 2.95, -3.55), WaiterOffset = Vector3.new(-19.5, 3.6, -5.8), IsVIP = true },
+	-- LEVEL 5 (or VIP Booths upgrade): Indoor VIP Private Booth (+2 VIP seats, cleanly forward of the unified Bakery & Kitchen wall!)
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -6.35), SeatOffset = Vector3.new(-25.5, 2.95, -7.95), WaiterOffset = Vector3.new(-19.5, 3.6, -5.7), IsVIP = true },
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -3.65), SeatOffset = Vector3.new(-25.5, 2.95, -2.05), WaiterOffset = Vector3.new(-19.5, 3.6, -4.3), IsVIP = true },
 }
 
 local allDiningSpots: { ExpansionDiningSpot } = {}
@@ -570,31 +570,40 @@ function RestaurantExpansionConfig.GetSeatingCapacity(restaurantLevel: number, h
 	return math.clamp(spec.MaxCustomers + vipBonus + coopBonus, 1, math.max(1, unlockedCount))
 end
 
--- Rear Grand Atrium Staircase & Wing Archway Waypoints (matching airy Floor 2 = 22.20 & Floor 3 = 43.60!)
+-- Grand Circular Spiral Staircase Rotunda & Wing Archway Waypoints (Spiral centered at X=+6.5, Z=-41.5, walk radius=5.0!)
+-- Each story spirals 360° smoothly: South (+6.5,-36.5) -> West (+1.5,-41.5) -> North (+6.5,-46.5) -> East (+11.5,-41.5) -> South Landing (+6.5,-35.5)
 RestaurantExpansionConfig.STAIR_WAYPOINTS = {
-	EastWingArchway = Vector3.new(38.0, 3.6, -6.5),
-	WestWingArchway = Vector3.new(-38.0, 3.6, -6.5),
-	RearAtriumDoor = Vector3.new(0.0, 3.6, -31.0),
-	-- 1F -> 2F Rear Grand Staircase (inside Rear Atrium Z = -32..-53, climbing X = -14 -> +12!)
-	BottomLobby = Vector3.new(-15.5, 3.6, -40.5),
-	MidStairs = Vector3.new(-1.0, 14.3, -40.5),
-	TopLanding = Vector3.new(13.5, 25.1, -40.5),
-	Floor2Entry = Vector3.new(10.0, 25.1, -27.5),
-	-- 2F -> 3F Upper Rear Grand Staircase (inside Rear Atrium Z = -46..-56, climbing X = +12 -> -14!)
-	Floor2StairStart = Vector3.new(13.5, 25.1, -50.5),
-	Floor2StairMid = Vector3.new(-1.0, 35.8, -50.5),
-	Floor3TopLanding = Vector3.new(-15.5, 46.5, -50.5),
-	Floor3Entry = Vector3.new(-10.0, 46.5, -27.5),
-	-- 3F -> 4F Grand Staircase (climbing X = -14 -> +12, Y = 43.6 -> 65.0!)
-	Floor3StairStart = Vector3.new(-15.5, 46.5, -40.5),
-	Floor3StairMid = Vector3.new(-1.0, 57.2, -40.5),
-	Floor4TopLanding = Vector3.new(13.5, 67.9, -40.5),
-	Floor4Entry = Vector3.new(10.0, 67.9, -27.5),
-	-- 4F -> 5F Godfather Penthouse Staircase (climbing X = +12 -> -14, Y = 65.0 -> 86.4!)
-	Floor4StairStart = Vector3.new(13.5, 67.9, -50.5),
-	Floor4StairMid = Vector3.new(-1.0, 78.6, -50.5),
-	Floor5TopLanding = Vector3.new(-15.5, 89.3, -50.5),
-	Floor5Entry = Vector3.new(-10.0, 89.3, -27.5),
+	EastWingArchway = Vector3.new(38.0, 3.6, -5.5),
+	WestWingArchway = Vector3.new(-38.0, 3.6, -4.5),
+	RearAtriumDoor = Vector3.new(6.5, 3.6, -31.0),
+	-- 1F -> 2F Spiral Staircase (Y = 0.80 -> 22.20)
+	BottomLobby = Vector3.new(6.5, 3.6, -35.8),
+	Stair1FQ1 = Vector3.new(1.5, 8.95, -41.5),
+	MidStairs = Vector3.new(6.5, 14.3, -46.5),
+	Stair1FQ3 = Vector3.new(11.5, 19.65, -41.5),
+	TopLanding = Vector3.new(6.5, 25.1, -35.5),
+	Floor2Entry = Vector3.new(6.5, 25.1, -27.5),
+	-- 2F -> 3F Spiral Staircase (Y = 22.20 -> 43.60)
+	Floor2StairStart = Vector3.new(6.5, 25.1, -35.8),
+	Stair2FQ1 = Vector3.new(1.5, 30.45, -41.5),
+	Floor2StairMid = Vector3.new(6.5, 35.8, -46.5),
+	Stair2FQ3 = Vector3.new(11.5, 41.15, -41.5),
+	Floor3TopLanding = Vector3.new(6.5, 46.5, -35.5),
+	Floor3Entry = Vector3.new(6.5, 46.5, -27.5),
+	-- 3F -> 4F Spiral Staircase (Y = 43.60 -> 65.00)
+	Floor3StairStart = Vector3.new(6.5, 46.5, -35.8),
+	Stair3FQ1 = Vector3.new(1.5, 51.85, -41.5),
+	Floor3StairMid = Vector3.new(6.5, 57.2, -46.5),
+	Stair3FQ3 = Vector3.new(11.5, 62.55, -41.5),
+	Floor4TopLanding = Vector3.new(6.5, 67.9, -35.5),
+	Floor4Entry = Vector3.new(6.5, 67.9, -27.5),
+	-- 4F -> 5F Spiral Staircase (Y = 65.00 -> 86.40)
+	Floor4StairStart = Vector3.new(6.5, 67.9, -35.8),
+	Stair4FQ1 = Vector3.new(1.5, 73.25, -41.5),
+	Floor4StairMid = Vector3.new(6.5, 78.6, -46.5),
+	Stair4FQ3 = Vector3.new(11.5, 83.95, -41.5),
+	Floor5TopLanding = Vector3.new(6.5, 89.3, -35.5),
+	Floor5Entry = Vector3.new(6.5, 89.3, -27.5),
 }
 
 function RestaurantExpansionConfig.GetTierSpec(restaurantLevel: number): ExpansionTierSpec
