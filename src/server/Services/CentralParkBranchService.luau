@@ -685,21 +685,27 @@ local function buildCentralParkMegaVault(): ()
 		megaVaultPromptConn:Disconnect()
 	end
 	megaVaultPromptConn = prompt.Triggered:Connect(function(player: Player)
+		if player:GetAttribute("InBaseSelectLobby") == true then
+			return
+		end
 		local now = os.clock()
 		local readyAt = megaVaultCooldowns[player.UserId] or 0
 		if now < readyAt then
-			sendToast(player, string.format("⏳ Central Park Mega Storage restocking (%ds left)!", math.ceil(readyAt - now)))
+			sendToast(player, string.format("Central Park Mega Storage restocking (%ds left)!", math.ceil(readyAt - now)))
 			return
 		end
+		-- Attempting or completing a Central Park Mega Storage heist immediately breaks Central Park Peace Truce!
+		player:SetAttribute("StolenShipmentUntil", now + 35)
+		player:SetAttribute("CentralParkProvokedUntil", now + 35)
 		local guardsNear = countCentralParkHostilesNear(MEGA_VAULT_POS, 48)
 		if guardsNear > 0 then
-			sendToast(player, string.format("⚔️ Too dangerous! Defeat %d Central Park Mafia guard%s nearby first!", guardsNear, if guardsNear == 1 then "" else "s"))
+			sendToast(player, string.format("Mafia alerted! Defeat %d Central Park Mafia guard%s nearby to loot the Mega Storage!", guardsNear, if guardsNear == 1 then "" else "s"))
 			return
 		end
 		megaVaultCooldowns[player.UserId] = now + MEGA_VAULT_COOLDOWN
 		local added, summary = WarehouseService.AddRandomStorageHaul(player, CENTRAL_PARK_STOCK_MIN, CENTRAL_PARK_STOCK_MAX)
 		PlayerDataService.AddRewards(player, 450, 120, 60)
-		sendToast(player, string.format("🌳 CENTRAL PARK HEIST! +450G, +60 Rep & %s!", summary))
+		sendToast(player, string.format("CENTRAL PARK HEIST! +450G, +60 Rep & %s!", summary))
 		if added > 0 and onChangedCb then
 			onChangedCb(player)
 		end

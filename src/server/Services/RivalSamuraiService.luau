@@ -29,18 +29,13 @@ type RivalBladeAgent = {
 
 local RivalSamuraiService = {}
 
--- 4 Rival Samurai Mafia & 4 Rival Ninja Assassin Mafia stationed in Central Park.
--- CENTRAL PARK PEACE TRUCE: They never attack visitors unless the player steals a Central Park shipment or attacks them!
--- Intentionally slightly weaker than Player's Hired Samurai (1550 HP / 134 DMG) & Hired Ninja (1350 HP / 124 DMG).
+-- 2 Rival Samurai Mafia & 2 Rival Ninja Assassin Mafia stationed cleanly at Central Park's outer west corners
+-- so Central Park's central fountain & walkways stay clean, open, and uncluttered!
 local SPAWN_SLOTS: { { Id: string, Style: "Samurai" | "Ninja", IsCaptain: boolean, Pos: Vector3 } } = {
-	{ Id = "CPSamurai_1", Style = "Samurai", IsCaptain = false, Pos = Vector3.new(-68, 4.2, 66) },
-	{ Id = "CPSamurai_2", Style = "Samurai", IsCaptain = false, Pos = Vector3.new(-82, 4.2, 66) },
-	{ Id = "CPSamurai_3", Style = "Samurai", IsCaptain = false, Pos = Vector3.new(-68, 4.2, 82) },
-	{ Id = "CPSamurai_Cap", Style = "Samurai", IsCaptain = true, Pos = Vector3.new(-82, 4.2, 82) },
-	{ Id = "CPNinja_1", Style = "Ninja", IsCaptain = false, Pos = Vector3.new(-70, 4.2, -50) },
-	{ Id = "CPNinja_2", Style = "Ninja", IsCaptain = false, Pos = Vector3.new(-84, 4.2, -50) },
-	{ Id = "CPNinja_3", Style = "Ninja", IsCaptain = false, Pos = Vector3.new(-70, 4.2, -66) },
-	{ Id = "CPNinja_Cap", Style = "Ninja", IsCaptain = true, Pos = Vector3.new(-84, 4.2, -66) },
+	{ Id = "CPSamurai_1", Style = "Samurai", IsCaptain = false, Pos = Vector3.new(-92, 4.2, 84) },
+	{ Id = "CPSamurai_Cap", Style = "Samurai", IsCaptain = true, Pos = Vector3.new(-102, 4.2, 92) },
+	{ Id = "CPNinja_1", Style = "Ninja", IsCaptain = false, Pos = Vector3.new(-92, 4.2, -80) },
+	{ Id = "CPNinja_Cap", Style = "Ninja", IsCaptain = true, Pos = Vector3.new(-102, 4.2, -88) },
 }
 
 local agentsById: { [string]: RivalBladeAgent } = {}
@@ -50,8 +45,16 @@ local isRunning = false
 local aiThread: thread? = nil
 
 local function hasPlayerStolenShipment(player: Player): boolean
+	if player:GetAttribute("InBaseSelectLobby") == true then
+		return false
+	end
+	local nowT = os.clock()
 	local untilAttr = player:GetAttribute("StolenShipmentUntil")
-	if typeof(untilAttr) == "number" and untilAttr > os.clock() then
+	if typeof(untilAttr) == "number" and untilAttr > nowT then
+		return true
+	end
+	local provokedAttr = player:GetAttribute("CentralParkProvokedUntil")
+	if typeof(provokedAttr) == "number" and provokedAttr > nowT then
 		return true
 	end
 	return player:GetAttribute("CarryingCrate") ~= nil
@@ -89,9 +92,9 @@ local function spawnSlot(slot: { Id: string, Style: "Samurai" | "Ninja", IsCapta
 	local head = rig.Head
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(206, 40)
-	bb.StudsOffset = Vector3.new(0, 3.15 * scale, 0)
-	bb.MaxDistance = 165
+	bb.Size = UDim2.fromOffset(186, 36)
+	bb.StudsOffset = Vector3.new(0, 3.05 * scale, 0)
+	bb.MaxDistance = 78
 	bb.Parent = head
 
 	local lbl = Instance.new("TextLabel")
@@ -228,9 +231,12 @@ local function stepAgent(ag: RivalBladeAgent, now: number): ()
 	end
 
 	-- Priority 2: CENTRAL PARK PEACE TRUCE — Never attack players who are just visiting Central Park!
-	-- Only attack a player if they stole a Central Park shipment OR attacked the Central Park Samurai/Ninja Mafia!
+	-- Only attack a player if THEY stole something in Central Park OR attacked a Central Park rival!
 	for _, p in ipairs(Players:GetPlayers()) do
-		if isProvoked or hasPlayerStolenShipment(p) then
+		if p:GetAttribute("InBaseSelectLobby") == true then
+			continue
+		end
+		if hasPlayerStolenShipment(p) then
 			local ch = p.Character
 			local r = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
 			local h = if ch then ch:FindFirstChildOfClass("Humanoid") else nil

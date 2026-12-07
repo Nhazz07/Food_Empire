@@ -261,9 +261,9 @@ local function buildShipmentTruck(route: CornerRoute): Model
 	end
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(290, 38)
-	bb.StudsOffset = Vector3.new(0, 7.2, 0)
-	bb.MaxDistance = 260
+	bb.Size = UDim2.fromOffset(176, 28)
+	bb.StudsOffset = Vector3.new(0, 5.4, 0)
+	bb.MaxDistance = 88
 	bb.Parent = chassis
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
@@ -394,9 +394,9 @@ local function spawnArrivedCrate(st: ActiveShipmentState): ()
 	light.Parent = box
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(296, 52)
-	bb.StudsOffset = Vector3.new(0, 5.2, 0)
-	bb.MaxDistance = 230
+	bb.Size = UDim2.fromOffset(192, 34)
+	bb.StudsOffset = Vector3.new(0, 4.2, 0)
+	bb.MaxDistance = 82
 	bb.Parent = box
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
@@ -695,9 +695,9 @@ local function buildTerritorySupplyVaults(): ()
 
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "VaultBillboard"
-		bb.Size = UDim2.fromOffset(270, 42)
-		bb.StudsOffset = Vector3.new(0, 6.4, 0)
-		bb.MaxDistance = 240
+		bb.Size = UDim2.fromOffset(186, 30)
+		bb.StudsOffset = Vector3.new(0, 5.2, 0)
+		bb.MaxDistance = 90
 		bb.Parent = body
 
 		local lbl = Instance.new("TextLabel")

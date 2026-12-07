@@ -152,8 +152,8 @@ local function spawnCentralPlazaBoards(): ()
 		return bg
 	end
 
-	-- Left Board: Active Central Plaza Rush Event
-	local evBg = buildBoardFrame("EventBoard", Vector3.new(-26, 1.35, -42), 18, "CENTRAL EVENT", Color3.fromRGB(196, 48, 66))
+	-- Left Board: Active Central Plaza Rush Event (set neatly along the north promenade to keep Central Park open!)
+	local evBg = buildBoardFrame("EventBoard", Vector3.new(-54, 1.35, -76), 18, "CENTRAL EVENT", Color3.fromRGB(196, 48, 66))
 	local evLbl = Instance.new("TextLabel")
 	evLbl.Position = UDim2.new(0.05, 0, 0.26, 0)
 	evLbl.Size = UDim2.new(0.9, 0, 0.68, 0)
@@ -173,7 +173,7 @@ local function spawnCentralPlazaBoards(): ()
 	monument.Name = "FoodEmperorMonument"
 	monument.Parent = plaza
 
-	local monPos = Vector3.new(26, 1.35, -40)
+	local monPos = Vector3.new(54, 1.35, -74)
 	local monCF = CFrame.new(monPos) * CFrame.Angles(0, math.rad(-18), 0)
 	local function mPart(name: string, sz: Vector3, rel: CFrame, col: Color3, mat: Enum.Material): Part
 		local p = Instance.new("Part")

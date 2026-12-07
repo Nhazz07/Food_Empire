@@ -17,6 +17,7 @@ local MonetizationService = require("./MonetizationService")
 local SyndicateContractService = require("./SyndicateContractService")
 local SyndicateFamilyService = require("./SyndicateFamilyService")
 local CombatLockService = require("./CombatLockService")
+local LootDropService = require("./LootDropService")
 
 export type BlackMarketItemSpec = {
 	Id: string,
@@ -1224,6 +1225,10 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 		end
 		hitModel:SetAttribute("LastAttackerUserId", player.UserId)
 		hitModel:SetAttribute("LastAttackedAt", os.clock())
+		-- Attacking any rival inside Central Park breaks Central Park Peace Truce for this player!
+		if math.abs(hitPos.X) <= 195 and math.abs(hitPos.Z) <= 195 then
+			player:SetAttribute("CentralParkProvokedUntil", os.clock() + 35)
+		end
 		targetHum:TakeDamage(dmg)
 		local isKill = (targetHum.Health <= 0)
 		emitCombatSFX("MeleeHit", hitPos, nil)
@@ -1300,6 +1305,13 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 			if not (spec and spec.IsMelee) then
 				grantKillAmmoBonus(player, usedWeaponId)
 			end
+			local dropPos = hitPos
+			local hmRoot = hitModel:FindFirstChild("HumanoidRootPart")
+			if hmRoot and hmRoot:IsA("BasePart") then
+				dropPos = hmRoot.Position
+			end
+			local isBossDrop = isRivalBoss or isMafiaBoss or isPenthouseBoss or (hitModel:GetAttribute("IsBoss") == true)
+			LootDropService.SpawnCombatLoot(dropPos, isBossDrop, player, if spec and not spec.IsMelee then spec.AmmoType else nil)
 			if usedWeaponId then
 				local _, unlockedSkin = PlayerDataService.AddWeaponKill(player, usedWeaponId)
 				if unlockedSkin then

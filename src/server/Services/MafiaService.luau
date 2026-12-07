@@ -278,14 +278,23 @@ local function tryMafiaAmbush(agent: MafiaAgent): boolean
 	local bestDist = if isNight then 80 else 62
 	local runnerVision = if isNight then 26 else 42
 
-	-- Central Market Peace Truce: Food Mafia in/near Central Market NEVER randomly attack unless the player stole a shipment!
+	-- Central Park Peace Truce: Food Mafia in/near Central Park NEVER attack peaceful visitors!
+	-- They ONLY attack a player who (1) attacked a rival in Central Park OR (2) stole something in Central Park!
 	local function isInCentralMarket(pos: Vector3): boolean
 		return math.abs(pos.X) <= 195 and math.abs(pos.Z) <= 195
 	end
 	local inCentralSpinZone = isInCentralMarket(myPos)
-	local function hasPlayerStolenShipment(p: Player): boolean
-		local untilAttr = p:GetAttribute("StolenShipmentUntil")
-		if typeof(untilAttr) == "number" and untilAttr > os.clock() then
+	local function hasPlayerProvokedCentralPark(p: Player): boolean
+		if p:GetAttribute("InBaseSelectLobby") == true then
+			return false
+		end
+		local nowT = os.clock()
+		local stolenUntil = p:GetAttribute("StolenShipmentUntil")
+		if typeof(stolenUntil) == "number" and stolenUntil > nowT then
+			return true
+		end
+		local provokedUntil = p:GetAttribute("CentralParkProvokedUntil")
+		if typeof(provokedUntil) == "number" and provokedUntil > nowT then
 			return true
 		end
 		return p:GetAttribute("CarryingCrate") ~= nil
@@ -313,7 +322,7 @@ local function tryMafiaAmbush(agent: MafiaAgent): boolean
 				if inCentralSpinZone then
 					local ownerId = raider:GetAttribute("OwnerUserId")
 					local ownerPlayer = if typeof(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
-					allowAggro = (ownerPlayer ~= nil and hasPlayerStolenShipment(ownerPlayer))
+					allowAggro = (ownerPlayer ~= nil and hasPlayerProvokedCentralPark(ownerPlayer))
 				end
 				if allowAggro then
 					local rRoot = raider:FindFirstChild("HumanoidRootPart")
@@ -330,12 +339,15 @@ local function tryMafiaAmbush(agent: MafiaAgent): boolean
 	end
 
 	for _, player in ipairs(Players:GetPlayers()) do
+		if player:GetAttribute("InBaseSelectLobby") == true then
+			continue
+		end
 		local char = player.Character
 		local pRoot = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		local pHum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		if pRoot and pRoot:IsA("BasePart") and pHum and pHum.Health > 0 and not isInsideAnySafeBase(pRoot.Position) then
 			local targetInCentral = inCentralSpinZone or isInCentralMarket(pRoot.Position)
-			local allowPlayerAggro = if targetInCentral then hasPlayerStolenShipment(player) else true
+			local allowPlayerAggro = if targetInCentral then hasPlayerProvokedCentralPark(player) else true
 			if allowPlayerAggro then
 				local d = (pRoot.Position - myPos).Magnitude
 				if d < bestDist then

@@ -2563,13 +2563,48 @@ local function countReadyDishes(kitchen: KitchenState): number
 end
 
 local CRAVING_POOL = { "GrilledFish", "ClassicBurger", "FreshSushi", "SizzlingSteak", "CrabFeast", "EmperorPlatter", "TruffleWagyuTartare", "SmokedCartelRibs" }
-local cityCravingRecipeId = "SizzlingSteak"
+local cityCravingRecipeId = "GrilledFish"
 local cityCravingEndsAt = os.clock() + 180
+
+local function isRecipeCookableByAnyPlayer(recipeId: string): boolean
+	local spec = RecipeConfig.Recipes[recipeId]
+	if not spec then
+		return false
+	end
+	local reqCats = WarehouseConfig.GetRequiredWarehousesForIngredients(spec.Ingredients)
+	local players = Players:GetPlayers()
+	if #players == 0 then
+		return recipeId == "GrilledFish"
+	end
+	for _, p in ipairs(players) do
+		local okAll = true
+		for _, cat in ipairs(reqCats) do
+			if not WarehouseService.IsUnlocked(p, cat) then
+				okAll = false
+				break
+			end
+		end
+		if okAll then
+			return true
+		end
+	end
+	return false
+end
 
 local function refreshCityCraving(): ()
 	local now = os.clock()
-	if now >= cityCravingEndsAt then
-		cityCravingRecipeId = CRAVING_POOL[math.random(1, #CRAVING_POOL)]
+	if now >= cityCravingEndsAt or not isRecipeCookableByAnyPlayer(cityCravingRecipeId) then
+		local eligible: { string } = {}
+		for _, rid in ipairs(CRAVING_POOL) do
+			if isRecipeCookableByAnyPlayer(rid) then
+				table.insert(eligible, rid)
+			end
+		end
+		if #eligible == 0 then
+			cityCravingRecipeId = "GrilledFish"
+		else
+			cityCravingRecipeId = eligible[math.random(1, #eligible)]
+		end
 		cityCravingEndsAt = now + 180
 	end
 end
@@ -2599,10 +2634,15 @@ local function buildClientPayload(player: Player): { [string]: any }
 	local slot = BaseService.GetPlayerBaseSlot(player)
 	local bKey = slot or player
 	local baseMembers = if slot then BaseService.GetBasePlayers(slot) else { player }
+	local leadPlayer = if slot then BaseService.GetBaseLeadPlayer(slot) else nil
 	local partnerNames: { string } = {}
+	local partnerUserId = 0
 	for _, m in ipairs(baseMembers) do
 		if m ~= player then
 			table.insert(partnerNames, m.DisplayName)
+			if partnerUserId == 0 then
+				partnerUserId = m.UserId
+			end
 		end
 	end
 	local coopBonusOrders = if slot and #baseMembers >= 2 then 1 else 0
@@ -2610,12 +2650,17 @@ local function buildClientPayload(player: Player): { [string]: any }
 
 	return {
 		BaseSlot = slot,
+		BaseSlotDetails = BaseService.GetDetailedSlotAvailability(),
+		KickedFromBaseNotice = player:GetAttribute("KickedFromBaseNotice"),
 		CoopTeam = {
 			Slot = slot,
 			FactionId = BaseService.GetPlayerFactionId(player),
 			MemberCount = #baseMembers,
 			MaxMembers = BaseService.MAX_PLAYERS_PER_BASE,
+			IsLeader = leadPlayer ~= nil and leadPlayer == player,
+			LeaderName = if leadPlayer then leadPlayer.DisplayName else "",
 			PartnerName = partnerNames[1] or "",
+			PartnerUserId = partnerUserId,
 			PartnerNames = partnerNames,
 		},
 		Profile = profile,
@@ -4120,7 +4165,50 @@ local function setupRemotes(): ()
 					end
 				end
 			elseif action == "ChooseBase" and typeof(arg) == "string" then
-				ok, msg = BaseService.ClaimBaseSlot(player, arg :: any)
+				if arg == "Auto" then
+					ok, msg = BaseService.AssignRandomAvailableBase(player)
+				else
+					ok, msg = BaseService.ClaimBaseSlot(player, arg :: any)
+				end
+				if ok then
+					for _, plr in ipairs(Players:GetPlayers()) do
+						if plr ~= player then
+							RestaurantService.PushStateToClient(plr)
+						end
+					end
+				end
+			elseif action == "KickBasePartner" then
+				local targetUid = if typeof(arg) == "number" then arg else nil
+				local kickedPlayer: Player? = nil
+				ok, msg, kickedPlayer = BaseService.KickPartner(player, targetUid)
+				if ok then
+					if kickedPlayer and kickedPlayer.Parent then
+						local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+						local toastEv = if remotes then remotes:FindFirstChild("MilestoneToast") else nil
+						if toastEv and toastEv:IsA("RemoteEvent") then
+							toastEv:FireClient(kickedPlayer, string.format("You were removed from the Co-op Base by %s. Choose another base!", player.DisplayName))
+						end
+					end
+					for _, plr in ipairs(Players:GetPlayers()) do
+						if plr ~= player then
+							RestaurantService.PushStateToClient(plr)
+						end
+					end
+				end
+			elseif action == "LeaveBase" then
+				local canTp, tpReason = CombatLockService.CanTeleport(player)
+				if not canTp then
+					ok, msg = false, tpReason
+				else
+					ok, msg = BaseService.LeaveBase(player)
+					if ok then
+						for _, plr in ipairs(Players:GetPlayers()) do
+							if plr ~= player then
+								RestaurantService.PushStateToClient(plr)
+							end
+						end
+					end
+				end
 			elseif action == "SetSprint" and typeof(arg) == "boolean" then
 				ok, msg = setPlayerSprint(player, arg)
 			end

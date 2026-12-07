@@ -6,7 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RecipeConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("RecipeConfig")
 )
+local WarehouseConfig = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("WarehouseConfig")
+)
 local PlayerDataService = require("./PlayerDataService")
+local WarehouseService = require("./WarehouseService")
 
 export type VIPOrderInfo = {
 	RecipeId: string,
@@ -38,8 +42,31 @@ function VIPOrderService.SetOrderUpdatedCallback(cb: (player: Player, msg: strin
 	orderUpdatedCallback = cb
 end
 
+local function isRecipeUnlockedForPlayer(player: Player, recipeId: string): boolean
+	local spec = RecipeConfig.Recipes[recipeId]
+	if not spec then
+		return false
+	end
+	local reqCats = WarehouseConfig.GetRequiredWarehousesForIngredients(spec.Ingredients)
+	for _, cat in ipairs(reqCats) do
+		if not WarehouseService.IsUnlocked(player, cat) then
+			return false
+		end
+	end
+	return true
+end
+
 local function assignNewOrder(player: Player): VIPOrderInfo
-	local recipeId = ORDER_POOL[math.random(1, #ORDER_POOL)]
+	local eligible: { string } = {}
+	for _, rid in ipairs(ORDER_POOL) do
+		if isRecipeUnlockedForPlayer(player, rid) then
+			table.insert(eligible, rid)
+		end
+	end
+	if #eligible == 0 then
+		table.insert(eligible, "GrilledFish")
+	end
+	local recipeId = eligible[math.random(1, #eligible)]
 	local spec = RecipeConfig.Recipes[recipeId]
 	local order: VIPOrderInfo = {
 		RecipeId = recipeId,
@@ -54,8 +81,8 @@ end
 
 function VIPOrderService.GetOrderSnapshot(player: Player): { [string]: any }?
 	local order = activeOrders[player]
-	if not order then
-		return nil
+	if not order or not isRecipeUnlockedForPlayer(player, order.RecipeId) then
+		order = assignNewOrder(player)
 	end
 	local remaining = math.max(0, math.ceil(order.ExpiresAt - os.clock()))
 	if remaining <= 0 then

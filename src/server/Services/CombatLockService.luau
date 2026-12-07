@@ -7,8 +7,32 @@
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BaseService = require("./BaseService")
+
+local damageIndicatorRemote: RemoteEvent? = nil
+local function getDamageIndicatorRemote(): RemoteEvent?
+	if damageIndicatorRemote and damageIndicatorRemote.Parent then
+		return damageIndicatorRemote
+	end
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		return nil
+	end
+	local ev = remotes:FindFirstChild("DamageIndicator")
+	if not ev then
+		local created = Instance.new("RemoteEvent")
+		created.Name = "DamageIndicator"
+		created.Parent = remotes
+		ev = created
+	end
+	if ev and ev:IsA("RemoteEvent") then
+		damageIndicatorRemote = ev
+		return ev
+	end
+	return nil
+end
 
 type CombatState = {
 	LastHitAt: number,
@@ -112,6 +136,12 @@ function CombatLockService.MarkUnderAttack(player: Player, attackerPos: Vector3?
 	}
 	player:SetAttribute("InCombatUntil", workspace:GetServerTimeNow() + COMBAT_LOCK_SECONDS)
 	player:SetAttribute("CombatAttackerName", nameStr)
+	if attackerPos then
+		local ev = getDamageIndicatorRemote()
+		if ev then
+			ev:FireClient(player, attackerPos, nameStr)
+		end
+	end
 end
 
 function CombatLockService.Clear(player: Player): ()

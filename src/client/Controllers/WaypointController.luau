@@ -259,7 +259,9 @@ function WaypointController.Start(): ()
 
 		local char = Players.LocalPlayer.Character
 		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
-		if not isEnabled or not root or not root:IsA("BasePart") then
+		local inExploreLobby = Players.LocalPlayer:GetAttribute("InBaseSelectLobby") == true
+			or (latestState ~= nil and (typeof(latestState.BaseSlot) ~= "string" or latestState.BaseSlot == ""))
+		if not isEnabled or inExploreLobby or not root or not root:IsA("BasePart") then
 			arrow:PivotTo(CFrame.new(0, -500, 0))
 			if arrowLabel then arrowLabel.Visible = false end
 			return

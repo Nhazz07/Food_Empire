@@ -367,6 +367,7 @@ local function makeTag(parent: Instance, text: string, bg: Color3, pos: UDim2, s
 	lbl.Text = text
 	lbl.TextSize = 9
 	lbl.TextColor3 = bg:Lerp(C_TEXT_PRIMARY, 0.65)
+	lbl.ZIndex = 6
 	lbl.Parent = parent
 	makeCorner(lbl, 4)
 	makeStroke(lbl, bg:Lerp(C_BORDER, 0.35), 1.0)
@@ -458,13 +459,16 @@ local function makeStoreCollectibleCard(
 		topBay,
 		previewKind :: any,
 		previewId,
-		UDim2.fromOffset(92, 92),
-		UDim2.new(0.5, -46, 0.5, -42),
+		UDim2.fromOffset(108, 108),
+		UDim2.new(0.5, -54, 0.5, -52),
 		C_BG_WELL
 	)
 	vp.BackgroundTransparency = 1
+	vp.ZIndex = 4
 	local vpSt = vp:FindFirstChildOfClass("UIStroke")
 	if vpSt then vpSt:Destroy() end
+	local vpC = vp:FindFirstChildOfClass("UICorner")
+	if vpC then vpC:Destroy() end
 
 	-- Crisp minimal corner tags
 	makeTag(topBay, badgeText, themeCol, UDim2.fromOffset(8, 7), UDim2.fromOffset(92, 17))
@@ -638,8 +642,11 @@ local function createShowcasePedestalBay(
 		C_BG_WELL
 	)
 	vp.BackgroundTransparency = 1
+	vp.ZIndex = 4
 	local vpStroke = vp:FindFirstChildOfClass("UIStroke")
 	if vpStroke then vpStroke:Destroy() end
+	local vpCorner = vp:FindFirstChildOfClass("UICorner")
+	if vpCorner then vpCorner:Destroy() end
 
 	-- Crisp 1px hairline accent divider separating display bay from card details
 	local trim = Instance.new("Frame")
@@ -1339,8 +1346,8 @@ local function renderWarehouses(state: { [string]: any }): ()
 		makeCorner(card, 9)
 		makeStroke(card, if isLocked then C_BORDER else themeCol:Lerp(C_BORDER, 0.45), 1.2)
 
-		-- Museum-Grade Obsidian Isometric Warehouse Pedestal Bay
-		local topBay = createShowcasePedestalBay(card, 102, themeCol, "Warehouse", category, false)
+		-- Museum-Grade Obsidian Isometric Warehouse Pedestal Bay (wide 1:1 in-game Warehouse building!)
+		local topBay = createShowcasePedestalBay(card, 102, themeCol, "Warehouse", category, true)
 		makeTag(topBay, spec.Tag, themeCol, UDim2.fromOffset(8, 7), UDim2.fromOffset(56, 17))
 		makeTag(
 			topBay,
@@ -1880,6 +1887,64 @@ local function renderUpgrades(state: { [string]: any }): ()
 			else (curPlrLv >= reqPlrLv and curFoodSold >= reqFoodSold))
 		else false
 	local curCoins = tonumber(profile.Coins) or 0
+
+	-- Featured Co-op Base Command Strip (Shows Base Leader status + Leader's KICK PARTNER button + SWITCH BASE!)
+	do
+		local coop = if typeof(state.CoopTeam) == "table" then state.CoopTeam else nil
+		local slotStr = if typeof(state.BaseSlot) == "string" and state.BaseSlot ~= "" then state.BaseSlot else "Unassigned"
+		local isLeader = coop ~= nil and coop.IsLeader == true
+		local leaderName = if coop and typeof(coop.LeaderName) == "string" then coop.LeaderName else ""
+		local partnerName = if coop and typeof(coop.PartnerName) == "string" then coop.PartnerName else ""
+		local partnerUid = if coop and typeof(coop.PartnerUserId) == "number" then coop.PartnerUserId else 0
+		local hasPartner = partnerName ~= ""
+
+		local teamCard = makeCard(scrollFrame :: ScrollingFrame, 60, if isLeader then C_BRASS else C_STEEL)
+
+		local roleTitle = Instance.new("TextLabel")
+		roleTitle.Position = UDim2.new(0, 14, 0, 8)
+		roleTitle.Size = UDim2.new(1, -262, 0, 20)
+		roleTitle.BackgroundTransparency = 1
+		roleTitle.Font = Enum.Font.GothamBlack
+		roleTitle.TextXAlignment = Enum.TextXAlignment.Left
+		roleTitle.TextTruncate = Enum.TextTruncate.AtEnd
+		roleTitle.TextSize = 12
+		roleTitle.TextColor3 = if isLeader then C_GOLD_HI else C_TEXT
+		roleTitle.Text = if isLeader
+			then string.format("%s CO-OP BASE  •  YOU ARE BASE LEADER", string.upper(slotStr))
+			else string.format("%s CO-OP BASE  •  LEADER: %s", string.upper(slotStr), string.upper(if leaderName ~= "" then leaderName else "HOST"))
+		roleTitle.Parent = teamCard
+
+		local roleSub = Instance.new("TextLabel")
+		roleSub.Position = UDim2.new(0, 14, 0, 30)
+		roleSub.Size = UDim2.new(1, -262, 0, 18)
+		roleSub.BackgroundTransparency = 1
+		roleSub.Font = Enum.Font.GothamMedium
+		roleSub.TextXAlignment = Enum.TextXAlignment.Left
+		roleSub.TextTruncate = Enum.TextTruncate.AtEnd
+		roleSub.TextSize = 11
+		roleSub.TextColor3 = if hasPartner then Color3.fromRGB(122, 232, 166) else C_TEXT_MUTED
+		roleSub.Text = if hasPartner
+			then string.format("CO-OP COMRADE: %s (2/2)  •  Shared HQ, Warehouses & Turf", partnerName)
+			else "OPEN CO-OP SLOT (1/2)  •  Comrades can join your base from the Base Picker!"
+		roleSub.Parent = teamCard
+
+		local switchBtn = makeBtn(teamCard, "SWITCH BASE", C_BG_SUBTLE, UDim2.new(1, -118, 0.5, -15), UDim2.fromOffset(106, 30), function()
+			EmpireMenuController.Close()
+			if dispatchAction then
+				dispatchAction("LeaveBase", nil)
+			end
+		end)
+		switchBtn.TextSize = 10
+
+		if isLeader and hasPartner then
+			local kickBtn = makeBtn(teamCard, "KICK PARTNER", C_DANGER, UDim2.new(1, -238, 0.5, -15), UDim2.fromOffset(114, 30), function()
+				if dispatchAction then
+					dispatchAction("KickBasePartner", partnerUid)
+				end
+			end)
+			kickBtn.TextSize = 10
+		end
+	end
 
 	-- Featured Restaurant HQ + Front Wood Restaurant Card (Lv.1 -> Lv.15 with Live Requirements!)
 	do
@@ -2791,10 +2856,13 @@ local function renderShop(state: { [string]: any }): ()
 		makeCorner(pedestal, 51)
 		makeStroke(pedestal, C_BRASS, 1.4)
 
-		local heroVp = ModelPreviewHelper.CreatePreview(heroCard, "Premium", heroId, UDim2.fromOffset(96, 96), UDim2.fromOffset(19, 16), C_BG_WELL)
+		local heroVp = ModelPreviewHelper.CreatePreview(heroCard, "Premium", heroId, UDim2.fromOffset(98, 98), UDim2.fromOffset(18, 15), C_BG_WELL)
 		heroVp.BackgroundTransparency = 1
+		heroVp.ZIndex = 4
 		local heroVpSt = heroVp:FindFirstChildOfClass("UIStroke")
 		if heroVpSt then heroVpSt:Destroy() end
+		local heroVpC = heroVp:FindFirstChildOfClass("UICorner")
+		if heroVpC then heroVpC:Destroy() end
 
 		makeTag(heroCard, "MOST POPULAR  •  VIP", C_BRASS, UDim2.fromOffset(134, 14), UDim2.fromOffset(136, 18))
 		makeTag(heroCard, "PERMANENT PASS", C_ROBUX, UDim2.fromOffset(276, 14), UDim2.fromOffset(104, 18))
@@ -3128,6 +3196,7 @@ local function renderWeaponsForTier(state: { [string]: any }, targetTier: Weapon
 								end
 							end)
 							mb.TextSize = 8
+							mb.TextTruncate = Enum.TextTruncate.AtEnd
 						end
 					end
 				else

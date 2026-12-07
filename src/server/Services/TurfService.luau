@@ -75,9 +75,12 @@ local HIRE_TURF_GUARDS_COST = 600
 local HIRE_TURF_GUARDS_COUNT = 3
 local TURF_STOCK_MIN = 10
 local TURF_STOCK_MAX = 70
+local STREAM_SPAWN_RADIUS = 265
+local STREAM_DESPAWN_RADIUS = 335
 
 local isRunning = false
 local blockStates: { [string]: TurfBlockState } = {}
+local blockHibernated: { [string]: boolean } = {}
 local blockColorParts: { [string]: { BasePart } } = {}
 local blockBillboards: { [string]: BillboardGui } = {}
 local blockZones: { [string]: BasePart } = {}
@@ -476,6 +479,51 @@ local function countLivingDefendersForBlock(blockId: string, ownerFaction: strin
 		end
 	end
 	return n
+end
+
+local function getExpectedGarrisonCount(st: TurfBlockState): number
+	local isMini = st.Spec.IsMiniOutpost == true
+	if TurfConfig.IsMafiaFaction(st.Owner) then
+		return if isMini then 2 else 4
+	end
+	return (if isMini then 1 else 2) + (st.HiredGuardQuota or 0)
+end
+
+local function isBlockNearActivity(st: TurfBlockState, now: number, radius: number): boolean
+	if st.Status ~= "Controlled" or st.CaptureProgress > 0.01 or st.UnderAttackUntil > now then
+		return true
+	end
+	for _, raid in ipairs(activeRaids) do
+		if raid.TargetBlockId == st.Id then
+			return true
+		end
+	end
+	local plaza = st.Spec.PlazaPos
+	local rSq = radius * radius
+	for _, p in ipairs(Players:GetPlayers()) do
+		local ch = p.Character
+		local root = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			local dx = root.Position.X - plaza.X
+			local dz = root.Position.Z - plaza.Z
+			if (dx * dx + dz * dz) <= rSq then
+				return true
+			end
+		end
+	end
+	for _, unit in ipairs(CollectionService:GetTagged("PlayerRaiderUnit")) do
+		if unit:IsA("Model") and unit.Parent then
+			local root = unit:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local dx = root.Position.X - plaza.X
+				local dz = root.Position.Z - plaza.Z
+				if (dx * dx + dz * dz) <= rSq then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local PLAZA_GUARD_OFFSETS = {
@@ -925,6 +973,16 @@ local function collectPlazaOccupants(st: TurfBlockState): { [string]: number }
 end
 
 local function stepBlockCapture(st: TurfBlockState, dt: number, now: number): ()
+	if blockHibernated[st.Id] then
+		if isBlockNearActivity(st, now, STREAM_SPAWN_RADIUS) then
+			blockHibernated[st.Id] = false
+			populateBlockGarrison(st.Id)
+			syncBlockVisuals(st.Id)
+		else
+			st.DefendersAlive = getExpectedGarrisonCount(st)
+			return
+		end
+	end
 	local prevDefenders = st.DefendersAlive
 	st.DefendersAlive = countLivingDefendersForBlock(st.Id, st.Owner)
 	if st.DefendersAlive < prevDefenders then
@@ -1559,13 +1617,14 @@ function TurfService.Start(): ()
 
 	indexWorldInstances()
 
-	-- Initialize all urban blocks owned by The Main Mafia Factions!
+	-- Initialize all urban blocks owned by The Main Mafia Factions (proximity-streamed so distant blocks cost 0 Humanoids!)
 	table.clear(blockStates)
+	table.clear(blockHibernated)
 	local now = os.clock()
 	for _, blockId in ipairs(TurfConfig.BlockOrder) do
 		local spec = TurfConfig.Blocks[blockId]
 		if spec then
-			blockStates[blockId] = {
+			local st: TurfBlockState = {
 				Id = blockId,
 				Spec = spec,
 				Owner = spec.InitialOwner,
@@ -1577,8 +1636,15 @@ function TurfService.Start(): ()
 				DefendersAlive = 0,
 				HiredGuardQuota = 0,
 			}
+			blockStates[blockId] = st
 			lastGuardDiedAt[blockId] = 0
-			populateBlockGarrison(blockId)
+			if isBlockNearActivity(st, now, STREAM_SPAWN_RADIUS) then
+				blockHibernated[blockId] = false
+				populateBlockGarrison(blockId)
+			else
+				blockHibernated[blockId] = true
+				st.DefendersAlive = getExpectedGarrisonCount(st)
+			end
 			syncBlockVisuals(blockId)
 		end
 	end
@@ -1668,21 +1734,34 @@ function TurfService.Start(): ()
 				end
 			end
 
-			-- Garrison replenishment (waits a full 30s AFTER the last guard died AND only while block is calm & uncontested!)
+			-- Proximity Streaming + Garrison replenishment (only wake blocks near players/raids; hibernate empty faraway blocks!)
 			for _, blockId in ipairs(TurfConfig.BlockOrder) do
 				local st = blockStates[blockId]
-				if st and st.Status == "Controlled" and st.CaptureProgress <= 0.01 then
-					local isMini = st.Spec.IsMiniOutpost == true
-					local expected = if TurfConfig.IsMafiaFaction(st.Owner)
-						then (if isMini then 2 else 4)
-						else (if isMini then 1 else 2)
-					if st.DefendersAlive < expected and (t - (lastGuardDiedAt[blockId] or 0)) >= GARRISON_RESPAWN_DELAY then
-						lastGuardDiedAt[blockId] = t
-						local before = st.DefendersAlive
+				if not st then
+					continue
+				end
+				if blockHibernated[blockId] then
+					if isBlockNearActivity(st, t, STREAM_SPAWN_RADIUS) then
+						blockHibernated[blockId] = false
 						populateBlockGarrison(blockId)
-						if st.DefendersAlive ~= before then
-							syncBlockVisuals(blockId)
-							notifyChanged(false)
+						syncBlockVisuals(blockId)
+					end
+				else
+					if st.Status == "Controlled" and st.CaptureProgress <= 0.01 and not isBlockNearActivity(st, t, STREAM_DESPAWN_RADIUS) then
+						blockHibernated[blockId] = true
+						clearBlockGarrison(blockId, nil)
+						st.DefendersAlive = getExpectedGarrisonCount(st)
+						syncBlockVisuals(blockId)
+					elseif st.Status == "Controlled" and st.CaptureProgress <= 0.01 then
+						local expected = getExpectedGarrisonCount(st)
+						if st.DefendersAlive < expected and (t - (lastGuardDiedAt[blockId] or 0)) >= GARRISON_RESPAWN_DELAY then
+							lastGuardDiedAt[blockId] = t
+							local before = st.DefendersAlive
+							populateBlockGarrison(blockId)
+							if st.DefendersAlive ~= before then
+								syncBlockVisuals(blockId)
+								notifyChanged(false)
+							end
 						end
 					end
 				end

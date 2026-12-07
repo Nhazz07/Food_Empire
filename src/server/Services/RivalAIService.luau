@@ -299,8 +299,16 @@ local function isNearCentralSpinEvent(pos: Vector3): boolean
 end
 
 local function hasPlayerStolenShipment(player: Player): boolean
+	if player:GetAttribute("InBaseSelectLobby") == true then
+		return false
+	end
+	local nowT = os.clock()
 	local untilAttr = player:GetAttribute("StolenShipmentUntil")
-	if typeof(untilAttr) == "number" and untilAttr > os.clock() then
+	if typeof(untilAttr) == "number" and untilAttr > nowT then
+		return true
+	end
+	local provokedAttr = player:GetAttribute("CentralParkProvokedUntil")
+	if typeof(provokedAttr) == "number" and provokedAttr > nowT then
 		return true
 	end
 	if player:GetAttribute("CarryingCrate") ~= nil then

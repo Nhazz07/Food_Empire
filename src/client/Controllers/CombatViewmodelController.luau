@@ -600,12 +600,13 @@ local function rebuildViewmodelForTool(tool: Tool, wid: string): ()
 		end
 	end
 
-	-- Attach crisp Viewmodel Muzzle Flash for firearms
+	-- Attach sleek translucent multi-fin Viewmodel Muzzle Flash for firearms (never blocks ADS sights!)
 	if not profile.IsMelee and vmMuzzlePart then
 		local flash = Instance.new("Part")
 		flash.Name = "VMMuzzleFlash"
-		flash.Size = Vector3.new(0.28, 0.28, 0.42)
-		flash.Color = Color3.fromRGB(255, 214, 92)
+		flash.Shape = Enum.PartType.Ball
+		flash.Size = Vector3.new(0.11, 0.11, 0.14)
+		flash.Color = Color3.fromRGB(255, 238, 178)
 		flash.Material = Enum.Material.Neon
 		flash.Transparency = 1
 		flash.Anchored = true
@@ -616,10 +617,28 @@ local function rebuildViewmodelForTool(tool: Tool, wid: string): ()
 		flash.Parent = mdl
 		muzzleFlashPart = flash
 
+		local finA = Instance.new("Part")
+		finA.Name = "FlashFinA"
+		finA.Size = Vector3.new(0.24, 0.024, 0.22)
+		finA.Color = Color3.fromRGB(255, 198, 96)
+		finA.Material = Enum.Material.Neon
+		finA.Transparency = 1
+		finA.Anchored = true
+		finA.CanCollide = false
+		finA.CanQuery = false
+		finA.CanTouch = false
+		finA.CastShadow = false
+		finA.Parent = flash
+
+		local finB = finA:Clone()
+		finB.Name = "FlashFinB"
+		finB.Size = Vector3.new(0.024, 0.24, 0.22)
+		finB.Parent = flash
+
 		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 198, 90)
+		light.Color = Color3.fromRGB(255, 198, 96)
 		light.Brightness = 0
-		light.Range = 9
+		light.Range = 8
 		light.Shadows = false
 		light.Parent = flash
 		muzzleFlashLight = light
@@ -1091,16 +1110,33 @@ local function stepViewmodel(dt: number): ()
 		end
 	end
 
-	-- Update Viewmodel Muzzle Flash
+	-- Update sleek translucent multi-fin Viewmodel Muzzle Flash (scales down in ADS so sights stay crystal-clear!)
 	if muzzleFlashPart and muzzleFlashLight then
+		local finA = muzzleFlashPart:FindFirstChild("FlashFinA")
+		local finB = muzzleFlashPart:FindFirstChild("FlashFinB")
 		if now < muzzleFlashUntil and vmMuzzlePart and vmMuzzlePart.Parent then
-			muzzleFlashPart.CFrame = vmMuzzlePart.CFrame
-				* CFrame.new(0, 0, -0.22)
-				* CFrame.Angles(0, 0, math.rad(math.random(0, 180)))
-			muzzleFlashPart.Transparency = 0.12
-			muzzleFlashLight.Brightness = 2.8
+			local rem = math.clamp((muzzleFlashUntil - now) / 0.048, 0, 1)
+			local adsScale = 1 - 0.48 * adsBlend
+			local rollAng = math.rad((math.floor(now * 900) % 180))
+			local baseCF = vmMuzzlePart.CFrame * CFrame.new(0, 0, -0.14) * CFrame.Angles(0, 0, rollAng)
+			muzzleFlashPart.CFrame = baseCF
+			muzzleFlashPart.Size = Vector3.new(0.09, 0.09, 0.12) * adsScale * (0.65 + 0.35 * rem)
+			muzzleFlashPart.Transparency = math.clamp(0.42 + (1 - rem) * 0.56, 0.38, 0.98)
+			if finA and finA:IsA("BasePart") then
+				finA.CFrame = baseCF * CFrame.new(0, 0, -0.04)
+				finA.Size = Vector3.new(0.22 * adsScale, 0.022, 0.18 * adsScale)
+				finA.Transparency = math.clamp(0.50 + (1 - rem) * 0.48, 0.48, 0.98)
+			end
+			if finB and finB:IsA("BasePart") then
+				finB.CFrame = baseCF * CFrame.new(0, 0, -0.04)
+				finB.Size = Vector3.new(0.022, 0.22 * adsScale, 0.18 * adsScale)
+				finB.Transparency = math.clamp(0.50 + (1 - rem) * 0.48, 0.48, 0.98)
+			end
+			muzzleFlashLight.Brightness = 2.2 * rem
 		else
 			muzzleFlashPart.Transparency = 1
+			if finA and finA:IsA("BasePart") then finA.Transparency = 1 end
+			if finB and finB:IsA("BasePart") then finB.Transparency = 1 end
 			muzzleFlashLight.Brightness = 0
 		end
 	end

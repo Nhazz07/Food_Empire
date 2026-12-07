@@ -37,6 +37,8 @@ local baseInteriorFlags: { [BaseSlot]: { HasDualStove: boolean, HasVIPBooths: bo
 
 local listeners: { BaseAssignedCallback } = {}
 local releaseListeners: { BaseReleasedCallback } = {}
+local kickedCooldowns: { [string]: number } = {} -- key: userId .. "_" .. slot -> os.clock() expiry
+local KICK_REJOIN_COOLDOWN_SEC = 30
 local isRunning = false
 local playerAddedConn: RBXScriptConnection? = nil
 local playerRemovingConn: RBXScriptConnection? = nil
@@ -1066,12 +1068,45 @@ function BaseService.SyncInteriorStations(slot: BaseSlot, hasDualStove: boolean,
 	end
 end
 
+local function setCharacterExploreLobbyMode(character: Model, inExploreLobby: boolean): ()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	-- Keep character 100% free to walk, sprint, jump & explore before clicking PLAY!
+	if root and root:IsA("BasePart") then
+		root.Anchored = false
+	end
+	if hum then
+		if hum.WalkSpeed <= 0 then
+			hum.WalkSpeed = 16
+		end
+		if hum.JumpPower <= 0 then
+			hum.JumpPower = 50
+		end
+		if hum.JumpHeight <= 0 then
+			hum.JumpHeight = 7.2
+		end
+	end
+	local existingShield = character:FindFirstChild("LobbySafeShield")
+	if inExploreLobby then
+		if not existingShield then
+			local ff = Instance.new("ForceField")
+			ff.Name = "LobbySafeShield"
+			ff.Visible = false
+			ff.Parent = character
+		end
+	elseif existingShield then
+		existingShield:Destroy()
+	end
+end
+
 local function teleportToCentralLobby(character: Model): ()
 	local root = character:WaitForChild("HumanoidRootPart", 5)
 	if root and root:IsA("BasePart") then
 		task.defer(function()
 			if character.Parent then
-				character:PivotTo(CFrame.lookAt(Vector3.new(0, 5.5, 42), Vector3.new(0, 5.5, 0)))
+				-- Spawn cleanly on the wide East Central Park promenade looking between Seafood Grill & Fruit Bar (well clear of the Spin Wheel!)
+				character:PivotTo(CFrame.lookAt(Vector3.new(38, 4.8, 0), Vector3.new(143, 4.8, 0)))
+				setCharacterExploreLobbyMode(character, true)
 			end
 		end)
 	end
@@ -1092,6 +1127,34 @@ function BaseService.GetSlotAvailability(): { [string]: any }
 	return out
 end
 
+function BaseService.GetDetailedSlotAvailability(): { [string]: any }
+	local out: { [string]: any } = {}
+	for _, slot in ipairs(SLOT_ORDER) do
+		local members = BaseService.GetBasePlayers(slot)
+		local leader = members[1]
+		local partner = members[2]
+		out[slot] = {
+			Slot = slot,
+			Count = #members,
+			Max = BaseService.MAX_PLAYERS_PER_BASE,
+			IsFull = #members >= BaseService.MAX_PLAYERS_PER_BASE,
+			LeaderName = if leader then leader.DisplayName else "",
+			LeaderUserId = if leader then leader.UserId else 0,
+			PartnerName = if partner then partner.DisplayName else "",
+			PartnerUserId = if partner then partner.UserId else 0,
+		}
+	end
+	return out
+end
+
+function BaseService.IsBaseLeader(player: Player): boolean
+	local slot = playerSlots[player]
+	if not slot then
+		return false
+	end
+	return BaseService.GetBaseLeadPlayer(slot) == player
+end
+
 function BaseService.ClaimBaseSlot(player: Player, slot: BaseSlot): (boolean, string)
 	if playerSlots[player] then
 		return false, "You are already on " .. playerSlots[player] .. " Co-op Base!"
@@ -1108,6 +1171,13 @@ function BaseService.ClaimBaseSlot(player: Player, slot: BaseSlot): (boolean, st
 		return false, "Invalid Castle Base choice"
 	end
 
+	local cdKey = tostring(player.UserId) .. "_" .. slot
+	local cdUntil = kickedCooldowns[cdKey]
+	if cdUntil and cdUntil > os.clock() then
+		local rem = math.max(1, math.ceil(cdUntil - os.clock()))
+		return false, string.format("You were kicked from %s Base — wait %ds or pick another base!", slot, rem)
+	end
+
 	local members = BaseService.GetBasePlayers(slot)
 	slotMembers[slot] = members
 	if #members >= BaseService.MAX_PLAYERS_PER_BASE then
@@ -1117,6 +1187,8 @@ function BaseService.ClaimBaseSlot(player: Player, slot: BaseSlot): (boolean, st
 	local partner = members[1]
 	table.insert(members, player)
 	playerSlots[player] = slot
+	player:SetAttribute("InBaseSelectLobby", false)
+	player:SetAttribute("KickedFromBaseNotice", nil)
 	syncBaseTeamAttributes(slot)
 
 	local flags = baseInteriorFlags[slot]
@@ -1134,9 +1206,11 @@ function BaseService.ClaimBaseSlot(player: Player, slot: BaseSlot): (boolean, st
 		charConnections[player]:Disconnect()
 	end
 	charConnections[player] = player.CharacterAdded:Connect(function(character)
+		setCharacterExploreLobbyMode(character, false)
 		teleportToBaseSpawn(player, character)
 	end)
 	if player.Character then
+		setCharacterExploreLobbyMode(player.Character, false)
 		teleportToBaseSpawn(player, player.Character)
 	end
 
@@ -1222,6 +1296,82 @@ local function releaseSlot(player: Player): ()
 		charConnections[player]:Disconnect()
 		charConnections[player] = nil
 	end
+end
+
+function BaseService.LeaveBase(player: Player): (boolean, string)
+	local slot = playerSlots[player]
+	if not slot then
+		return false, "You are not currently assigned to a base."
+	end
+	releaseSlot(player)
+	player:SetAttribute("BaseSlot", nil)
+	player:SetAttribute("InBaseSelectLobby", true)
+	player:SetAttribute("KickedFromBaseNotice", "Choose a new Co-op Base or join a friend's base!")
+	if charConnections[player] then
+		charConnections[player]:Disconnect()
+	end
+	charConnections[player] = player.CharacterAdded:Connect(function(character)
+		if playerSlots[player] then
+			teleportToBaseSpawn(player, character)
+		else
+			teleportToCentralLobby(character)
+		end
+	end)
+	if player.Character then
+		teleportToCentralLobby(player.Character)
+	end
+	print(string.format("[BaseService] %s left %s Co-op Base to choose a new base.", player.Name, slot))
+	return true, string.format("Left %s Co-op Base — choose a new base!", slot)
+end
+
+function BaseService.KickPartner(leader: Player, targetUserId: number?): (boolean, string, Player?)
+	local slot = playerSlots[leader]
+	if not slot then
+		return false, "You don't own a Co-op Base yet.", nil
+	end
+	if BaseService.GetBaseLeadPlayer(slot) ~= leader then
+		return false, "Only the Base Leader (Host) can kick a co-op partner!", nil
+	end
+	local members = BaseService.GetBasePlayers(slot)
+	local victim: Player? = nil
+	for _, m in ipairs(members) do
+		if m ~= leader then
+			if not targetUserId or targetUserId == 0 or m.UserId == targetUserId then
+				victim = m
+				break
+			end
+		end
+	end
+	if not victim then
+		return false, "No co-op partner is currently on your base to kick.", nil
+	end
+
+	-- Apply 30s kick cooldown on this base so kicked player cannot immediately spam-rejoin
+	kickedCooldowns[tostring(victim.UserId) .. "_" .. slot] = os.clock() + KICK_REJOIN_COOLDOWN_SEC
+
+	releaseSlot(victim)
+	victim:SetAttribute("BaseSlot", nil)
+	victim:SetAttribute("InBaseSelectLobby", true)
+	victim:SetAttribute(
+		"KickedFromBaseNotice",
+		string.format("Removed from %s Base by Leader %s — choose another base!", slot, leader.DisplayName)
+	)
+	if charConnections[victim] then
+		charConnections[victim]:Disconnect()
+	end
+	charConnections[victim] = victim.CharacterAdded:Connect(function(character)
+		if playerSlots[victim] then
+			teleportToBaseSpawn(victim, character)
+		else
+			teleportToCentralLobby(character)
+		end
+	end)
+	if victim.Character then
+		teleportToCentralLobby(victim.Character)
+	end
+
+	print(string.format("[BaseService] Leader %s kicked %s from %s Co-op Base.", leader.Name, victim.Name, slot))
+	return true, string.format("Kicked %s from %s Co-op Base! Your slot is open for a new comrade.", victim.DisplayName, slot), victim
 end
 
 -- Active Castle Defense Turrets repel Rival AI & Night Mafia raiders who approach upgraded bases
@@ -1533,6 +1683,7 @@ function BaseService.Start(): ()
 		if playerSlots[player] then
 			return
 		end
+		player:SetAttribute("InBaseSelectLobby", true)
 		if charConnections[player] then
 			charConnections[player]:Disconnect()
 		end
@@ -1543,11 +1694,9 @@ function BaseService.Start(): ()
 				teleportToCentralLobby(character)
 			end
 		end)
-		task.defer(function()
-			if player.Parent and not playerSlots[player] then
-				BaseService.AssignRandomAvailableBase(player)
-			end
-		end)
+		if player.Character then
+			teleportToCentralLobby(player.Character)
+		end
 	end
 
 	playerAddedConn = Players.PlayerAdded:Connect(hookPendingPlayer)

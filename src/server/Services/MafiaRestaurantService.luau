@@ -629,8 +629,16 @@ function MafiaRestaurantService.GetSnapshot(player: Player): { [string]: any }
 end
 
 local function hasPlayerStolenInCentralMarket(player: Player): boolean
+	if player:GetAttribute("InBaseSelectLobby") == true then
+		return false
+	end
+	local nowT = os.clock()
 	local untilAttr = player:GetAttribute("StolenShipmentUntil")
-	if typeof(untilAttr) == "number" and untilAttr > os.clock() then
+	if typeof(untilAttr) == "number" and untilAttr > nowT then
+		return true
+	end
+	local provokedAttr = player:GetAttribute("CentralParkProvokedUntil")
+	if typeof(provokedAttr) == "number" and provokedAttr > nowT then
 		return true
 	end
 	return player:GetAttribute("CarryingCrate") ~= nil
@@ -675,7 +683,10 @@ local function stepApexUnit(rt: RestaurantRuntime, u: GarrisonUnit, now: number)
 	end
 
 	for _, p in ipairs(Players:GetPlayers()) do
-		if isProvoked or hasPlayerStolenInCentralMarket(p) then
+		if p:GetAttribute("InBaseSelectLobby") == true then
+			continue
+		end
+		if rt.UnderRevenge or hasPlayerStolenInCentralMarket(p) then
 			local ch = p.Character
 			local r = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
 			local h = if ch then ch:FindFirstChildOfClass("Humanoid") else nil

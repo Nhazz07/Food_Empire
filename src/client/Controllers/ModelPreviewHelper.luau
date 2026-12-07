@@ -9,14 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MafiaVisualBuilder = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("MafiaVisualBuilder")
 )
+local WarehouseVisualBuilder = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("WarehouseVisualBuilder")
+)
 local BodyguardConfig = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("BodyguardConfig")
 )
-local ItemIconAssets = require(
-	ReplicatedStorage:WaitForChild("shared"):WaitForChild("config"):WaitForChild("ItemIconAssets")
-)
-
-task.spawn(ItemIconAssets.PreloadAll)
 
 local ModelPreviewHelper = {}
 
@@ -730,7 +728,57 @@ local function buildRealFruitCluster(m: Model, yBase: number): ()
 	end
 end
 
+local function cloneRealWarehouseTemplate(category: string): Model?
+	if category == "Fish" or category == "Vegetable" or category == "Fruit" or category == "Meat" then
+		local ok, built = pcall(function()
+			return WarehouseVisualBuilder.BuildPreviewModel(category :: any, 1)
+		end)
+		if ok and built and built:IsA("Model") then
+			return built
+		end
+	end
+	return nil
+end
+
+local function cloneRealRestaurantHQ(): Model?
+	local bk = ReplicatedStorage:FindFirstChild("BuildKit")
+	local bm = if bk then bk:FindFirstChild("BaseMaster") else nil
+	local hq = if bm then bm:FindFirstChild("RestaurantHQ") else nil
+	if not hq or not hq:IsA("Model") then
+		return nil
+	end
+	local clone = hq:Clone()
+	clone.Name = "PreviewRealRestaurantHQ"
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BaseScript")
+			or d:IsA("ModuleScript")
+			or d:IsA("SurfaceGui")
+			or d:IsA("BillboardGui")
+			or d:IsA("ProximityPrompt")
+			or d:IsA("TouchTransmitter")
+			or d:IsA("Sound")
+			or d:IsA("Light")
+		then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.CastShadow = false
+		end
+	end
+	clone:PivotTo(CFrame.new(0, 0, 0))
+	clone:SetAttribute("IsRealBuildingFrontPlusZ", true)
+	return clone
+end
+
 local function buildWarehouseModel(category: string): Model
+	local realWh = cloneRealWarehouseTemplate(category)
+	if realWh then
+		return realWh
+	end
+
 	local m = Instance.new("Model")
 	m.Name = "PreviewWarehouse_" .. category
 	local crateWood = Color3.fromRGB(142, 94, 52)
@@ -886,11 +934,131 @@ local function buildCategoryIconModel(catId: string): (Model, "Weapon" | "Charac
 end
 
 -- ============================================================================
--- BESPOKE 3D HEROIC CHARACTER PORTRAIT ICONS (BODYGUARDS, CHEFS, WAITERS & MAFIA!)
--- High-contrast upper-body busts with unmistakable headgear, armor & signature props
--- so every product icon is 100% identifiable at a single glance!
+-- EXACT 1:1 IN-GAME ROBLOX R15 CHARACTER CLONER (ZERO AI SLOP IMAGES!)
+-- Clones the actual character model from ReplicatedStorage.NPCTemplates so every
+-- store pass, bodyguard, chef, waiter, samurai, ninja & courier preview matches
+-- the EXACT Roblox 3D character you get in-game!
 -- ============================================================================
+local NPC_TEMPLATE_MAP: { [string]: { string } } = {
+	-- Staff & Robux Store Characters
+	MasterProChef = { "MasterProChef", "ProChef", "Chef" },
+	RaiderChefSquad = { "RaiderChef" },
+	RDR = { "RaiderChef" },
+	VIPEmpireStaff = { "EliteSousChef", "MasterProChef", "Chef" },
+	CRW = { "Chef", "CrewChef" },
+	CREW = { "Chef", "CrewChef" },
+	CHEF = { "Chef", "CrewChef" },
+	CHM = { "MasterProChef", "Chef" },
+	WTR = { "WaiterMale", "WaiterFemale" },
+	WAIT = { "WaiterMale", "WaiterFemale" },
+	WTM = { "WaiterFemale", "WaiterMale" },
+	MTR = { "MotorbikeCourier" },
+	COUR = { "MotorbikeCourier" },
+	RUN = { "MotorbikeCourier" },
+	CNV = { "SmugglerConvoy" },
+
+	-- Permanent Bodyguards & Timed Restaurant Security Defenders
+	BasicGuard = { "BasicGuard" },
+	RestaurantBodyguard = { "BasicGuard" },
+	TacticalGuard = { "TacticalGuard" },
+	HeavyGuard = { "HeavyGuard" },
+	AssaultGuard = { "AssaultGuard" },
+	SniperGuard = { "SniperGuard" },
+	NinjaGuard = { "NinjaMafia" },
+	ShadowNinja = { "NinjaMafia" },
+	EliteGuard = { "EliteGuard" },
+	EliteBodyguard = { "EliteGuard" },
+	BossBodyguard = { "BossBodyguard" },
+	BossBodyguardPass = { "BossBodyguard" },
+	GRD = { "BossBodyguard", "TacticalGuard" },
+	CrimsonAssassin = { "ApexAssassin" },
+
+	-- Syndicate Mercenary Squads & Bosses
+	SamuraiMafiaContract = { "SamuraiMafia" },
+	SMR = { "SamuraiMafia" },
+	NinjaMafiaContract = { "NinjaMafia" },
+	NJA = { "NinjaMafia" },
+	HST = { "TheCrimsonDon", "ApexWarlord" },
+	BNT = { "ApexWarlord", "TheCrimsonDon" },
+}
+
+local function cloneRealNPCTemplate(charKey: string): Model?
+	local candidates = NPC_TEMPLATE_MAP[charKey] or { charKey }
+	local tpl = MafiaVisualBuilder.FindNPCTemplate(candidates)
+	if not tpl then
+		return nil
+	end
+
+	local clone = tpl:Clone()
+	clone.Name = "PreviewRealNPC_" .. charKey
+
+	-- Strip runtime scripts/sounds/overhead UI, while PRESERVING Humanoid, Shirt, Pants,
+	-- BodyColors, Accessories, Hair, FaceControls & MeshParts so WorldModel renders 1:1!
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BaseScript")
+			or d:IsA("ModuleScript")
+			or d:IsA("BillboardGui")
+			or d:IsA("SurfaceGui")
+			or d:IsA("ProximityPrompt")
+			or d:IsA("Sound")
+			or d:IsA("TouchTransmitter")
+			or d:IsA("Animator")
+		then
+			d:Destroy()
+		end
+	end
+
+	local hum = clone:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		local newHum = Instance.new("Humanoid")
+		newHum.Parent = clone
+		hum = newHum
+	end
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.AutoRotate = false
+		hum.PlatformStand = true
+	end
+
+	local hrp = clone:FindFirstChild("HumanoidRootPart")
+	local root: BasePart? = if hrp and hrp:IsA("BasePart")
+		then hrp
+		elseif clone.PrimaryPart then clone.PrimaryPart
+		else clone:FindFirstChild("UpperTorso") :: BasePart?
+	if root then
+		clone.PrimaryPart = root
+		if root.Name == "HumanoidRootPart" then
+			root.Transparency = 1
+		end
+	end
+
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.CastShadow = false
+			if d == root then
+				d.Anchored = true
+			else
+				d.Anchored = false
+			end
+		end
+	end
+
+	-- Normalize character facing cleanly toward -Z (camera front) at world origin
+	clone:PivotTo(CFrame.new(0, 0, 0))
+	clone:SetAttribute("IsCustomNPCTemplate", true)
+	return clone
+end
+
 local function buildHeroCharacterIcon(charKey: string): Model
+	local realNpc = cloneRealNPCTemplate(charKey)
+	if realNpc then
+		return realNpc
+	end
+
 	local m = Instance.new("Model")
 	m.Name = "HeroPortrait_" .. charKey
 
@@ -1184,10 +1352,13 @@ local function buildEmpireModel(code: string): (Model, "Character" | "Object" | 
 	local brick = Color3.fromRGB(118, 52, 42)
 	local cream = Color3.fromRGB(238, 234, 224)
 
-	if code == "CRW" or code == "WTR" or code == "RDR" or code == "GRD" or code == "SMR" or code == "NJA" then
-		return buildHeroCharacterIcon(code), "IconPortrait"
-	elseif code == "MTR" then
-		return buildMotorbikeModel(true, Color3.fromRGB(58, 152, 214)), "Object"
+	if code == "CRW" or code == "CREW" or code == "CHEF" or code == "CHM"
+		or code == "WTR" or code == "WAIT" or code == "WTM"
+		or code == "RDR" or code == "GRD" or code == "SMR" or code == "NJA"
+		or code == "MTR" or code == "COUR" or code == "RUN" or code == "CNV"
+		or code == "HST" or code == "BNT"
+	then
+		return buildHeroCharacterIcon(code), "Character"
 	elseif code == "BKE" then
 		return buildMotorbikeModel(false, oxblood), "Object"
 	elseif code == "SDN" then
@@ -1196,8 +1367,6 @@ local function buildEmpireModel(code: string): (Model, "Character" | "Object" | 
 		return buildCarModel("Van"), "Object"
 	elseif code == "CPE" then
 		return buildCarModel("Coupe"), "Object"
-	elseif code == "CNV" then
-		return buildCarModel("Truck"), "Object"
 	elseif code == "WTH" then
 		-- Noir Storm Cloud + Golden Lightning Bolt!
 		addPart(m, "CloudCore", Vector3.new(1.56, 0.88, 1.04), CFrame.new(0, 1.42, 0), Color3.fromRGB(68, 78, 96), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
@@ -1207,6 +1376,10 @@ local function buildEmpireModel(code: string): (Model, "Character" | "Object" | 
 		addPart(m, "BoltLower", Vector3.new(0.22, 0.72, 0.16), CFrame.new(-0.08, 0.36, -0.20) * CFrame.Angles(0, 0, math.rad(-24)), Color3.fromRGB(255, 214, 58), Enum.Material.Neon, nil)
 		return m, "Object"
 	elseif code == "HQ" then
+		local realHq = cloneRealRestaurantHQ()
+		if realHq then
+			return realHq, "Object"
+		end
 		-- Grand Multi-Tier Food Empire Restaurant + Twin Cedar-Roofed Front Wood Pavilions!
 		local cedar = Color3.fromRGB(142, 92, 48)
 		addPart(m, "EstatePlinth", Vector3.new(2.50, 0.22, 2.20), CFrame.new(0, 0.11, 0), darkStone, Enum.Material.Slate, nil)
@@ -1559,6 +1732,29 @@ local function buildEquipmentModel(itemId: string): Model
 	end
 end
 
+local function getVisibleModelBounds(model: Model): (Vector3, Vector3)
+	local minV = Vector3.new(math.huge, math.huge, math.huge)
+	local maxV = Vector3.new(-math.huge, -math.huge, -math.huge)
+	local found = false
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 0.98 and d.Name ~= "HumanoidRootPart" and d.Name ~= "PlotPivot" then
+			local p = d.Position
+			local half = d.Size * 0.5
+			local rx = math.abs(d.CFrame.XVector.X) * half.X + math.abs(d.CFrame.YVector.X) * half.Y + math.abs(d.CFrame.ZVector.X) * half.Z
+			local ry = math.abs(d.CFrame.XVector.Y) * half.X + math.abs(d.CFrame.YVector.Y) * half.Y + math.abs(d.CFrame.ZVector.Y) * half.Z
+			local rz = math.abs(d.CFrame.XVector.Z) * half.X + math.abs(d.CFrame.YVector.Z) * half.Y + math.abs(d.CFrame.ZVector.Z) * half.Z
+			minV = Vector3.new(math.min(minV.X, p.X - rx), math.min(minV.Y, p.Y - ry), math.min(minV.Z, p.Z - rz))
+			maxV = Vector3.new(math.max(maxV.X, p.X + rx), math.max(maxV.Y, p.Y + ry), math.max(maxV.Z, p.Z + rz))
+			found = true
+		end
+	end
+	if not found then
+		local cf, sz = model:GetBoundingBox()
+		return cf.Position, sz
+	end
+	return (minV + maxV) * 0.5, maxV - minV
+end
+
 local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMode: "Weapon" | "Character" | "Object" | "IconPortrait" | "IconObject" | "IconWeapon"): ()
 	-- Apply heroic diagonal presentation tilt for Weapons & Blades so long guns/katanas fill the tile diagonally!
 	if viewMode == "Weapon" or viewMode == "IconWeapon" then
@@ -1568,11 +1764,13 @@ local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMod
 		model:PivotTo(CFrame.new(cf0.Position) * CFrame.Angles(math.rad(tiltDeg), 0, 0) * CFrame.new(-cf0.Position) * model:GetPivot())
 	end
 
-	local cf, sz = model:GetBoundingBox()
-	local center = cf.Position
+	local center, sz = getVisibleModelBounds(model)
 	local maxDim = math.max(sz.X, sz.Y, sz.Z, 0.8)
+	local isRealNPC = (model:GetAttribute("IsCustomNPCTemplate") == true)
+	local isRealWh = (model:GetAttribute("IsRealWarehouse") == true)
+	local isRealBuildingPlusZ = (model:GetAttribute("IsRealBuildingFrontPlusZ") == true)
 
-	local fov = 34
+	local fov = if isRealNPC then 30 else 34
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = fov
 	cam.Parent = viewport
@@ -1580,10 +1778,33 @@ local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMod
 
 	local halfTan = math.tan(math.rad(fov * 0.5))
 
-	if viewMode == "Character" then
-		local focus = center + Vector3.new(0, sz.Y * 0.18, 0)
+	if isRealNPC then
+		-- Clean full-body 3/4 hero shot showing the EXACT Roblox R15 character (top of hat down to boots, zero crop!)
+		local focus = center + Vector3.new(0, sz.Y * 0.02, 0)
+		local fitDim = math.max(sz.X * 1.16, sz.Y * 1.14)
+		local dist = (fitDim * 0.56) / halfTan
+		local eye = focus + Vector3.new(dist * 0.28, dist * 0.08, -dist * 0.95)
+		cam.CFrame = CFrame.lookAt(eye, focus)
+	elseif isRealWh then
+		-- Crisp front 3/4 architectural view on +Z showing garage door, awning, crates, warm lanterns & shingle gable roof!
+		viewport.LightDirection = Vector3.new(-0.34, -0.48, -0.80)
+		local focus = center + Vector3.new(0, -sz.Y * 0.02, 0)
+		local fitDim = math.max(sz.X * 0.88, sz.Y * 1.12, sz.Z * 0.88)
+		local dist = (fitDim * 0.62) / halfTan
+		local eye = focus + Vector3.new(dist * 0.52, dist * 0.34, dist * 0.78)
+		cam.CFrame = CFrame.lookAt(eye, focus)
+	elseif isRealBuildingPlusZ then
+		-- Crisp front 3/4 architectural view on +Z showing the EXACT Restaurant HQ colonnade, front entrance & golden dome!
+		viewport.LightDirection = Vector3.new(-0.34, -0.48, -0.80)
+		local focus = center + Vector3.new(0, -sz.Y * 0.04, 0)
+		local fitDim = math.max(sz.X * 0.82, sz.Y * 1.10)
+		local dist = (fitDim * 0.60) / halfTan
+		local eye = focus + Vector3.new(dist * 0.42, dist * 0.28, dist * 0.86)
+		cam.CFrame = CFrame.lookAt(eye, focus)
+	elseif viewMode == "Character" then
+		local focus = center + Vector3.new(0, sz.Y * 0.14, 0)
 		local dist = (maxDim * 0.62) / halfTan
-		local eye = focus + Vector3.new(dist * 0.34, dist * 0.08, -dist * 0.94)
+		local eye = focus + Vector3.new(dist * 0.30, dist * 0.08, -dist * 0.95)
 		cam.CFrame = CFrame.lookAt(eye, focus)
 	elseif viewMode == "IconPortrait" then
 		local focus = center + Vector3.new(0, sz.Y * 0.06, 0)
@@ -1617,23 +1838,26 @@ local function setupViewportShell(parent: Instance, size: UDim2, pos: UDim2, bgC
 	vp.Name = "Preview3D"
 	vp.Position = pos
 	vp.Size = size
-	vp.BackgroundColor3 = bgColor or Color3.fromRGB(20, 24, 34)
+	vp.BackgroundColor3 = bgColor or Color3.fromRGB(11, 12, 16)
 	vp.BackgroundTransparency = 0
 	vp.BorderSizePixel = 0
-	vp.Ambient = Color3.fromRGB(246, 250, 255)
-	vp.LightColor = Color3.fromRGB(255, 252, 244)
-	vp.LightDirection = Vector3.new(-0.35, -0.58, 0.72)
+	vp.ZIndex = 4
+	vp.Ambient = Color3.fromRGB(214, 212, 208)
+	vp.LightColor = Color3.fromRGB(255, 248, 236)
+	vp.LightDirection = Vector3.new(-0.32, -0.46, 0.82)
 	vp.Parent = parent
 
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
-	c.Parent = vp
+	if borderColor then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 7)
+		c.Parent = vp
 
-	local st = Instance.new("UIStroke")
-	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	st.Color = borderColor or Color3.fromRGB(64, 74, 96)
-	st.Thickness = 1.4
-	st.Parent = vp
+		local st = Instance.new("UIStroke")
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		st.Color = borderColor
+		st.Thickness = 1.2
+		st.Parent = vp
+	end
 
 	return vp
 end
@@ -1656,9 +1880,9 @@ function ModelPreviewHelper.CreateCategoryIcon(
 	vp.BorderSizePixel = 0
 	vp.Active = false
 	vp.Selectable = false
-	vp.Ambient = Color3.fromRGB(248, 250, 255)
-	vp.LightColor = Color3.fromRGB(255, 252, 244)
-	vp.LightDirection = Vector3.new(-0.35, -0.65, 0.65)
+	vp.Ambient = Color3.fromRGB(220, 218, 214)
+	vp.LightColor = Color3.fromRGB(255, 248, 236)
+	vp.LightDirection = Vector3.new(-0.35, -0.55, 0.78)
 	if zIndex then
 		vp.ZIndex = zIndex
 	end
@@ -1674,58 +1898,6 @@ function ModelPreviewHelper.CreateCategoryIcon(
 	return vp
 end
 
--- Renders a crisp, glossy AAA illustrated sprite icon from Roblox Cloud Atlases when available!
-local function createIllustratedIconShell(
-	parent: Instance,
-	spec: ItemIconAssets.IconSpriteSpec,
-	size: UDim2,
-	pos: UDim2,
-	bgColor: Color3?,
-	borderColor: Color3?
-): Frame
-	local shell = Instance.new("Frame")
-	shell.Name = "PreviewIcon2D"
-	shell.Position = pos
-	shell.Size = size
-	shell.BackgroundColor3 = bgColor or Color3.fromRGB(20, 26, 40)
-	shell.BackgroundTransparency = 0
-	shell.BorderSizePixel = 0
-	shell.Active = false
-	shell.Selectable = false
-	shell.Parent = parent
-
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 9)
-	c.Parent = shell
-
-	local st = Instance.new("UIStroke")
-	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	st.Color = borderColor or Color3.fromRGB(64, 74, 96)
-	st.Thickness = 1.5
-	st.Parent = shell
-
-	local img = Instance.new("ImageLabel")
-	img.Name = "ArtworkImage"
-	img.AnchorPoint = Vector2.new(0.5, 0.5)
-	img.Position = UDim2.fromScale(0.5, 0.5)
-	img.Size = UDim2.fromScale(0.94, 0.94)
-	img.BackgroundTransparency = 1
-	img.BorderSizePixel = 0
-	img.Image = spec.AssetId
-	img.ImageRectOffset = spec.RectOffset
-	img.ImageRectSize = spec.RectSize
-	img.ScaleType = Enum.ScaleType.Fit
-	img.ResampleMode = Enum.ResamplerMode.Default
-	if spec.Tint then
-		img.ImageColor3 = spec.Tint
-	end
-	img.Active = false
-	img.Selectable = false
-	img.Parent = shell
-
-	return shell
-end
-
 function ModelPreviewHelper.CreatePreview(
 	parent: Instance,
 	kind: "Weapon" | "Ammo" | "Bodyguard" | "Guard" | "Equipment" | "Premium" | "Dish" | "Warehouse" | "Empire" | "CategoryIcon",
@@ -1735,12 +1907,7 @@ function ModelPreviewHelper.CreatePreview(
 	bgColor: Color3?,
 	borderColor: Color3?
 ): GuiObject
-	-- Prioritize crisp AAA illustrated sprite icons (zero blocky primitives, zero ViewportFrame aliasing!)
-	local spriteSpec = ItemIconAssets.GetIcon(kind, itemId)
-	if spriteSpec then
-		return createIllustratedIconShell(parent, spriteSpec, size, pos, bgColor, borderColor)
-	end
-
+	-- Always render real 3D Roblox ViewportFrame models matching the ACTUAL in-game characters & items (ZERO AI-slop 2D PNGs!)
 	local vp = setupViewportShell(parent, size, pos, bgColor, borderColor)
 	local model: Model
 	local viewMode: "Weapon" | "Character" | "Object" | "IconPortrait" | "IconObject" | "IconWeapon" = "Object"
@@ -1760,7 +1927,7 @@ function ModelPreviewHelper.CreatePreview(
 		viewMode = "Object"
 	elseif kind == "Bodyguard" or kind == "Guard" then
 		model = buildHeroCharacterIcon(itemId)
-		viewMode = "IconPortrait"
+		viewMode = "Character"
 	elseif kind == "Dish" then
 		model = buildDishModel(itemId)
 		viewMode = "Object"
@@ -1770,12 +1937,9 @@ function ModelPreviewHelper.CreatePreview(
 	elseif kind == "Empire" then
 		model, viewMode = buildEmpireModel(itemId)
 	elseif kind == "Premium" then
-		if itemId == "DeliveryMotorbike" then
-			model = buildMotorbikeModel(false, Color3.fromRGB(48, 168, 186))
-			viewMode = "Object"
-		elseif itemId == "RaiderChefSquad" or itemId == "MasterProChef" or itemId == "VIPEmpireStaff" or itemId == "SamuraiMafiaContract" or itemId == "NinjaMafiaContract" or itemId == "BossBodyguardPass" then
+		if itemId == "RaiderChefSquad" or itemId == "MasterProChef" or itemId == "VIPEmpireStaff" or itemId == "SamuraiMafiaContract" or itemId == "NinjaMafiaContract" or itemId == "BossBodyguardPass" then
 			model = buildHeroCharacterIcon(itemId)
-			viewMode = "IconPortrait"
+			viewMode = "Character"
 		elseif itemId == "GoldenEmperorPistolPass" then
 			model = buildWeaponModel("GoldenEmperorPistol")
 			viewMode = "Weapon"
@@ -1800,7 +1964,7 @@ function ModelPreviewHelper.CreatePreview(
 		end
 	end
 
-	-- Wrap custom Roblox NPC templates in a WorldModel so Shirts, Pants, BodyColors & Layered Clothing render cleanly!
+	-- Wrap real Roblox NPC templates in a WorldModel so Shirts, Pants, BodyColors, Hair & Accessories render 1:1!
 	if model:GetAttribute("IsCustomNPCTemplate") == true then
 		local wm = Instance.new("WorldModel")
 		wm.Name = "PreviewWorld"
@@ -1810,6 +1974,14 @@ function ModelPreviewHelper.CreatePreview(
 		model.Parent = vp
 	end
 	frameCameraToModel(vp, model, viewMode)
+	-- Force immediate 1st-frame ViewportFrame render inside scrolling/clipped containers
+	task.defer(function()
+		if vp.Parent and vp.CurrentCamera then
+			local cam = vp.CurrentCamera
+			vp.CurrentCamera = nil
+			vp.CurrentCamera = cam
+		end
+	end)
 	return vp
 end
 

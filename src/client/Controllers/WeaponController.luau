@@ -1699,14 +1699,18 @@ local function updateAmmoHUD(tool: Tool?, wid: string?): ()
 	end
 
 	ammoCard.Visible = true
-	local topInset = GuiService:GetGuiInset().Y
 	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
-	local hudScale = if pg and typeof(pg:GetAttribute("FoodEmpireHUDScale")) == "number" then (pg:GetAttribute("FoodEmpireHUDScale") :: number) else 1
-	local baseY = topInset + math.floor(156 * hudScale)
+	local mmH = if pg and typeof(pg:GetAttribute("FoodEmpireMinimapHeight")) == "number" then (pg:GetAttribute("FoodEmpireMinimapHeight") :: number) else 224
+	local mmBot = if pg and typeof(pg:GetAttribute("FoodEmpireMinimapBottomOffset")) == "number" then (pg:GetAttribute("FoodEmpireMinimapBottomOffset") :: number) else 14
+	local mmRight = if pg and typeof(pg:GetAttribute("FoodEmpireMinimapRightOffset")) == "number" then (pg:GetAttribute("FoodEmpireMinimapRightOffset") :: number) else 14
 	local isSniperEquipped = isScopeRifle(wid)
-	ammoCard.Position = UDim2.new(1, -14, 0, baseY + (if isSniperEquipped then 32 else 0))
+	-- Dock cleanly directly ABOVE the bottom-right Tactical Map so it NEVER overlaps Urban Turf Control or Waiting Guests!
+	local cardBottomOffset = mmBot + mmH + 10
+	ammoCard.AnchorPoint = Vector2.new(1, 1)
+	ammoCard.Position = UDim2.new(1, -mmRight, 1, -cardBottomOffset)
 	if scopeTriggerBtn then
-		scopeTriggerBtn.Position = UDim2.new(1, -14, 0, baseY)
+		scopeTriggerBtn.AnchorPoint = Vector2.new(1, 1)
+		scopeTriggerBtn.Position = UDim2.new(1, -mmRight, 1, -(cardBottomOffset + 88))
 		scopeTriggerBtn.Visible = isSniperEquipped
 	end
 	local profile = getProfile(wid)
@@ -3611,6 +3615,35 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			hitmarkerFrame.Visible = false
 		end
 		updateDamageIndicators(dt)
+
+		-- Animate nearby Physical Combat Loot Drops (golden spin, gentle bob & magnetic pull toward player!)
+		do
+			local nowT = os.clock()
+			local lpChar = Players.LocalPlayer.Character
+			local lpRoot = if lpChar then lpChar:FindFirstChild("HumanoidRootPart") else nil
+			local lpPos = if lpRoot and lpRoot:IsA("BasePart") then lpRoot.Position else nil
+			for _, drop in ipairs(CollectionService:GetTagged("CombatLootDrop")) do
+				if drop:IsA("BasePart") and drop.Parent then
+					local baseY = tonumber(drop:GetAttribute("BaseY")) or drop.Position.Y
+					local spawnAt = tonumber(drop:GetAttribute("SpawnAt")) or 0
+					local curPos = drop.Position
+					if lpPos then
+						local toPlayer = lpPos - curPos
+						local dist = toPlayer.Magnitude
+						if dist <= 15.5 and dist > 0.6 then
+							local pull = math.min(dist, dt * 32)
+							curPos = curPos + (toPlayer / dist) * pull
+							drop.CFrame = CFrame.new(curPos) * CFrame.Angles(0, (nowT - spawnAt) * 4.2, 0)
+							continue
+						elseif dist > 110 then
+							continue
+						end
+					end
+					local bobY = baseY + math.sin((nowT - spawnAt) * 3.4) * 0.28
+					drop.CFrame = CFrame.new(curPos.X, bobY, curPos.Z) * CFrame.Angles(0, (nowT - spawnAt) * 2.1, 0)
+				end
+			end
+		end
 
 		for _, m in ipairs(CollectionService:GetTagged("MafiaUnit")) do
 			if m:IsA("Model") then ensureEnemyOverheadHPText(m) end

@@ -7,6 +7,7 @@ local BaseService = require("./BaseService")
 local PlayerDataService = require("./PlayerDataService")
 local BlackMarketService = require("./BlackMarketService")
 local SyndicateContractService = require("./SyndicateContractService")
+local LootDropService = require("./LootDropService")
 local SyndicateFamilyService = require("./SyndicateFamilyService")
 
 local CombatService = {}
@@ -193,6 +194,9 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 							unit:SetAttribute("LastHitDir", pushDir.Unit)
 						end
 						enemyHum:TakeDamage(ATTACK_DAMAGE)
+						if math.abs(enemyRoot.Position.X) <= 195 and math.abs(enemyRoot.Position.Z) <= 195 then
+							owner:SetAttribute("CentralParkProvokedUntil", os.clock() + 35)
+						end
 						spawnHitBurst(enemyRoot.Position)
 						BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
 						BlackMarketService.BroadcastSFX(if enemyHum.Health <= 0 then "EnemyDeathScream" else "EnemyHitScream", enemyRoot.Position)
@@ -204,6 +208,7 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 						if enemyHum.Health <= 0 then
 							PlayerDataService.AddRewards(owner, RIVAL_KILL_COINS, RIVAL_KILL_EXP, RIVAL_KILL_REP)
 							SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+							LootDropService.SpawnCombatLoot(enemyRoot.Position, false, owner, nil)
 						end
 					end
 				end
@@ -218,6 +223,9 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 				if enemyHum and enemyHum.Health > 0 and enemyRoot and enemyRoot:IsA("BasePart") then
 					if (enemyRoot.Position - root.Position).Magnitude <= ATTACK_RANGE + 1.5 then
 						enemyHum:TakeDamage(ATTACK_DAMAGE)
+						if math.abs(enemyRoot.Position.X) <= 195 and math.abs(enemyRoot.Position.Z) <= 195 then
+							owner:SetAttribute("CentralParkProvokedUntil", os.clock() + 35)
+						end
 						spawnHitBurst(enemyRoot.Position)
 						BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
 						BlackMarketService.BroadcastSFX(if enemyHum.Health <= 0 then "EnemyDeathScream" else "EnemyHitScream", enemyRoot.Position)
@@ -228,13 +236,14 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 						end
 
 						if enemyHum.Health <= 0 then
-							local isBoss = unit:GetAttribute("IsMafiaBoss") == true
+							local isBoss = unit:GetAttribute("IsMafiaBoss") == true or unit:GetAttribute("IsBoss") == true
 							if isBoss then
 								PlayerDataService.AddRewards(owner, BOSS_KILL_COINS, BOSS_KILL_EXP, BOSS_KILL_REP)
 							else
 								PlayerDataService.AddRewards(owner, MAFIA_KILL_COINS, MAFIA_KILL_EXP, MAFIA_KILL_REP)
 							end
 							SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+							LootDropService.SpawnCombatLoot(enemyRoot.Position, isBoss, owner, nil)
 						end
 					end
 				end
@@ -250,6 +259,9 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 				if enemyHum and enemyHum.Health > 0 and enemyRoot and enemyRoot:IsA("BasePart") then
 					if (enemyRoot.Position - root.Position).Magnitude <= ATTACK_RANGE + 1.0 then
 						enemyHum:TakeDamage(ATTACK_DAMAGE)
+						if math.abs(enemyRoot.Position.X) <= 195 and math.abs(enemyRoot.Position.Z) <= 195 then
+							owner:SetAttribute("CentralParkProvokedUntil", os.clock() + 35)
+						end
 						spawnHitBurst(enemyRoot.Position)
 						BlackMarketService.BroadcastSFX("MeleeHit", enemyRoot.Position)
 						BlackMarketService.BroadcastSFX(if enemyHum.Health <= 0 then "EnemyDeathScream" else "EnemyHitScream", enemyRoot.Position)

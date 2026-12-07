@@ -1342,7 +1342,7 @@ function HUDController.Init(
 	flashMainLbl = flashTop
 	flashBtn:SetAttribute("IsGadgetBtn", "Flash")
 
-	local dashBtn, dashTop = createTacticalTile(tacGrid, "GadgetDashBtn", "DASH", "[8]", C_OBS, C_BORDER, C_ASH, 3, onTriggerShadowDash)
+	local dashBtn, dashTop = createTacticalTile(tacGrid, "GadgetDashBtn", "SHADOW", "[8]", C_OBS, C_BORDER, C_ASH, 3, onTriggerShadowDash)
 	dashBtnRef = dashBtn
 	dashMainLbl = dashTop
 	dashBtn:SetAttribute("IsGadgetBtn", "Dash")
@@ -2134,6 +2134,8 @@ function HUDController.Update(state: { [string]: any }): ()
 		if col and baseAccentBar then
 			baseAccentBar.BackgroundColor3 = col
 		end
+	elseif baseBadge then
+		baseBadge.Text = "SELECT BASE"
 	end
 
 	local emperor = state.FoodEmperor
@@ -2573,7 +2575,7 @@ function HUDController.Update(state: { [string]: any }): ()
 		if st then st.Color = if c4Count > 0 then C_OXBLOOD else C_BORDER end
 	end
 	if dashBtnRef and dashMainLbl then
-		dashMainLbl.Text = "DASH"
+		dashMainLbl.Text = "SHADOW"
 		local keyLbl = dashBtnRef:FindFirstChild("KeyLabel")
 		if keyLbl and keyLbl:IsA("TextLabel") then
 			keyLbl.Text = if hasDash then "[8]" else "[LOCK]"

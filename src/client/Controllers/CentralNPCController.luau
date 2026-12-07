@@ -428,22 +428,16 @@ function CentralNPCController.Start(): ()
 		Vector3.new(-245, PLATFORM_Y, 22),
 	}
 
+	-- Cleaner, breathable Central Park promenade (8 outer promenade walkers + 8 Mid-Town Boulevard walkers = 16 total, leaving the Central Fountain & cross-paths spacious and uncluttered!)
 	local routeDefs: { { Waypoints: { Vector3 }, StartIdx: number } } = {
-		{ Waypoints = outerCW, StartIdx = 1 }, { Waypoints = outerCW, StartIdx = 2 },
-		{ Waypoints = outerCW, StartIdx = 4 }, { Waypoints = outerCW, StartIdx = 5 },
-		{ Waypoints = outerCW, StartIdx = 7 }, { Waypoints = outerCW, StartIdx = 8 },
-		{ Waypoints = outerCCW, StartIdx = 1 }, { Waypoints = outerCCW, StartIdx = 3 },
-		{ Waypoints = outerCCW, StartIdx = 4 }, { Waypoints = outerCCW, StartIdx = 6 },
+		{ Waypoints = outerCW, StartIdx = 1 }, { Waypoints = outerCW, StartIdx = 3 },
+		{ Waypoints = outerCW, StartIdx = 6 }, { Waypoints = outerCW, StartIdx = 8 },
+		{ Waypoints = outerCCW, StartIdx = 2 }, { Waypoints = outerCCW, StartIdx = 4 },
 		{ Waypoints = outerCCW, StartIdx = 7 }, { Waypoints = outerCCW, StartIdx = 9 },
-		{ Waypoints = fountainCW, StartIdx = 1 }, { Waypoints = fountainCW, StartIdx = 5 }, { Waypoints = fountainCW, StartIdx = 9 },
-		{ Waypoints = fountainCCW, StartIdx = 2 }, { Waypoints = fountainCCW, StartIdx = 6 }, { Waypoints = fountainCCW, StartIdx = 10 },
-		{ Waypoints = ewRoute, StartIdx = 1 }, { Waypoints = ewRoute, StartIdx = 3 },
-		{ Waypoints = ewRouteEast, StartIdx = 1 }, { Waypoints = ewRouteEast, StartIdx = 3 },
-		{ Waypoints = southRoute, StartIdx = 1 }, { Waypoints = southRoute, StartIdx = 3 },
-		{ Waypoints = midNorth, StartIdx = 1 }, { Waypoints = midNorth, StartIdx = 2 }, { Waypoints = midNorth, StartIdx = 4 },
-		{ Waypoints = midSouth, StartIdx = 1 }, { Waypoints = midSouth, StartIdx = 2 }, { Waypoints = midSouth, StartIdx = 4 },
-		{ Waypoints = midEast, StartIdx = 1 }, { Waypoints = midEast, StartIdx = 2 }, { Waypoints = midEast, StartIdx = 4 },
-		{ Waypoints = midWest, StartIdx = 1 }, { Waypoints = midWest, StartIdx = 2 }, { Waypoints = midWest, StartIdx = 4 },
+		{ Waypoints = midNorth, StartIdx = 1 }, { Waypoints = midNorth, StartIdx = 3 },
+		{ Waypoints = midSouth, StartIdx = 1 }, { Waypoints = midSouth, StartIdx = 3 },
+		{ Waypoints = midEast, StartIdx = 1 }, { Waypoints = midEast, StartIdx = 3 },
+		{ Waypoints = midWest, StartIdx = 1 }, { Waypoints = midWest, StartIdx = 3 },
 	}
 
 	local initNow = os.clock()

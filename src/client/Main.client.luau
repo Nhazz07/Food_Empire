@@ -14,6 +14,7 @@ local FeedbackController = require(controllersFolder:WaitForChild("FeedbackContr
 local WaypointController = require(controllersFolder:WaitForChild("WaypointController"))
 local AmbientEffectsController = require(controllersFolder:WaitForChild("AmbientEffectsController"))
 local CentralNPCController = require(controllersFolder:WaitForChild("CentralNPCController"))
+local BenchNPCController = require(controllersFolder:WaitForChild("BenchNPCController"))
 local UrbanNPCController = require(controllersFolder:WaitForChild("UrbanNPCController"))
 local AudioController = require(controllersFolder:WaitForChild("AudioController"))
 local MotorbikeController = require(controllersFolder:WaitForChild("MotorbikeController"))
@@ -50,6 +51,14 @@ local function applyState(state: { [string]: any }): ()
 	MinimapController.Update(state)
 	FeedbackController.OnStateUpdate(state)
 	WaypointController.Update(state)
+	if typeof(state.BaseSlot) ~= "string" or state.BaseSlot == "" then
+		EmpireMenuController.Close()
+		ScoreboardController.Close()
+		SyndicateFamilyController.Close()
+		SettingsController.Close()
+		RetentionController.Close()
+		WeaponController.ExitScope()
+	end
 	BaseSelectController.Update(state)
 	UrbanNPCController.Update(state)
 	SpinWheelController.Update(state)
@@ -173,6 +182,7 @@ end)
 WaypointController.Start()
 AmbientEffectsController.Start()
 CentralNPCController.Start()
+BenchNPCController.Start()
 UrbanNPCController.Start()
 MovementController.Init(hudGui)
 CombatViewmodelController.Init()
@@ -186,6 +196,9 @@ HotbarController.Init()
 
 -- Keyboard shortcuts (Tab = Scoreboard, O = Syndicate Family, C = Kitchen, B = Warehouses, U = Upgrades, H = Base, G = Guide Arrow, LeftShift = Sprint)
 UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if BaseSelectController.IsOpen() then
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
@@ -328,6 +341,36 @@ task.spawn(function()
 			if string.find(up, "PENTHOUSE") or string.find(up, "VAULT") or string.find(up, "CAPTURED") or string.find(up, "BULLION") then
 				FeedbackController.ShowRaidLootBanner("SYNDICATE OPERATION", msg, Color3.fromRGB(246, 200, 82))
 			end
+		end)
+	end
+end)
+
+task.spawn(function()
+	local dmgEv = remotes:WaitForChild("DamageIndicator", 10)
+	if dmgEv and dmgEv:IsA("RemoteEvent") then
+		dmgEv.OnClientEvent:Connect(function(attackerPos: any, _attackerName: any)
+			if typeof(attackerPos) == "Vector3" then
+				WeaponController.TriggerDamageIndicator(attackerPos)
+			end
+		end)
+	end
+end)
+
+task.spawn(function()
+	local lootEv = remotes:WaitForChild("LootPickup", 10)
+	if lootEv and lootEv:IsA("RemoteEvent") then
+		lootEv.OnClientEvent:Connect(function(kind: any, label: any, worldPos: any)
+			if kind == "Ammo" then
+				AudioController.PlayAmmoRestock()
+			elseif kind == "Armor" then
+				AudioController.PlayArmorEquip()
+			else
+				AudioController.PlayCoins()
+			end
+			if typeof(label) == "string" and label ~= "" then
+				HUDController.ShowToast("LOOT COLLECTED: " .. label, false)
+			end
+			local _ = worldPos
 		end)
 	end
 end)
