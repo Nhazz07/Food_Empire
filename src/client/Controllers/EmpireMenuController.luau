@@ -2383,6 +2383,70 @@ local function renderUpgrades(state: { [string]: any }): ()
 			end
 		)
 
+		-- Small Turf Guards (0/5 -> 5/5): permanently adds +1 Standard Guard to EVERY Mini Outpost (16) — upgradable anytime!
+		local smallTier = math.clamp(if turf then (tonumber(turf.SmallTurfGuardTier) or 0) else 0, 0, maxTurfGuards)
+		local effSmallTier = math.clamp(if turf then (tonumber(turf.EffectiveSmallTurfGuardTier) or smallTier) else smallTier, 0, maxTurfGuards)
+		local nextSmallCost = if turf and turf.NextSmallTurfGuardCost ~= nil
+			then tonumber(turf.NextSmallTurfGuardCost)
+			else TurfConfig.GetTurfSizeGuardCost(true, smallTier + 1)
+		local smallTeamTag = if effSmallTier > smallTier then string.format(" (TEAM +%d)", effSmallTier) else ""
+		local smallDesc = if nextSmallCost
+			then string.format(
+				"All 16 Mini Outposts deploy %d -> %d Standard Guards (1 base + %d extra). Upgradable anytime, with or without turf!",
+				1 + smallTier,
+				2 + smallTier,
+				smallTier + 1
+			)
+			else string.format(
+				"MAX TIER — Every Mini Outpost you own or capture deploys %d Standard Guards (1 base + %d permanent extra)!",
+				1 + maxTurfGuards,
+				maxTurfGuards
+			)
+		addUpgradeRow(
+			"DEF",
+			string.format("SMALL TURF GUARDS  |  +%d / %d EXTRA%s", smallTier, maxTurfGuards, smallTeamTag),
+			smallDesc,
+			if nextSmallCost then string.format("+1 GUARD %sG", formatCommaInt(nextSmallCost)) else string.format("MAX %d/%d", maxTurfGuards, maxTurfGuards),
+			if nextSmallCost then C_TEAL else C_DISABLED,
+			function()
+				if nextSmallCost and dispatchAction then
+					dispatchAction("UpgradeSmallTurfGuards", nil)
+				end
+			end
+		)
+
+		-- Big Turf Guards (0/5 -> 5/5): permanently adds +1 Standard Guard to EVERY Major Block (36) — upgradable anytime!
+		local bigTier = math.clamp(if turf then (tonumber(turf.BigTurfGuardTier) or 0) else 0, 0, maxTurfGuards)
+		local effBigTier = math.clamp(if turf then (tonumber(turf.EffectiveBigTurfGuardTier) or bigTier) else bigTier, 0, maxTurfGuards)
+		local nextBigCost = if turf and turf.NextBigTurfGuardCost ~= nil
+			then tonumber(turf.NextBigTurfGuardCost)
+			else TurfConfig.GetTurfSizeGuardCost(false, bigTier + 1)
+		local bigTeamTag = if effBigTier > bigTier then string.format(" (TEAM +%d)", effBigTier) else ""
+		local bigDesc = if nextBigCost
+			then string.format(
+				"All 36 Major Blocks deploy %d -> %d Standard Guards (2 base + %d extra). Upgradable anytime, with or without turf!",
+				2 + bigTier,
+				3 + bigTier,
+				bigTier + 1
+			)
+			else string.format(
+				"MAX TIER — Every Major Block you own or capture deploys %d Standard Guards (2 base + %d permanent extra)!",
+				2 + maxTurfGuards,
+				maxTurfGuards
+			)
+		addUpgradeRow(
+			"FAM",
+			string.format("BIG TURF GUARDS  |  +%d / %d EXTRA%s", bigTier, maxTurfGuards, bigTeamTag),
+			bigDesc,
+			if nextBigCost then string.format("+1 GUARD %sG", formatCommaInt(nextBigCost)) else string.format("MAX %d/%d", maxTurfGuards, maxTurfGuards),
+			if nextBigCost then C_BRASS else C_DISABLED,
+			function()
+				if nextBigCost and dispatchAction then
+					dispatchAction("UpgradeBigTurfGuards", nil)
+				end
+			end
+		)
+
 		local raiderCount = state.RaiderCount or 0
 		local maxRaiders = state.MaxRaiders or 2
 		local nextRaider = state.NextRaiderCost
@@ -2413,9 +2477,9 @@ local function renderUpgrades(state: { [string]: any }): ()
 			local uaA = if a.UnderAttack == true then 1 else 0
 			local uaB = if b.UnderAttack == true then 1 else 0
 			if uaA ~= uaB then return uaA > uaB end
-			local gA = tonumber(a.HiredGuards) or 0
-			local gB = tonumber(b.HiredGuards) or 0
-			if gA ~= gB then return gA < gB end
+			local miniA = if a.IsMiniOutpost == true then 1 else 0
+			local miniB = if b.IsMiniOutpost == true then 1 else 0
+			if miniA ~= miniB then return miniA < miniB end
 			return tostring(a.DisplayName or "") < tostring(b.DisplayName or "")
 		end)
 
@@ -2423,7 +2487,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 			addUpgradeRow(
 				"TUR",
 				"NO CONTROLLED TURF BLOCKS YET  |  CAPTURE FOR 10-70 STOCK!",
-				"Capture any of the 52 Mafia city blocks to earn passive Gold + 10-70 random storage every 20s and permanently unlock up to 5 extra Turf Guards per block.",
+				"Capture any of the 52 Mafia city blocks to earn passive Gold + 10-70 random storage every 20s. Your Small & Big Turf Guard upgrades deploy automatically on capture!",
 				"GPS NEAREST TURF",
 				C_BRASS,
 				function()
@@ -2458,20 +2522,20 @@ local function renderUpgrades(state: { [string]: any }): ()
 				local alive = tonumber(blk.DefendersAlive) or 0
 				local incG = tonumber(blk.IncomeGold) or 25
 				local isMini = blk.IsMiniOutpost == true
+				local baseFree = if isMini then 1 else 2
+				local maxExpected = baseFree + hired
 				local raidEsc = tonumber(blk.RaidEscalation) or 0
 				local underAtk = blk.UnderAttack == true
 				local blkPos = Vector3.new(tonumber(blk.PlazaX) or 0, 4, tonumber(blk.PlazaZ) or 0)
-				local nextHireCost = tonumber(blk.NextGuardHireCost) or TurfConfig.GetBlockGuardHireCost(isMini, hired + 1)
-				local canAddGuard = (hired < maxTurfGuards) and (nextHireCost ~= nil)
 
 				local rowCard = makeCard(scrollFrame :: ScrollingFrame, 72, if underAtk then C_OXBLOOD elseif hired >= maxTurfGuards then C_OWNED else C_GOLD_LO)
-				local zoneTag = if isMini then "MINI" else "MAJOR"
+				local zoneTag = if isMini then "SMALL" else "BIG"
 				local titleStr = if underAtk
 					then string.format("%s [%s]  •  UNDER ATTACK!", string.upper(blkName), zoneTag)
 					else string.format("%s [%s]  •  +%dG & 10-70 STOCK / 20s", string.upper(blkName), zoneTag, incG)
 				local tLbl = Instance.new("TextLabel")
 				tLbl.Position = UDim2.fromOffset(14, 10)
-				tLbl.Size = UDim2.new(1, -248, 0, 20)
+				tLbl.Size = UDim2.new(1, -110, 0, 20)
 				tLbl.BackgroundTransparency = 1
 				tLbl.Font = Enum.Font.GothamBlack
 				tLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -2481,18 +2545,19 @@ local function renderUpgrades(state: { [string]: any }): ()
 				tLbl.TextColor3 = if underAtk then Color3.fromRGB(255, 118, 124) else C_TEXT_PRIMARY
 				tLbl.Parent = rowCard
 
+				local bonusTag = if hired > 0 then string.format(" (+%d %s UPGRADE)", hired, zoneTag) else ""
 				local raidTag = if raidEsc > 0 then string.format("  •  RAID +%d/%d", raidEsc, maxRaidEsc) else ""
 				local subLbl = Instance.new("TextLabel")
 				subLbl.Position = UDim2.fromOffset(14, 34)
-				subLbl.Size = UDim2.new(1, -248, 0, 26)
+				subLbl.Size = UDim2.new(1, -110, 0, 26)
 				subLbl.BackgroundTransparency = 1
 				subLbl.Font = Enum.Font.GothamBold
 				subLbl.TextXAlignment = Enum.TextXAlignment.Left
 				subLbl.Text = string.format(
-					"PERM GUARDS: %d / %d  •  %d ALIVE%s",
-					hired,
-					maxTurfGuards,
+					"GUARDS: %d / %d ALIVE%s%s",
 					alive,
+					maxExpected,
+					bonusTag,
 					raidTag
 				)
 				subLbl.TextSize = 10.5
@@ -2500,19 +2565,9 @@ local function renderUpgrades(state: { [string]: any }): ()
 				subLbl.Parent = rowCard
 
 				-- GPS Button
-				makeBtn(rowCard, "GPS", C_STEEL, UDim2.new(1, -228, 0.5, -16), UDim2.fromOffset(60, 32), function()
+				makeBtn(rowCard, "GPS", C_STEEL, UDim2.new(1, -92, 0.5, -16), UDim2.fromOffset(78, 32), function()
 					WaypointController.SetCustomWaypoint(blkPos, blkName .. " (Your Turf)")
 					EmpireMenuController.Close()
-				end)
-
-				-- Permanent Per-Block Guard Upgrade (0/5 -> 5/5)
-				local gBtnTxt = if canAddGuard and nextHireCost
-					then string.format("+1 GUARD (%sG)", formatCommaInt(nextHireCost))
-					else string.format("MAX %d/%d", maxTurfGuards, maxTurfGuards)
-				makeBtn(rowCard, gBtnTxt, if canAddGuard then C_TEAL else C_DISABLED, UDim2.new(1, -160, 0.5, -16), UDim2.fromOffset(146, 32), function()
-					if canAddGuard and dispatchAction then
-						dispatchAction("HireTurfGuards", blkId)
-					end
 				end)
 			end
 		end
@@ -5711,11 +5766,13 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 		local turfInfo = if typeof(state.Turf) == "table" then state.Turf else {}
 		local turfBlocks = if typeof(turfInfo.Blocks) == "table" then turfInfo.Blocks else {}
 		local turfHiredSum = 0
+		local turfAliveSum = 0
 		local turfAtkSum = 0
 		local turfRaidEscSum = 0
 		for _, blk in pairs(turfBlocks) do
 			if typeof(blk) == "table" then
 				turfHiredSum += tonumber(blk.HiredGuards) or 0
+				turfAliveSum += tonumber(blk.DefendersAlive) or 0
 				turfRaidEscSum += tonumber(blk.RaidEscalation) or 0
 				if blk.UnderAttack == true then
 					turfAtkSum += 1
@@ -5724,7 +5781,7 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 		end
 		local hcSig = table.concat(hcParts, ";")
 		return string.format(
-			"%s|U:%s|%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d|%d|%d|%d|%s|%s|%d:%d:%d:%d:%d:%d",
+			"%s|U:%s|%s|%s|%s|%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s|%d|%s|%d|%d|%d|%d|%s|%s|%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",
 			base,
 			currentEmpireSubTab,
 			currentSecuritySubView,
@@ -5751,8 +5808,13 @@ local function computeTabSignature(tab: MenuTab, state: { [string]: any }): stri
 			tostring(state.DriftSmokeColor or "Classic"),
 			tonumber(turfInfo.TurfGuardLevel) or 1,
 			tonumber(turfInfo.EffectiveTurfGuardLevel) or 1,
+			tonumber(turfInfo.SmallTurfGuardTier) or 0,
+			tonumber(turfInfo.EffectiveSmallTurfGuardTier) or 0,
+			tonumber(turfInfo.BigTurfGuardTier) or 0,
+			tonumber(turfInfo.EffectiveBigTurfGuardTier) or 0,
 			tonumber(turfInfo.OwnedCount) or 0,
 			turfHiredSum,
+			turfAliveSum,
 			turfAtkSum,
 			turfRaidEscSum
 		)

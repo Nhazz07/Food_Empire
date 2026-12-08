@@ -53,6 +53,8 @@ export type PlayerProfile = {
 	ChefTier: number,
 	WaiterTier: number,
 	TurfGuardLevel: number,
+	SmallTurfGuardTier: number,
+	BigTurfGuardTier: number,
 	TurfBlockGuards: { [string]: number },
 	EngineStage: number,
 	UnderglowColor: string,
@@ -189,6 +191,8 @@ local function createDefaultProfile(): PlayerProfile
 		ChefTier = 1,
 		WaiterTier = 1,
 		TurfGuardLevel = 1,
+		SmallTurfGuardTier = 0,
+		BigTurfGuardTier = 0,
 		TurfBlockGuards = {},
 		EngineStage = 1,
 		UnderglowColor = "None",
@@ -829,6 +833,28 @@ function PlayerDataService.SetTurfGuardLevel(player: Player, level: number): ()
 	notifyChanged(player)
 end
 
+function PlayerDataService.GetSmallTurfGuardTier(player: Player): number
+	local profile = PlayerDataService.GetProfile(player)
+	return math.clamp(math.floor(tonumber(profile.SmallTurfGuardTier) or 0), 0, 5)
+end
+
+function PlayerDataService.SetSmallTurfGuardTier(player: Player, tier: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.SmallTurfGuardTier = math.clamp(math.floor(tier), 0, 5)
+	notifyChanged(player)
+end
+
+function PlayerDataService.GetBigTurfGuardTier(player: Player): number
+	local profile = PlayerDataService.GetProfile(player)
+	return math.clamp(math.floor(tonumber(profile.BigTurfGuardTier) or 0), 0, 5)
+end
+
+function PlayerDataService.SetBigTurfGuardTier(player: Player, tier: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.BigTurfGuardTier = math.clamp(math.floor(tier), 0, 5)
+	notifyChanged(player)
+end
+
 function PlayerDataService.GetTurfBlockGuardCount(player: Player, blockId: string): number
 	local profile = PlayerDataService.GetProfile(player)
 	local map = profile.TurfBlockGuards
@@ -1078,12 +1104,25 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.ChefTier) == "number" then profile.ChefTier = math.clamp(math.floor(saved.ChefTier), 1, 5) end
 			if typeof(saved.WaiterTier) == "number" then profile.WaiterTier = math.clamp(math.floor(saved.WaiterTier), 1, 5) end
 			if typeof(saved.TurfGuardLevel) == "number" then profile.TurfGuardLevel = math.clamp(math.floor(saved.TurfGuardLevel), 1, 5) end
+			local hasSavedSmallTier = typeof(saved.SmallTurfGuardTier) == "number"
+			local hasSavedBigTier = typeof(saved.BigTurfGuardTier) == "number"
+			if hasSavedSmallTier then profile.SmallTurfGuardTier = math.clamp(math.floor(saved.SmallTurfGuardTier), 0, 5) end
+			if hasSavedBigTier then profile.BigTurfGuardTier = math.clamp(math.floor(saved.BigTurfGuardTier), 0, 5) end
 			if typeof(saved.TurfBlockGuards) == "table" then
 				for bid, cnt in pairs(saved.TurfBlockGuards) do
 					if typeof(bid) == "string" and typeof(cnt) == "number" then
 						local clamped = math.clamp(math.floor(cnt), 0, 5)
 						if clamped > 0 then
 							profile.TurfBlockGuards[bid] = clamped
+							if not hasSavedSmallTier and string.find(bid, "_Outpost_", 1, true) then
+								if clamped > profile.SmallTurfGuardTier then
+									profile.SmallTurfGuardTier = clamped
+								end
+							elseif not hasSavedBigTier and not string.find(bid, "_Outpost_", 1, true) then
+								if clamped > profile.BigTurfGuardTier then
+									profile.BigTurfGuardTier = clamped
+								end
+							end
 						end
 					end
 				end
@@ -1182,6 +1221,8 @@ local function savePlayer(player: Player): ()
 		ChefTier = profile.ChefTier,
 		WaiterTier = profile.WaiterTier,
 		TurfGuardLevel = profile.TurfGuardLevel,
+		SmallTurfGuardTier = profile.SmallTurfGuardTier,
+		BigTurfGuardTier = profile.BigTurfGuardTier,
 		TurfBlockGuards = profile.TurfBlockGuards,
 		EngineStage = profile.EngineStage,
 		UnderglowColor = profile.UnderglowColor,

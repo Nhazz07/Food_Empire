@@ -76,13 +76,19 @@ TurfConfig.NeutralColor = Color3.fromRGB(156, 166, 184)
 
 TurfConfig.MAX_GUARD_LEVEL = 5
 TurfConfig.MAX_BLOCK_GUARD_UPGRADES = 5
-TurfConfig.BLOCK_GUARD_COSTS_MINI = { [1] = 200, [2] = 350, [3] = 550, [4] = 800, [5] = 1150 }
-TurfConfig.BLOCK_GUARD_COSTS_MAJOR = { [1] = 350, [2] = 600, [3] = 950, [4] = 1400, [5] = 2000 }
+TurfConfig.SMALL_TURF_GUARD_COSTS = { [1] = 1000, [2] = 2500, [3] = 5000, [4] = 9000, [5] = 14000 }
+TurfConfig.BIG_TURF_GUARD_COSTS = { [1] = 1800, [2] = 4000, [3] = 8000, [4] = 14000, [5] = 22000 }
+TurfConfig.BLOCK_GUARD_COSTS_MINI = TurfConfig.SMALL_TURF_GUARD_COSTS
+TurfConfig.BLOCK_GUARD_COSTS_MAJOR = TurfConfig.BIG_TURF_GUARD_COSTS
 TurfConfig.MAX_RAID_ESCALATION = 3
 
-function TurfConfig.GetBlockGuardHireCost(isMiniOutpost: boolean, nextTier: number): number?
-	local costs = if isMiniOutpost then TurfConfig.BLOCK_GUARD_COSTS_MINI else TurfConfig.BLOCK_GUARD_COSTS_MAJOR
+function TurfConfig.GetTurfSizeGuardCost(isSmallTurf: boolean, nextTier: number): number?
+	local costs = if isSmallTurf then TurfConfig.SMALL_TURF_GUARD_COSTS else TurfConfig.BIG_TURF_GUARD_COSTS
 	return costs[nextTier]
+end
+
+function TurfConfig.GetBlockGuardHireCost(isMiniOutpost: boolean, nextTier: number): number?
+	return TurfConfig.GetTurfSizeGuardCost(isMiniOutpost, nextTier)
 end
 
 TurfConfig.GuardUpgrades = {

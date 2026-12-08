@@ -2,7 +2,11 @@
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local WeaponModelBuilder = require(
+	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("WeaponModelBuilder")
+)
 local BaseService = require("./BaseService")
 local PlayerDataService = require("./PlayerDataService")
 local BlackMarketService = require("./BlackMarketService")
@@ -86,76 +90,8 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 	tool.ToolTip = "Swing to fight Rival Chefs & rival players over territories!"
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
-	tool.Grip = CFrame.new(0, -1.2, 0) * CFrame.Angles(math.rad(-15), 0, 0)
-
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.28, 2.5, 0.28)
-	handle.Color = Color3.fromRGB(112, 70, 42)
-	handle.Material = Enum.Material.Wood
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
-
-	local bolster = Instance.new("Part")
-	bolster.Name = "BrassBolster"
-	bolster.Size = Vector3.new(0.36, 0.26, 0.36)
-	bolster.CFrame = handle.CFrame * CFrame.new(0, 1.28, 0)
-	bolster.Color = Color3.fromRGB(224, 178, 66)
-	bolster.Material = Enum.Material.Metal
-	bolster.CanCollide = false
-	bolster.Massless = true
-	bolster.Parent = tool
-	local wBolster = Instance.new("WeldConstraint")
-	wBolster.Part0 = handle
-	wBolster.Part1 = bolster
-	wBolster.Parent = bolster
-
-	local neck = Instance.new("Part")
-	neck.Name = "SpatulaNeck"
-	neck.Size = Vector3.new(0.20, 0.72, 0.10)
-	neck.CFrame = handle.CFrame * CFrame.new(0, 1.66, 0.04) * CFrame.Angles(math.rad(-10), 0, 0)
-	neck.Color = Color3.fromRGB(238, 192, 68)
-	neck.Material = Enum.Material.Metal
-	neck.CanCollide = false
-	neck.Massless = true
-	neck.Parent = tool
-	local wNeck = Instance.new("WeldConstraint")
-	wNeck.Part0 = handle
-	wNeck.Part1 = neck
-	wNeck.Parent = neck
-
-	local blade = Instance.new("Part")
-	blade.Name = "SpatulaBlade"
-	blade.Size = Vector3.new(1.06, 1.24, 0.12)
-	blade.CFrame = handle.CFrame * CFrame.new(0, 2.42, 0.10)
-	blade.Color = Color3.fromRGB(246, 198, 62)
-	blade.Material = Enum.Material.Metal
-	blade.CanCollide = false
-	blade.Massless = true
-	blade.Parent = tool
-
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = blade
-	weld.Parent = blade
-
-	-- Crisp dark grill cutouts across the golden spatula head
-	for _, slotX in ipairs({ -0.26, 0, 0.26 }) do
-		local slot = Instance.new("Part")
-		slot.Name = "SpatulaSlot"
-		slot.Size = Vector3.new(0.11, 0.78, 0.14)
-		slot.CFrame = blade.CFrame * CFrame.new(slotX, 0.02, 0)
-		slot.Color = Color3.fromRGB(28, 24, 20)
-		slot.Material = Enum.Material.SmoothPlastic
-		slot.CanCollide = false
-		slot.Massless = true
-		slot.Parent = tool
-		local ws = Instance.new("WeldConstraint")
-		ws.Part0 = blade
-		ws.Part1 = slot
-		ws.Parent = slot
-	end
+	WeaponModelBuilder.PopulateTool(tool, "GoldenSpatula")
+	local blade = tool:FindFirstChild("SpatulaBlade")
 
 	tool.Activated:Connect(function()
 		local now = os.clock()
@@ -174,10 +110,12 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 			return
 		end
 
-		blade.Material = Enum.Material.Neon
+		if blade and blade:IsA("BasePart") then
+			blade.Material = Enum.Material.Neon
+		end
 		BlackMarketService.BroadcastSFX("MeleeSwing", root.Position)
 		task.delay(0.14, function()
-			if blade.Parent then
+			if blade and blade:IsA("BasePart") and blade.Parent then
 				blade.Material = Enum.Material.Metal
 			end
 		end)

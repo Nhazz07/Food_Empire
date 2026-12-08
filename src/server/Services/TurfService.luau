@@ -178,18 +178,49 @@ local function getFactionGuardLevel(factionId: string): number
 	return best
 end
 
-local function getFactionBlockGuardQuota(factionId: string, blockId: string): number
+local function getPlayerSmallTurfGuardTier(player: Player): number
+	return math.clamp(PlayerDataService.GetSmallTurfGuardTier(player), 0, MAX_BLOCK_GUARD_UPGRADES)
+end
+
+local function getPlayerBigTurfGuardTier(player: Player): number
+	return math.clamp(PlayerDataService.GetBigTurfGuardTier(player), 0, MAX_BLOCK_GUARD_UPGRADES)
+end
+
+local function getFactionSmallTurfGuardTier(factionId: string): number
 	if TurfConfig.IsMafiaFaction(factionId) then
 		return 0
 	end
 	local best = 0
 	for _, p in ipairs(getPlayersFromFaction(factionId)) do
-		local cnt = math.clamp(PlayerDataService.GetTurfBlockGuardCount(p, blockId), 0, MAX_BLOCK_GUARD_UPGRADES)
-		if cnt > best then
-			best = cnt
+		local tier = getPlayerSmallTurfGuardTier(p)
+		if tier > best then
+			best = tier
 		end
 	end
 	return best
+end
+
+local function getFactionBigTurfGuardTier(factionId: string): number
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return 0
+	end
+	local best = 0
+	for _, p in ipairs(getPlayersFromFaction(factionId)) do
+		local tier = getPlayerBigTurfGuardTier(p)
+		if tier > best then
+			best = tier
+		end
+	end
+	return best
+end
+
+local function getFactionBlockGuardQuota(factionId: string, blockId: string): number
+	if TurfConfig.IsMafiaFaction(factionId) then
+		return 0
+	end
+	local st = blockStates[blockId]
+	local isMini = if st then (st.Spec.IsMiniOutpost == true) else false
+	return if isMini then getFactionSmallTurfGuardTier(factionId) else getFactionBigTurfGuardTier(factionId)
 end
 
 local function formatPlayerGuardTitle(factionId: string, isBoss: boolean, guardLevel: number): string
@@ -1138,10 +1169,11 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 			if firstStockSummary == "" then
 				firstStockSummary = stockSummary
 			end
+			local sizeLabel = if st.Spec.IsMiniOutpost == true then "Small Turf" else "Big Turf"
 			local guardHint = if st.HiredGuardQuota >= MAX_BLOCK_GUARD_UPGRADES
-				then string.format("MAX %d/%d Permanent Guards Deployed!", st.HiredGuardQuota, MAX_BLOCK_GUARD_UPGRADES)
-				elseif st.HiredGuardQuota > 0 then string.format("%d/%d Permanent Guards Restored • Upgrade more in Empire [U]!", st.HiredGuardQuota, MAX_BLOCK_GUARD_UPGRADES)
-				else string.format("Unlock up to %d Permanent Turf Guards in Empire [U] -> Syndicate Ops!", MAX_BLOCK_GUARD_UPGRADES)
+				then string.format("MAX +%d %s Guards Deployed!", st.HiredGuardQuota, sizeLabel)
+				elseif st.HiredGuardQuota > 0 then string.format("+%d/%d %s Guards Deployed • Upgrade more in Empire [U]!", st.HiredGuardQuota, MAX_BLOCK_GUARD_UPGRADES, sizeLabel)
+				else string.format("Upgrade %s Guards (0/%d) in Empire [U] -> Syndicate Ops!", sizeLabel, MAX_BLOCK_GUARD_UPGRADES)
 			sendToast(
 				wp,
 				string.format(
@@ -1545,45 +1577,64 @@ local function payPassiveTurfIncome(): ()
 	end
 end
 
--- Per-Block Permanent Upgradable Turf Guard Hire (0/5 -> 5/5): adds +1 Standard Turf Guard per upgrade!
--- Saved permanently per player & block in DataStore; auto-restores whenever you capture or rejoin.
-function TurfService.HireTurfGuards(player: Player, blockId: string): (boolean, string)
-	local st = blockStates[blockId]
-	if not st then
-		return false, "Turf block not found!"
-	end
-	local myFaction = BaseService.GetPlayerFactionId(player)
-	if st.Owner ~= myFaction then
-		return false, "Capture " .. st.Spec.DisplayName .. " first before adding Turf Guards!"
+-- Permanent Global Small Turf (Mini Outposts) & Big Turf (Major Blocks) Guard Upgrades (0/5 -> 5/5).
+-- Can be upgraded anytime WITH OR WITHOUT capturing any turf! Saved permanently in DataStore and
+-- automatically deploys extra Standard Turf Guards to every owned or newly captured block of that size.
+function TurfService.UpgradeTurfSizeGuards(player: Player, sizeKind: string): (boolean, string)
+	local isSmall = (sizeKind == "Small")
+	local isBig = (sizeKind == "Big")
+	if not isSmall and not isBig then
+		return false, "Invalid turf guard upgrade category!"
 	end
 
-	local curQuota = math.max(st.HiredGuardQuota or 0, PlayerDataService.GetTurfBlockGuardCount(player, blockId))
-	if curQuota >= MAX_BLOCK_GUARD_UPGRADES then
-		return false, string.format("%s is already at MAX %d/%d Permanent Turf Guards!", st.Spec.DisplayName, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
+	local sizeLabel = if isSmall then "Small Turf" else "Big Turf"
+	local zoneLabel = if isSmall then "Mini Outpost" else "Major Block"
+	local baseFree = if isSmall then 1 else 2
+
+	local curTier = if isSmall then getPlayerSmallTurfGuardTier(player) else getPlayerBigTurfGuardTier(player)
+	if curTier >= MAX_BLOCK_GUARD_UPGRADES then
+		return false, string.format("%s Guards are already at MAX %d/%d!", sizeLabel, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
 	end
 
-	local nextTier = curQuota + 1
-	local isMini = st.Spec.IsMiniOutpost == true
-	local cost = TurfConfig.GetBlockGuardHireCost(isMini, nextTier)
+	local nextTier = curTier + 1
+	local cost = TurfConfig.GetTurfSizeGuardCost(isSmall, nextTier)
 	if not cost then
-		return false, string.format("%s is already at MAX %d/%d Permanent Turf Guards!", st.Spec.DisplayName, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
+		return false, string.format("%s Guards are already at MAX %d/%d!", sizeLabel, MAX_BLOCK_GUARD_UPGRADES, MAX_BLOCK_GUARD_UPGRADES)
 	end
 
 	if not PlayerDataService.SpendCoins(player, cost) then
-		return false, string.format("Need %d Gold to permanently unlock Turf Guard #%d for %s!", cost, nextTier, st.Spec.DisplayName)
+		return false, string.format("Need %d Gold to upgrade %s Guards to %d/%d!", cost, sizeLabel, nextTier, MAX_BLOCK_GUARD_UPGRADES)
 	end
 
-	PlayerDataService.SetTurfBlockGuardCount(player, blockId, nextTier)
-	st.HiredGuardQuota = getFactionBlockGuardQuota(myFaction, blockId)
-	if blockHibernated[blockId] == true then
-		st.DefendersAlive = getExpectedGarrisonCount(st)
-		syncBlockVisuals(blockId)
+	if isSmall then
+		PlayerDataService.SetSmallTurfGuardTier(player, nextTier)
 	else
-		populateBlockGarrison(blockId)
-		syncBlockVisuals(blockId)
+		PlayerDataService.SetBigTurfGuardTier(player, nextTier)
 	end
+
+	local myFaction = BaseService.GetPlayerFactionId(player)
+	syncFactionBlockQuotas(myFaction)
 	notifyChanged(true)
-	return true, string.format("Permanently unlocked Turf Guard %d/%d for %s (-%dG)!", nextTier, MAX_BLOCK_GUARD_UPGRADES, st.Spec.DisplayName, cost)
+
+	local totalPerBlock = baseFree + nextTier
+	return true, string.format(
+		"%s GUARDS %d/%d UNLOCKED (-%dG)! Every %s you own or capture now deploys %d guards (%d base + %d bonus)!",
+		string.upper(sizeLabel),
+		nextTier,
+		MAX_BLOCK_GUARD_UPGRADES,
+		cost,
+		zoneLabel,
+		totalPerBlock,
+		baseFree,
+		nextTier
+	)
+end
+
+-- Legacy alias: routes per-block guard hire calls to the matching Small/Big Turf Guard upgrade!
+function TurfService.HireTurfGuards(player: Player, blockId: string): (boolean, string)
+	local st = blockStates[blockId]
+	local isSmall = if st then (st.Spec.IsMiniOutpost == true) else false
+	return TurfService.UpgradeTurfSizeGuards(player, if isSmall then "Small" else "Big")
 end
 
 -- Upgrade Player Turf Guards (Lv.1 -> Lv.5) via Empire Menu: increases Health & PvP Damage across all controlled blocks!
@@ -1820,6 +1871,18 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 		then TurfConfig.GetGuardUpgradeSpec(ownGuardLevel + 1).Cost
 		else nil
 
+	local ownSmallTier = getPlayerSmallTurfGuardTier(player)
+	local effectiveSmallTier = getFactionSmallTurfGuardTier(myFaction)
+	local nextSmallCost = if ownSmallTier < MAX_BLOCK_GUARD_UPGRADES
+		then TurfConfig.GetTurfSizeGuardCost(true, ownSmallTier + 1)
+		else nil
+
+	local ownBigTier = getPlayerBigTurfGuardTier(player)
+	local effectiveBigTier = getFactionBigTurfGuardTier(myFaction)
+	local nextBigCost = if ownBigTier < MAX_BLOCK_GUARD_UPGRADES
+		then TurfConfig.GetTurfSizeGuardCost(false, ownBigTier + 1)
+		else nil
+
 	return {
 		Blocks = blocksOut,
 		OwnedCount = ownedCount,
@@ -1827,13 +1890,19 @@ function TurfService.GetSnapshotForPlayer(player: Player): { [string]: any }
 		IncomePerCycle = math.floor(totalIncome * (1 + monopolies * 0.5)),
 		Monopolies = monopolies,
 		MyFaction = myFaction,
-		GuardHireCost = TurfConfig.BLOCK_GUARD_COSTS_MAJOR[1],
+		GuardHireCost = TurfConfig.BIG_TURF_GUARD_COSTS[1],
 		MaxHiredGuards = MAX_BLOCK_GUARD_UPGRADES,
 		MaxRaidEscalation = MAX_RAID_ESCALATION,
 		TurfGuardLevel = ownGuardLevel,
 		EffectiveTurfGuardLevel = effectiveGuardLevel,
 		MaxTurfGuardLevel = TurfConfig.MAX_GUARD_LEVEL,
 		NextGuardUpgradeCost = nextGuardCost,
+		SmallTurfGuardTier = ownSmallTier,
+		EffectiveSmallTurfGuardTier = effectiveSmallTier,
+		NextSmallTurfGuardCost = nextSmallCost,
+		BigTurfGuardTier = ownBigTier,
+		EffectiveBigTurfGuardTier = effectiveBigTier,
+		NextBigTurfGuardCost = nextBigCost,
 	}
 end
 
