@@ -33,11 +33,12 @@ local CFG = {
 	MAX_CHARGES = 2,
 	CHARGE_RECHARGE_SEC = 1.35,
 
-	-- Combat Arena Knee-Slide & Slide-Jump B-Hop Tuning
+	-- Combat Arena Tactical Knee-Slide & Slide-Jump B-Hop Tuning (v3 Zero-Shake Silky Flow!)
 	SLIDE_MIN_SPEED = 18.5,
-	SLIDE_START_SPEED = 46.0,
-	SLIDE_END_SPEED = 20.0,
-	SLIDE_BASE_DURATION = 0.62,
+	SLIDE_START_SPEED = 46.5,
+	SLIDE_END_SPEED = 24.0,
+	SLIDE_BASE_DURATION = 0.70,
+	SLIDE_EXIT_FADE = 0.20,
 	SLIDE_MAX_SLOPE_BONUS = 0.36,
 	SLIDE_COOLDOWN = 0.34,
 	SLIDE_JUMP_FWD = 42.0,
@@ -72,10 +73,16 @@ local STATE = {
 	lastAgilityActivityAt = -10.0,
 
 	slideStartAt = 0.0,
-	slideDuration = 0.58,
+	slideDuration = 0.70,
 	slideEndAt = -10.0,
+	slideExitStartAt = -10.0,
 	slideDir = Vector3.new(0, 0, -1),
 	slideTrailAccum = 0.0,
+	slideSparkAccum = 0.0,
+	slidePoseSeeded = false,
+	slideMotorCF = {} :: { [string]: CFrame },
+	slideCamEnv = 0.0,
+	lastSteppedAt = 0.0,
 
 	dashStartAt = 0.0,
 	dashEndAt = -10.0,
@@ -241,6 +248,25 @@ local function buildRaycastParams(char: Model): RaycastParams
 	return rp
 end
 
+local function qstep(e0: number, e1: number, x: number): number
+	local t = math.clamp((x - e0) / math.max(0.0001, e1 - e0), 0, 1)
+	return t * t * t * (t * (t * 6 - 15) + 10)
+end
+
+local function lerpNum(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+local function isHardSparkMaterial(mat: Enum.Material): boolean
+	return mat ~= Enum.Material.Grass
+		and mat ~= Enum.Material.LeafyGrass
+		and mat ~= Enum.Material.Sand
+		and mat ~= Enum.Material.Snow
+		and mat ~= Enum.Material.Mud
+		and mat ~= Enum.Material.Water
+		and mat ~= Enum.Material.Air
+end
+
 local function getMaterialDustColor(mat: Enum.Material): Color3
 	if mat == Enum.Material.Grass or mat == Enum.Material.LeafyGrass then
 		return Color3.fromRGB(168, 178, 142)
@@ -281,6 +307,43 @@ local function spawnDustPuff(pos: Vector3, color: Color3, sizeStart: number, siz
 		}
 	):Play()
 	Debris:AddItem(p, life + 0.05)
+end
+
+-- Lightweight VFX: Golden-amber asphalt friction spark streak (v3 Tactical Knee-Slide)
+local function spawnSlideSpark(pos: Vector3, backDir: Vector3, color: Color3?): ()
+	local sp = Instance.new("Part")
+	sp.Name = "MoveSlideSpark"
+	sp.Anchored = true
+	sp.CanCollide = false
+	sp.CanQuery = false
+	sp.CanTouch = false
+	sp.CastShadow = false
+	sp.Material = Enum.Material.Neon
+	sp.Color = color or (if math.random() < 0.35 then Color3.fromRGB(255, 246, 175) else Color3.fromRGB(255, 182, 46))
+	sp.Transparency = 0.06
+	sp.Size = Vector3.new(0.07, 0.07, 0.92)
+	local sideJitter = Vector3.new((math.random() - 0.5) * 0.85, 0.20 + math.random() * 0.48, (math.random() - 0.5) * 0.35)
+	local flyDir = (backDir * 1.7 + sideJitter)
+	if flyDir.Magnitude < 0.01 then
+		flyDir = Vector3.new(0, 0.3, 1)
+	else
+		flyDir = flyDir.Unit
+	end
+	sp.CFrame = CFrame.lookAt(pos, pos + flyDir)
+	sp.Parent = Workspace
+
+	local life = 0.16 + math.random() * 0.10
+	local endPos = pos + flyDir * (2.5 + math.random() * 1.3) + Vector3.new(0, -0.22, 0)
+	TweenService:Create(
+		sp,
+		TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{
+			CFrame = CFrame.lookAt(endPos, endPos + flyDir),
+			Size = Vector3.new(0.03, 0.03, 0.24),
+			Transparency = 1,
+		}
+	):Play()
+	Debris:AddItem(sp, life + 0.05)
 end
 
 -- Lightweight VFX: Expanding air-shockwave ring under boots (Double Jump / Slide-Jump / Landing)
@@ -368,9 +431,17 @@ local function publishAttributes(): ()
 	lp:SetAttribute("MovementCamOffsetY", STATE.camOffsetY)
 end
 
-local function cancelManeuvers(keepCrouch: boolean?): ()
+local function cancelManeuvers(keepCrouch: boolean?, smoothSlideExit: boolean?): ()
+	local wasSliding = STATE.isSliding
 	STATE.isSliding = false
 	STATE.isDashing = false
+	if wasSliding and smoothSlideExit then
+		STATE.slideExitStartAt = os.clock()
+	else
+		STATE.slideExitStartAt = -10.0
+		STATE.slidePoseSeeded = false
+		table.clear(STATE.slideMotorCF)
+	end
 	if not keepCrouch then
 		STATE.isCrouching = false
 	end
@@ -428,13 +499,17 @@ local function tryStartSlide(): boolean
 	STATE.isSliding = true
 	STATE.slideStartAt = now
 	STATE.slideDuration = CFG.SLIDE_BASE_DURATION
+	STATE.slideExitStartAt = -10.0
+	STATE.slidePoseSeeded = false
+	table.clear(STATE.slideMotorCF)
 	STATE.slideDir = dir
 	STATE.slideTrailAccum = 0
+	STATE.slideSparkAccum = 0
 
 	-- Face slide direction crisply
 	local targetYaw = math.atan2(-dir.X, -dir.Z)
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, targetYaw, 0)
-	setHorizontalVelocity(root, dir * CFG.SLIDE_START_SPEED, 22000)
+	setHorizontalVelocity(root, dir * CFG.SPRINT_SPEED, 26000)
 
 	local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.7 * STATE.activeScale, 0)
 	spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 1.0, 3.0, 0.34)
@@ -823,6 +898,7 @@ local function stepRender(dt: number): ()
 	local char, hum, root = getLocalCharParts()
 	if not char or not hum or not root then
 		cancelManeuvers(false)
+		STATE.slideCamEnv = 0
 		STATE.fovBonus = 0
 		STATE.camOffsetY = 0
 		publishAttributes()
@@ -836,6 +912,7 @@ local function stepRender(dt: number): ()
 		STATE.sprintBlend = 0
 		STATE.crouchBlend = 0
 		STATE.slideBlend = 0
+		STATE.slideCamEnv = 0
 		STATE.dashBlend = 0
 		STATE.fovBonus += (0 - STATE.fovBonus) * (1 - math.exp(-12 * clampedDt))
 		STATE.camOffsetY += (0 - STATE.camOffsetY) * (1 - math.exp(-12 * clampedDt))
@@ -888,7 +965,7 @@ local function stepRender(dt: number): ()
 		-- Stop cleanly if sliding directly into a solid wall
 		local wallCheck = Workspace:Raycast(root.Position, STATE.slideDir * (2.6 * scale), rp)
 		if wallCheck and wallCheck.Instance and wallCheck.Instance.CanCollide then
-			cancelManeuvers(true)
+			cancelManeuvers(true, true)
 			STATE.slideEndAt = now
 		else
 			-- Slope check: downhill boosts speed & extends slide; uphill ends slightly earlier!
@@ -904,8 +981,12 @@ local function stepRender(dt: number): ()
 				end
 			end
 
+			-- Silky C2 quintic push-in -> smooth cosine glide back into sprint speed!
 			local progress = math.clamp(elapsed / math.max(0.15, STATE.slideDuration), 0, 1)
-			local curSpeed = CFG.SLIDE_START_SPEED + (CFG.SLIDE_END_SPEED - CFG.SLIDE_START_SPEED) * (progress * progress) + slopeBoost
+			local rampIn = qstep(0.0, 0.14, progress)
+			local glideDecay = 0.5 * (1 + math.cos(math.pi * qstep(0.14, 1.0, progress)))
+			local baseSlideSpd = CFG.SLIDE_END_SPEED + (CFG.SLIDE_START_SPEED - CFG.SLIDE_END_SPEED) * glideDecay
+			local curSpeed = lerpNum(CFG.SPRINT_SPEED, baseSlideSpd, rampIn) + slopeBoost
 
 			-- Subtle gentle steering while sliding!
 			if moveMag > 0.15 then
@@ -915,21 +996,41 @@ local function stepRender(dt: number): ()
 				end
 			end
 
-			setHorizontalVelocity(root, STATE.slideDir * math.max(12, curSpeed), 22000)
+			setHorizontalVelocity(root, STATE.slideDir * math.max(12, curSpeed), 26000)
 
-			-- Trailing boot sparks/dust while sliding on ground
+			-- Trailing boot dust wake + golden-amber asphalt friction sparks!
+			local floorY = if groundHit then groundHit.Position.Y else (root.Position.Y - (hum.HipHeight + 0.72 * scale))
 			STATE.slideTrailAccum += clampedDt
-			if grounded and STATE.slideTrailAccum >= 0.055 then
+			if grounded and progress >= 0.08 and progress <= 0.80 and STATE.slideTrailAccum >= 0.055 then
 				STATE.slideTrailAccum = 0
-				local bootPos = root.Position - Vector3.new(0, hum.HipHeight + 0.72 * scale, 0) - STATE.slideDir * 0.7
-				spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 0.55, 1.85, 0.24)
+				local bootPos = Vector3.new(root.Position.X, floorY + 0.16 * scale, root.Position.Z) - STATE.slideDir * (0.65 * scale)
+				spawnDustPuff(bootPos, getMaterialDustColor(hum.FloorMaterial), 0.55, 1.95, 0.26)
+			end
+
+			STATE.slideSparkAccum += clampedDt
+			if grounded and progress >= 0.12 and progress <= 0.74 and STATE.slideSparkAccum >= 0.032 then
+				STATE.slideSparkAccum = 0
+				local rightVec = Vector3.new(-STATE.slideDir.Z, 0, STATE.slideDir.X)
+				local hardFloor = isHardSparkMaterial(hum.FloorMaterial)
+				local sparkCol = if hardFloor then nil else getMaterialDustColor(hum.FloorMaterial)
+				local kneeOrigin = Vector3.new(root.Position.X, floorY + 0.10 * scale, root.Position.Z)
+					- rightVec * (0.42 * scale)
+					- STATE.slideDir * (0.25 * scale)
+				local heelOrigin = Vector3.new(root.Position.X, floorY + 0.10 * scale, root.Position.Z)
+					+ rightVec * (0.35 * scale)
+					+ STATE.slideDir * (1.05 * scale)
+				spawnSlideSpark(kneeOrigin, -STATE.slideDir, sparkCol)
+				if hardFloor then
+					spawnSlideSpark(heelOrigin, -STATE.slideDir, nil)
+				end
 			end
 
 			if elapsed >= STATE.slideDuration or not grounded then
 				STATE.isSliding = false
 				STATE.slideEndAt = now
+				STATE.slideExitStartAt = now
 				clearLinearVelocity()
-				-- Keep crouched if still holding Ctrl after slide, otherwise pop right up into fluid run!
+				-- Keep crouched if still holding Ctrl after slide, otherwise flow seamlessly right back into run!
 				STATE.isCrouching = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and grounded
 			end
 		end
@@ -1025,10 +1126,17 @@ local function stepRender(dt: number): ()
 		end
 	end
 
-	-- 5. Dynamic FOV Punch + Vertical Camera Offset (published for WeaponController unified blending!)
+	-- 5. Dynamic FOV Punch + Smooth C2 Camera Bell Envelope (published for WeaponController unified blending!)
+	local targetSlideCamEnv = 0.0
+	if STATE.isSliding then
+		local slideP = math.clamp((now - STATE.slideStartAt) / math.max(0.15, STATE.slideDuration), 0, 1)
+		targetSlideCamEnv = qstep(0.0, 0.24, slideP) * (1 - qstep(0.66, 1.0, slideP))
+	end
+	STATE.slideCamEnv += (targetSlideCamEnv - STATE.slideCamEnv) * (1 - math.exp(-18 * clampedDt))
+
 	local desiredFovBonus = 0
 	if STATE.isSliding then
-		desiredFovBonus = 11.5
+		desiredFovBonus = 7.5 + 4.8 * STATE.slideCamEnv
 	elseif STATE.isDashing then
 		desiredFovBonus = 10.0
 	elseif now < STATE.doubleJumpPoseUntil then
@@ -1042,7 +1150,7 @@ local function stepRender(dt: number): ()
 		then math.sin(STATE.locomotionDist * 0.72) * 0.09 * STATE.sprintBlend * scale
 		else 0
 	local landDipY = -0.34 * STATE.landSquash * scale
-	local slideDropY = -1.78 * STATE.slideBlend * scale
+	local slideDropY = -1.38 * STATE.slideCamEnv * scale
 	local unarmedCrouchDropY = if not holdingGun then (-1.06 * STATE.crouchBlend * scale) else 0
 	local desiredCamY = slideDropY + unarmedCrouchDropY + landDipY + sprintBobY
 	STATE.camOffsetY += (desiredCamY - STATE.camOffsetY) * (1 - math.exp(-16 * clampedDt))
@@ -1059,6 +1167,8 @@ local function stepProceduralBody(): ()
 	end
 
 	local now = os.clock()
+	local stepDt = if STATE.lastSteppedAt > 0 then math.clamp(now - STATE.lastSteppedAt, 0.001, 0.04) else (1 / 60)
+	STATE.lastSteppedAt = now
 	local scale = STATE.activeScale
 	local holdingGun = isHoldingWeapon(char)
 	local rootMotor = getMotor(char, "LowerTorso", "Root")
@@ -1067,6 +1177,7 @@ local function stepProceduralBody(): ()
 		return
 	end
 
+	local neckMotor = getMotor(char, "Head", "Neck")
 	local lHip = getMotor(char, "LeftUpperLeg", "LeftHip")
 	local rHip = getMotor(char, "RightUpperLeg", "RightHip")
 	local lKnee = getMotor(char, "LeftLowerLeg", "LeftKnee")
@@ -1077,31 +1188,115 @@ local function stepProceduralBody(): ()
 	local rShoulder = getMotor(char, "RightUpperArm", "RightShoulder")
 	local lElbow = getMotor(char, "LeftLowerArm", "LeftElbow")
 	local rElbow = getMotor(char, "RightLowerArm", "RightElbow")
+	local lWrist = getMotor(char, "LeftHand", "LeftWrist")
+	local rWrist = getMotor(char, "RightHand", "RightWrist")
 
-	-- A. TACTICAL KNEE-SLIDE POSE (works seamlessly both unarmed AND while holding a weapon!)
-	if STATE.slideBlend > 0.02 then
-		local b = STATE.slideBlend
-		local slideRoot = CFrame.new(0, -1.62 * scale, 0.25 * scale) * CFrame.Angles(math.rad(28), math.rad(-16), math.rad(7))
-		rootMotor.Transform = rootMotor.Transform:Lerp(slideRoot, b)
+	-- A. v3 ZERO-SHAKE JOHN WICK / COD TACTICAL KNEE-SLIDE
+	-- Snapshots calm pre-slide transforms once and 100% overrides active motors from persistent
+	-- smoothed CFrames so Roblox's 3x-speed running Animator NEVER shakes the hands or limbs!
+	local exitElapsed = now - STATE.slideExitStartAt
+	local inSlideExit = (not STATE.isSliding) and STATE.slidePoseSeeded and exitElapsed >= 0 and exitElapsed < CFG.SLIDE_EXIT_FADE
+	if STATE.isSliding or inSlideExit then
+		local motors: { [string]: (Motor6D | AnimationConstraint)? } = {
+			Root = rootMotor,
+			Waist = waistMotor,
+			Neck = neckMotor,
+			RHip = rHip,
+			RKnee = rKnee,
+			RAnk = rAnkle,
+			LHip = lHip,
+			LKnee = lKnee,
+			LAnk = lAnkle,
+		}
 		if not holdingGun then
-			waistMotor.Transform = waistMotor.Transform:Lerp(CFrame.Angles(math.rad(-10), math.rad(14), math.rad(-6)), b)
+			motors.RSh = rShoulder
+			motors.RElb = rElbow
+			motors.RWrist = rWrist
+			motors.LSh = lShoulder
+			motors.LElb = lElbow
+			motors.LWrist = lWrist
 		end
-		if lHip and rHip and lKnee and rKnee then
-			-- Right leg extended straight forward; left knee tucked tightly underneath!
-			rHip.Transform = rHip.Transform:Lerp(CFrame.Angles(math.rad(72), 0, math.rad(8)), b)
-			rKnee.Transform = rKnee.Transform:Lerp(CFrame.Angles(math.rad(-16), 0, 0), b)
-			lHip.Transform = lHip.Transform:Lerp(CFrame.Angles(math.rad(-18), 0, math.rad(-14)), b)
-			lKnee.Transform = lKnee.Transform:Lerp(CFrame.Angles(math.rad(-118), 0, 0), b)
-			if lAnkle then lAnkle.Transform = lAnkle.Transform:Lerp(CFrame.Angles(math.rad(22), 0, 0), b) end
-			if rAnkle then rAnkle.Transform = rAnkle.Transform:Lerp(CFrame.Angles(math.rad(-18), 0, 0), b) end
+
+		if not STATE.slidePoseSeeded then
+			STATE.slidePoseSeeded = true
+			table.clear(STATE.slideMotorCF)
+			for name, m in pairs(motors) do
+				if m then
+					STATE.slideMotorCF[name] = m.Transform
+				end
+			end
 		end
-		if not holdingGun and lShoulder and rShoulder and lElbow and rElbow then
-			lShoulder.Transform = lShoulder.Transform:Lerp(CFrame.Angles(math.rad(-32), 0, math.rad(-34)), b)
-			rShoulder.Transform = rShoulder.Transform:Lerp(CFrame.Angles(math.rad(46), 0, math.rad(22)), b)
-			lElbow.Transform = lElbow.Transform:Lerp(CFrame.Angles(math.rad(34), 0, 0), b)
-			rElbow.Transform = rElbow.Transform:Lerp(CFrame.Angles(math.rad(28), 0, 0), b)
+
+		if STATE.isSliding then
+			local hipScale = math.clamp(hum.HipHeight / 2.0, 0.75, 1.65)
+			local p = math.clamp((now - STATE.slideStartAt) / math.max(0.15, STATE.slideDuration), 0, 1)
+			local shift = qstep(0.18, 0.85, p)
+			local rise = math.sin(math.pi * qstep(0.68, 1.00, p)) * 0.85
+
+			local rootPitch = math.rad(lerpNum(28, 15, shift) - 12 * rise)
+			local rootYaw = math.rad(lerpNum(-24, -12, shift))
+			local rootRoll = math.rad(lerpNum(9.0, 4.5, shift))
+			local rootDropY = -(lerpNum(1.04, 0.94, shift) - 0.36 * rise) * hipScale
+			local rootOffZ = (lerpNum(0.22, 0.02, shift) - 0.12 * rise) * hipScale
+
+			local waistPitch = math.rad(lerpNum(-18.5, -12.0, shift) - 5 * rise)
+			local waistYaw = math.rad(lerpNum(22.0, 11.0, shift))
+			local waistRoll = math.rad(lerpNum(-8.2, -4.0, shift))
+
+			local targets: { [string]: CFrame } = {
+				Root = CFrame.new(0, rootDropY, rootOffZ) * CFrame.Angles(rootPitch, rootYaw, rootRoll),
+				Waist = CFrame.Angles(waistPitch, waistYaw, waistRoll),
+				Neck = CFrame.Angles(-(rootPitch + waistPitch) * 0.92, math.rad(lerpNum(2.0, 0.5, shift)), math.rad(lerpNum(-0.8, -0.3, shift))),
+				RHip = CFrame.Angles(math.rad(lerpNum(76, 50, shift) - 18 * rise), math.rad(lerpNum(6, 2, shift)), math.rad(lerpNum(10, 4, shift))),
+				RKnee = CFrame.Angles(math.rad(lerpNum(-14, -46, shift) - 16 * rise), 0, 0),
+				RAnk = CFrame.Angles(math.rad(lerpNum(24, 14, shift)), 0, 0),
+				LHip = CFrame.Angles(math.rad(lerpNum(-6, -12, shift) - 14 * rise), math.rad(lerpNum(-8, -3, shift)), math.rad(lerpNum(-22, -10, shift))),
+				LKnee = CFrame.Angles(math.rad(lerpNum(-108, -74, shift) + 34 * rise), 0, 0),
+				LAnk = CFrame.Angles(math.rad(lerpNum(-26, -12, shift)), 0, 0),
+				RSh = CFrame.Angles(math.rad(lerpNum(42, 26, shift) - 20 * rise), math.rad(lerpNum(10, 4, shift)), math.rad(lerpNum(24, 12, shift))),
+				RElb = CFrame.Angles(math.rad(lerpNum(36, 44, shift)), 0, 0),
+				RWrist = CFrame.identity,
+				LSh = CFrame.Angles(math.rad(lerpNum(-32, -14, shift) + 22 * rise), math.rad(lerpNum(-8, -3, shift)), math.rad(lerpNum(-34, -14, shift))),
+				LElb = CFrame.Angles(math.rad(lerpNum(18, 34, shift)), 0, 0),
+				LWrist = CFrame.identity,
+			}
+
+			-- Staggered overlapping-action rates: legs lead (21), hips follow (17), torso/head glide (14-15), arms/wrists stay rock-steady (13-16)!
+			local rates: { [string]: number } = {
+				Root = 17, Waist = 14, Neck = 15,
+				RHip = 21, RKnee = 21, RAnk = 19,
+				LHip = 21, LKnee = 21, LAnk = 19,
+				RSh = 13, RElb = 14, RWrist = 16,
+				LSh = 13, LElb = 14, LWrist = 16,
+			}
+
+			for name, m in pairs(motors) do
+				if m then
+					local prev = STATE.slideMotorCF[name] or m.Transform
+					local a = 1 - math.exp(-(rates[name] or 16) * stepDt)
+					local nextCF = prev:Lerp(targets[name], a)
+					STATE.slideMotorCF[name] = nextCF
+					m.Transform = nextCF
+				end
+			end
+		else
+			-- Smoothly hand back to calm normal-speed Animator once slide speed has settled!
+			local exitAlpha = qstep(0, CFG.SLIDE_EXIT_FADE, exitElapsed)
+			for name, m in pairs(motors) do
+				if m then
+					local prev = STATE.slideMotorCF[name]
+					if prev then
+						local nextCF = prev:Lerp(m.Transform, exitAlpha)
+						STATE.slideMotorCF[name] = nextCF
+						m.Transform = nextCF
+					end
+				end
+			end
 		end
 		return
+	elseif STATE.slidePoseSeeded then
+		STATE.slidePoseSeeded = false
+		table.clear(STATE.slideMotorCF)
 	end
 
 	-- B. 8-WAY COMBAT DASH TUCK POSE
@@ -1204,7 +1399,7 @@ function MovementController.TriggerSlideOrCrouch(): ()
 		return
 	end
 	if STATE.isSliding then
-		cancelManeuvers(false)
+		cancelManeuvers(false, true)
 		STATE.slideEndAt = os.clock()
 		STATE.lastAgilityActivityAt = os.clock()
 		return
@@ -1328,9 +1523,9 @@ function MovementController.Init(hudGui: ScreenGui): ()
 			local strafeMaxDeg = if is1P then 2.4 else 1.4
 			targetRoll = -rightDot * math.rad(strafeMaxDeg)
 
-			if STATE.isSliding then
-				-- Signature aggressive Combat Arena knee-slide camera cant!
-				targetRoll += math.rad(-5.2) * STATE.slideBlend
+			if STATE.isSliding or STATE.slideCamEnv > 0.01 then
+				-- Smooth C2 COD tactical knee-slide camera Dutch-tilt!
+				targetRoll += math.rad(-5.6) * STATE.slideCamEnv
 			elseif STATE.isDashing then
 				local dashRight = cam.CFrame.RightVector:Dot(STATE.dashDir)
 				targetRoll += -dashRight * math.rad(4.2) * STATE.dashBlend
