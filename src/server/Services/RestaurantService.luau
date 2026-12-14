@@ -58,6 +58,7 @@ local CombatLockService = require("./CombatLockService")
 local NightMafiaRaidService = require("./NightMafiaRaidService")
 local DefenseCompanionService = require("./DefenseCompanionService")
 local RetentionService = require("./RetentionService")
+local TaskService = require("./TaskService")
 
 local COLLISION_GROUP_PLAYERS = "FoodEmpirePlayers"
 local COLLISION_GROUP_NPCS = "FoodEmpireRestaurantNPCs"
@@ -2775,6 +2776,7 @@ local function buildClientPayload(player: Player): { [string]: any }
 		SyndicateFamily = SyndicateFamilyService.GetSnapshot(player),
 		PrestigeVault = PrestigeVaultService.GetSnapshot(player),
 		Retention = RetentionService.GetSnapshot(player),
+		TaskBoard = TaskService.GetSnapshot(player),
 	}
 end
 
@@ -2969,9 +2971,11 @@ local function finishCookSlot(player: Player, slot: BaseService.BaseSlot?, slotN
 		if slot then
 			for _, m in ipairs(BaseService.GetBasePlayers(slot)) do
 				SyndicateContractService.RecordProgress(m, "SpecialtyFeast", 1)
+				TaskService.RecordProgress(m, "CookSpecialty", 1)
 			end
 		else
 			SyndicateContractService.RecordProgress(activePlr, "SpecialtyFeast", 1)
+			TaskService.RecordProgress(activePlr, "CookSpecialty", 1)
 		end
 	end
 	local recipe = RecipeConfig.Recipes[recipeId]
@@ -3144,6 +3148,7 @@ local function awardCoopServeRewards(
 	PlayerDataService.AddDishesServed(actor, totalDishes)
 	PlayerDataService.AddRewards(actor, totalCoins, totalExp, totalRep)
 	SyndicateContractService.RecordProgress(actor, "CookDishes", totalDishes)
+	TaskService.RecordProgress(actor, "ServeCustomers", totalDishes)
 	local vipCompleted = false
 	local vipMsg: string? = nil
 	if servedCopy then
@@ -3156,6 +3161,7 @@ local function awardCoopServeRewards(
 		local mateExp = math.max(1, math.floor(totalExp * 0.85))
 		PlayerDataService.AddRewards(mate, mateCoins, mateExp, totalRep)
 		SyndicateContractService.RecordProgress(mate, "CookDishes", totalDishes)
+		TaskService.RecordProgress(mate, "ServeCustomers", totalDishes)
 		if servedCopy then
 			VIPOrderService.TryFulfillFromServed(mate, servedCopy)
 		end
@@ -3443,6 +3449,7 @@ function RestaurantService.ServeWaitingCustomerOrder(player: Player, chefOverrid
 			specialtyCookCounts[bKey] = (specialtyCookCounts[bKey] or 0) + 1
 			for _, m in ipairs(BaseService.GetBasePlayers(slot)) do
 				SyndicateContractService.RecordProgress(m, "SpecialtyFeast", 1)
+				TaskService.RecordProgress(m, "CookSpecialty", 1)
 			end
 		end
 
@@ -3720,6 +3727,9 @@ local function wireRestaurantPrompts(): ()
 						return
 					end
 					local okUpg, msgUpg = RestaurantService.TryUpgradeRestaurant(player)
+					if okUpg then
+						TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+					end
 					local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 					local toastEv = if remotes then remotes:FindFirstChild("MilestoneToast") else nil
 					if toastEv and toastEv:IsA("RemoteEvent") then
@@ -3760,6 +3770,9 @@ local function wireRestaurantPrompts(): ()
 							return
 						end
 						local ok, msg = CrewService.TryHireCrew(player)
+						if ok then
+							TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+						end
 						local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 						local toastEv = if remotes then remotes:FindFirstChild("MilestoneToast") else nil
 						if toastEv and toastEv:IsA("RemoteEvent") then
@@ -3838,10 +3851,16 @@ local function setupRemotes(): ()
 				ok, msg = DeliveryRunnerService.DispatchRunner(player)
 			elseif action == "HireCourier" then
 				ok, msg = DeliveryRunnerService.TryHireCourier(player)
-				if ok then SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1) end
+				if ok then
+					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
 			elseif action == "HireWaiter" then
 				ok, msg = CrewService.TryHireWaiter(player)
-				if ok then SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1) end
+				if ok then
+					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
 			elseif action == "BuyCentralParkBranch" then
 				ok, msg = CentralParkBranchService.TryBuyBranch(player)
 			elseif action == "ToggleCentralParkStaff" then
@@ -3948,6 +3967,15 @@ local function setupRemotes(): ()
 				ok, msg = RetentionService.ClaimPlaytimeReward(player, arg)
 			elseif action == "RedeemPromoCode" then
 				ok, msg = RetentionService.RedeemPromoCode(player, arg)
+			elseif action == "ClaimTask" and typeof(arg) == "table" then
+				ok, msg = TaskService.ClaimTask(player, arg.Pool, arg.SlotIndex)
+			elseif action == "ClaimDailyTaskBonus" then
+				ok, msg = TaskService.ClaimDailyBonus(player)
+				if ok then
+					BlackMarketService.SyncPlayerAmmoAndGear(player)
+				end
+			elseif action == "RerollRandomTask" then
+				ok, msg = TaskService.RerollRandomTask(player, arg)
 			elseif action == "HireTurfGuards" and typeof(arg) == "string" then
 				ok, msg = TurfService.HireTurfGuards(player, arg)
 			elseif action == "UpgradeSmallTurfGuards" then
@@ -3997,19 +4025,29 @@ local function setupRemotes(): ()
 				ok, msg = DayNightService.SkipPhase(player)
 			elseif action == "UpgradeRestaurant" then
 				ok, msg = RestaurantService.TryUpgradeRestaurant(player)
-				if ok then SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1) end
+				if ok then
+					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
 			elseif action == "UpgradeWarehouse" and typeof(arg) == "string" and WarehouseConfig.Specs[arg :: WarehouseConfig.WarehouseCategory] then
 				ok, msg = WarehouseService.TryUpgradeWarehouse(player, arg :: WarehouseConfig.WarehouseCategory)
-				if ok then SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1) end
+				if ok then
+					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
 			elseif action == "MoveWarehouse" and typeof(arg) == "string" and WarehouseConfig.Specs[arg :: WarehouseConfig.WarehouseCategory] then
 				ok, msg = WarehouseService.MoveWarehouseToNextPlot(player, arg :: WarehouseConfig.WarehouseCategory)
 			elseif action == "HireCrew" then
 				ok, msg = CrewService.TryHireCrew(player)
-				if ok then SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1) end
+				if ok then
+					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
 			elseif action == "HireRaider" then
 				ok, msg = RaiderChefService.TryHireRaider(player)
 			elseif action == "UpgradeDefenses" then
 				ok, msg = RestaurantService.TryUpgradeDefenses(player)
+				if ok then TaskService.RecordProgress(player, "UpgradeEmpire", 1) end
 			elseif action == "ReturnHome" then
 				ok, msg = tryReturnHome(player)
 			elseif action == "ToggleScooter" then
@@ -4312,6 +4350,10 @@ function RestaurantService.Start(): ()
 	end)
 
 	DefenseCompanionService.SetChangedCallback(function(player)
+		RestaurantService.PushStateToClient(player)
+	end)
+
+	TaskService.SetChangedCallback(function(player)
 		RestaurantService.PushStateToClient(player)
 	end)
 

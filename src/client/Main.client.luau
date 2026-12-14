@@ -33,6 +33,7 @@ local CombatViewmodelController = require(controllersFolder:WaitForChild("Combat
 local MobileControlsController = require(controllersFolder:WaitForChild("MobileControlsController"))
 local BossEncounterController = require(controllersFolder:WaitForChild("BossEncounterController"))
 local RetentionController = require(controllersFolder:WaitForChild("RetentionController"))
+local TaskBoardController = require(controllersFolder:WaitForChild("TaskBoardController"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateSync = remotes:WaitForChild("StateSync") :: RemoteEvent
@@ -57,6 +58,7 @@ local function applyState(state: { [string]: any }): ()
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
 		RetentionController.Close()
+		TaskBoardController.Close()
 		WeaponController.ExitScope()
 	end
 	BaseSelectController.Update(state)
@@ -65,6 +67,7 @@ local function applyState(state: { [string]: any }): ()
 	RaidWarningController.Update(state)
 	SyndicateFamilyController.Update(state)
 	RetentionController.Update(state)
+	TaskBoardController.Update(state)
 end
 
 local function sendAction(action: string, arg: any?): ()
@@ -91,7 +94,7 @@ local function sendAction(action: string, arg: any?): ()
 		AudioController.PlayAmmoRestock()
 	elseif action == "BuyBlackMarketItem" and (arg == "KevlarArmor" or (typeof(arg) == "table" and (arg :: any).ItemId == "KevlarArmor")) then
 		AudioController.PlayArmorEquip()
-	elseif action == "ClaimPlaytimeReward" or action == "RedeemPromoCode" then
+	elseif action == "ClaimPlaytimeReward" or action == "RedeemPromoCode" or action == "ClaimTask" or action == "ClaimDailyTaskBonus" then
 		AudioController.PlayFanfare()
 	elseif action == "ServeFood" then
 		AudioController.PlayCoins()
@@ -116,6 +119,7 @@ local hudGui = HUDController.Init(function(tab)
 	SyndicateFamilyController.Close()
 	SettingsController.Close()
 	RetentionController.Close()
+	TaskBoardController.Close()
 	WeaponController.ExitScope()
 	AudioController.PlayClick()
 	EmpireMenuController.ToggleTab(tab)
@@ -154,6 +158,8 @@ RaidWarningController.Init(hudGui)
 ScoreboardController.Init(hudGui, function()
 	SyndicateFamilyController.Close()
 	SettingsController.Close()
+	RetentionController.Close()
+	TaskBoardController.Close()
 	EmpireMenuController.Close()
 	AudioController.PlayClick()
 end)
@@ -162,6 +168,8 @@ SyndicateFamilyController.Init(hudGui, sendAction, function()
 end, function()
 	ScoreboardController.Close()
 	SettingsController.Close()
+	RetentionController.Close()
+	TaskBoardController.Close()
 	EmpireMenuController.Close()
 	WeaponController.ExitScope()
 end)
@@ -169,6 +177,7 @@ SettingsController.Init(hudGui, function()
 	ScoreboardController.Close()
 	SyndicateFamilyController.Close()
 	RetentionController.Close()
+	TaskBoardController.Close()
 	EmpireMenuController.Close()
 	WeaponController.ExitScope()
 end)
@@ -176,6 +185,15 @@ RetentionController.Init(hudGui, sendAction, function()
 	ScoreboardController.Close()
 	SyndicateFamilyController.Close()
 	SettingsController.Close()
+	TaskBoardController.Close()
+	EmpireMenuController.Close()
+	WeaponController.ExitScope()
+end)
+TaskBoardController.Init(hudGui, sendAction, function()
+	ScoreboardController.Close()
+	SyndicateFamilyController.Close()
+	SettingsController.Close()
+	RetentionController.Close()
 	EmpireMenuController.Close()
 	WeaponController.ExitScope()
 end)
@@ -202,6 +220,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		EmpireMenuController.Close()
 		ScoreboardController.Toggle()
 		return
@@ -209,16 +229,32 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	if input.KeyCode == Enum.KeyCode.O and not UserInputService:GetFocusedTextBox() then
 		SettingsController.Close()
 		RetentionController.Close()
+		TaskBoardController.Close()
 		SyndicateFamilyController.Toggle()
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.I and not UserInputService:GetFocusedTextBox() then
 		SettingsController.Close()
 		SyndicateFamilyController.Close()
+		TaskBoardController.Close()
 		RetentionController.Toggle()
 		return
 	end
+	if input.KeyCode == Enum.KeyCode.V and not UserInputService:GetFocusedTextBox() then
+		SettingsController.Close()
+		SyndicateFamilyController.Close()
+		RetentionController.Close()
+		ScoreboardController.Close()
+		EmpireMenuController.Close()
+		WeaponController.ExitScope()
+		TaskBoardController.Toggle()
+		return
+	end
 	if input.KeyCode == Enum.KeyCode.Escape then
+		if TaskBoardController.IsOpen() then
+			TaskBoardController.Close()
+			return
+		end
 		if RetentionController.IsOpen() then
 			RetentionController.Close()
 			return
@@ -242,30 +278,40 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	if input.KeyCode == Enum.KeyCode.C then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Kitchen")
 	elseif input.KeyCode == Enum.KeyCode.B then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Warehouses")
 	elseif input.KeyCode == Enum.KeyCode.U then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Upgrades")
 	elseif input.KeyCode == Enum.KeyCode.P then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		WeaponController.ExitScope()
 		AudioController.PlayClick()
 		EmpireMenuController.ToggleTab("Shop")
 	elseif input.KeyCode == Enum.KeyCode.M then
 		SyndicateFamilyController.Close()
 		SettingsController.Close()
+		RetentionController.Close()
+		TaskBoardController.Close()
 		openMarket()
 	elseif input.KeyCode == Enum.KeyCode.N then
 		sendAction("SkipDayNight", nil)

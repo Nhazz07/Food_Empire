@@ -368,6 +368,14 @@ local function isAnyMenuModalOpen(): boolean
 		end
 	end
 
+	local taskGui = pg:FindFirstChild("FoodEmpireTasksGui")
+	if taskGui then
+		local bd = taskGui:FindFirstChild("TaskBoardBackdrop")
+		if bd and bd:IsA("GuiObject") and bd.Visible then
+			return true
+		end
+	end
+
 	for _, gui in ipairs(pg:GetChildren()) do
 		if gui:IsA("ScreenGui") and gui.Enabled then
 			local spinModal = gui:FindFirstChild("CentralMarketSpinModal")

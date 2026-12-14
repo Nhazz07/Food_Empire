@@ -17,6 +17,7 @@ local BlackMarketService = require("./BlackMarketService")
 local MonetizationService = require("./MonetizationService")
 local CombatLockService = require("./CombatLockService")
 local WarehouseService = require("./WarehouseService")
+local TaskService = require("./TaskService")
 
 export type BlockStatus = "Controlled" | "Contested" | "Capturing"
 
@@ -1165,6 +1166,7 @@ local function transferBlockOwnership(blockId: string, newOwner: string): ()
 			bestGold = math.max(bestGold, gold)
 			bestRep = math.max(bestRep, rep)
 			PlayerDataService.AddRewards(wp, gold, 45, rep)
+			TaskService.RecordProgress(wp, "CaptureTurf", 1)
 			local _, stockSummary = WarehouseService.AddRandomStorageHaul(wp, TURF_STOCK_MIN, TURF_STOCK_MAX)
 			if firstStockSummary == "" then
 				firstStockSummary = stockSummary
@@ -1490,6 +1492,7 @@ local function updateActiveRaids(now: number): ()
 				local repReward = 25 + raid.RaidTier * 8
 				for _, op in ipairs(getPlayersFromFaction(raid.OwnerFaction)) do
 					PlayerDataService.AddRewards(op, goldReward, expReward, repReward)
+					TaskService.RecordProgress(op, "DefendRaid", 1)
 					sendToast(
 						op,
 						string.format(

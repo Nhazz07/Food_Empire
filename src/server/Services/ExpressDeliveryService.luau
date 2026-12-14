@@ -10,6 +10,7 @@ local MafiaVisualBuilder = require(
 local BaseService = require("./BaseService")
 local PlayerDataService = require("./PlayerDataService")
 local MonetizationService = require("./MonetizationService")
+local TaskService = require("./TaskService")
 
 export type DeliveryStatus = "Available" | "Active" | "Cooldown"
 
@@ -136,6 +137,7 @@ local function completeDelivery(player: Player): ()
 	order.ExpiresAt = os.clock() + 9
 
 	PlayerDataService.AddRewards(player, totalGold, totalExp, totalRep)
+	TaskService.RecordProgress(player, "ExpressRun", 1)
 
 	local msg = string.format(
 		"🛵 DELIVERED to %s! +%d Gold (Tip +%dG • Combo x%d) & +%d Rep!",

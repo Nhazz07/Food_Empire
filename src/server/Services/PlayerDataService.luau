@@ -65,6 +65,7 @@ export type PlayerProfile = {
 	TotalDishesServed: number,
 	TotalPlaytimeSeconds: number,
 	RedeemedCodes: { [string]: boolean },
+	TaskBoard: { [string]: any }?,
 }
 
 export type ProfileChangedCallback = (player: Player, profile: PlayerProfile) -> ()
@@ -203,6 +204,7 @@ local function createDefaultProfile(): PlayerProfile
 		TotalDishesServed = 0,
 		TotalPlaytimeSeconds = 0,
 		RedeemedCodes = {},
+		TaskBoard = nil,
 	}
 end
 
@@ -1154,6 +1156,52 @@ local function loadPlayer(player: Player): ()
 					end
 				end
 			end
+			if typeof(saved.TaskBoard) == "table" then
+				local tb = saved.TaskBoard
+				local function sanitizeTaskList(rawList: any): { { [string]: any } }
+					local out: { { [string]: any } } = {}
+					if typeof(rawList) == "table" then
+						for _, item in ipairs(rawList) do
+							if typeof(item) == "table"
+								and typeof(item.Id) == "string"
+								and typeof(item.TemplateId) == "string"
+								and typeof(item.Kind) == "string"
+								and typeof(item.Category) == "string"
+								and typeof(item.Title) == "string"
+								and typeof(item.Description) == "string"
+								and typeof(item.Goal) == "number"
+								and item.Goal >= 1
+							then
+								local goal = math.max(1, math.floor(item.Goal))
+								local prog = if typeof(item.Progress) == "number" then math.clamp(math.floor(item.Progress), 0, goal) else 0
+								table.insert(out, {
+									Id = item.Id,
+									TemplateId = item.TemplateId,
+									Kind = item.Kind,
+									Category = item.Category,
+									Title = item.Title,
+									Description = item.Description,
+									Progress = prog,
+									Goal = goal,
+									RewardGold = if typeof(item.RewardGold) == "number" then math.max(10, math.floor(item.RewardGold)) else 200,
+									RewardRep = if typeof(item.RewardRep) == "number" then math.max(5, math.floor(item.RewardRep)) else 25,
+									RewardExp = if typeof(item.RewardExp) == "number" then math.max(10, math.floor(item.RewardExp)) else 50,
+									Claimed = item.Claimed == true,
+									CooldownUntil = if typeof(item.CooldownUntil) == "number" and item.CooldownUntil > 0 then math.floor(item.CooldownUntil) else nil,
+								})
+							end
+						end
+					end
+					return out
+				end
+				profile.TaskBoard = {
+					DayKey = if typeof(tb.DayKey) == "number" then math.floor(tb.DayKey) else 0,
+					DailyTasks = sanitizeTaskList(tb.DailyTasks),
+					DailyBonusClaimed = tb.DailyBonusClaimed == true,
+					RandomTasks = sanitizeTaskList(tb.RandomTasks),
+					TotalCompleted = if typeof(tb.TotalCompleted) == "number" then math.max(0, math.floor(tb.TotalCompleted)) else 0,
+				}
+			end
 			if typeof(saved.WarehouseLevels) == "table" then savedWarehouseLevels = saved.WarehouseLevels end
 			if typeof(saved.WarehouseStock) == "table" then savedWarehouseStock = saved.WarehouseStock end
 		end
@@ -1233,6 +1281,7 @@ local function savePlayer(player: Player): ()
 		TotalDishesServed = profile.TotalDishesServed,
 		TotalPlaytimeSeconds = totalPlaytimeSec,
 		RedeemedCodes = profile.RedeemedCodes,
+		TaskBoard = profile.TaskBoard,
 		HasKevlarVest = profile.HasKevlarVest,
 		Armor = profile.Armor,
 		OwnedWeapons = profile.OwnedWeapons,

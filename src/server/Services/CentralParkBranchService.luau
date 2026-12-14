@@ -26,6 +26,7 @@ local CrewService = require("./CrewService")
 local MonetizationService = require("./MonetizationService")
 local SyndicateContractService = require("./SyndicateContractService")
 local CombatLockService = require("./CombatLockService")
+local TaskService = require("./TaskService")
 
 local CentralParkBranchService = {}
 
@@ -476,6 +477,8 @@ function CentralParkBranchService.TryDefendShakedown(player: Player): (boolean, 
 	MafiaVisualBuilder.PlayDeathSequence(enf, false, nil)
 	PlayerDataService.AddRewards(player, 260, 65, 45)
 	SyndicateContractService.RecordProgress(player, "EliminateHostiles", 1)
+	TaskService.RecordProgress(player, "KillHostiles", 1)
+	TaskService.RecordProgress(player, "DefendRaid", 1)
 	refreshBranchVisuals()
 	if onChangedCb then
 		onChangedCb(player)
@@ -551,6 +554,8 @@ local function spawnBistroShakedown(targetOwner: Player): ()
 			if owner and owner.Parent then
 				PlayerDataService.AddRewards(owner, 260, 65, 45)
 				SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+				TaskService.RecordProgress(owner, "KillHostiles", 1)
+				TaskService.RecordProgress(owner, "DefendRaid", 1)
 				sendToast(owner, "Central Park Bistro Shakedown repelled! (+260 Gold & +45 Rep)")
 				if onChangedCb then onChangedCb(owner) end
 			end
@@ -705,6 +710,7 @@ local function buildCentralParkMegaVault(): ()
 		megaVaultCooldowns[player.UserId] = now + MEGA_VAULT_COOLDOWN
 		local added, summary = WarehouseService.AddRandomStorageHaul(player, CENTRAL_PARK_STOCK_MIN, CENTRAL_PARK_STOCK_MAX)
 		PlayerDataService.AddRewards(player, 450, 120, 60)
+		TaskService.RecordProgress(player, "RaidSupply", 1)
 		sendToast(player, string.format("CENTRAL PARK HEIST! +450G, +60 Rep & %s!", summary))
 		if added > 0 and onChangedCb then
 			onChangedCb(player)

@@ -21,6 +21,7 @@ local SyndicateContractService = require("./SyndicateContractService")
 local SyndicateFamilyService = require("./SyndicateFamilyService")
 local CombatLockService = require("./CombatLockService")
 local LootDropService = require("./LootDropService")
+local TaskService = require("./TaskService")
 
 export type BlackMarketItemSpec = {
 	Id: string,
@@ -1048,6 +1049,10 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 				end
 			end
 			SyndicateContractService.RecordProgress(player, "EliminateHostiles", 1)
+			TaskService.RecordProgress(player, "KillHostiles", 1)
+			if isBossDrop then
+				TaskService.RecordProgress(player, "BossTakedown", 1)
+			end
 			recordPlayerKillStreak(player)
 		end
 		return true
@@ -2041,6 +2046,10 @@ function BlackMarketService.DeployC4Charge(player: Player): (boolean, string)
 							else
 								PlayerDataService.AddRewards(player, 85, 32, 18)
 								SyndicateContractService.RecordProgress(player, "EliminateHostiles", 1)
+								TaskService.RecordProgress(player, "KillHostiles", 1)
+								if tagName == "PenthouseBossUnit" or unit:GetAttribute("IsBoss") == true or unit:GetAttribute("IsMafiaBoss") == true then
+									TaskService.RecordProgress(player, "BossTakedown", 1)
+								end
 								for _, cb in ipairs(hostileKilledListeners) do
 									task.spawn(cb, player, unit, "C4 Breach Charge")
 								end

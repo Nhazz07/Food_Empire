@@ -42,6 +42,7 @@ local PlayerDataService = require("./PlayerDataService")
 local WarehouseService = require("./WarehouseService")
 local BlackMarketService = require("./BlackMarketService")
 local CombatLockService = require("./CombatLockService")
+local TaskService = require("./TaskService")
 
 export type RaidGroupId = RestaurantSecurityConfig.RaidGroupId
 export type RaidPenaltyResource = RestaurantSecurityConfig.RaidPenaltyResource
@@ -839,6 +840,7 @@ local function resolveRaidDefeated(raid: ActiveRaid): ()
 		end
 		for _, member in ipairs(members) do
 			PlayerDataService.AddRewards(member, rGold, rExp, rRep)
+			TaskService.RecordProgress(member, "DefendRaid", 1)
 			sendToast(
 				member,
 				string.format(

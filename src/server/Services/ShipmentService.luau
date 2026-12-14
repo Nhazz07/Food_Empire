@@ -11,6 +11,7 @@ local WarehouseConfig = require(
 local WarehouseService = require("./WarehouseService")
 local PlayerDataService = require("./PlayerDataService")
 local MonetizationService = require("./MonetizationService")
+local TaskService = require("./TaskService")
 
 export type ShipmentPhase = "Loading" | "EnRoute" | "Arrived"
 
@@ -337,6 +338,9 @@ local function claimShipmentForPlayer(st: ActiveShipmentState, player: Player, b
 
 	PlayerDataService.AddRewards(player, CLAIM_BONUS_GOLD, CLAIM_BONUS_EXP, 4)
 	if not byRaider then
+		TaskService.RecordProgress(player, "RaidSupply", 1)
+	end
+	if not byRaider then
 		player:SetAttribute("StolenShipmentUntil", os.clock() + 35)
 	end
 	local prefix = if byRaider then "Raider Chef stole " else "Stole "
@@ -605,6 +609,7 @@ function ShipmentService.TryCrackTerritoryVault(player: Player, categoryArg: str
 	local repReward = if usedKeycard then 45 else 35
 	local expReward = if usedKeycard then 70 else 55
 	PlayerDataService.AddRewards(player, goldReward, expReward, repReward)
+	TaskService.RecordProgress(player, "RaidSupply", 1)
 
 	local stockAdded = 0
 	if spec and WarehouseService.IsUnlocked(player, cat) then

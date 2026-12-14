@@ -13,6 +13,7 @@ local BlackMarketService = require("./BlackMarketService")
 local SyndicateContractService = require("./SyndicateContractService")
 local LootDropService = require("./LootDropService")
 local SyndicateFamilyService = require("./SyndicateFamilyService")
+local TaskService = require("./TaskService")
 
 local CombatService = {}
 
@@ -146,6 +147,10 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 						if enemyHum.Health <= 0 then
 							PlayerDataService.AddRewards(owner, RIVAL_KILL_COINS, RIVAL_KILL_EXP, RIVAL_KILL_REP)
 							SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+							TaskService.RecordProgress(owner, "KillHostiles", 1)
+							if unit:GetAttribute("IsBoss") == true then
+								TaskService.RecordProgress(owner, "BossTakedown", 1)
+							end
 							LootDropService.SpawnCombatLoot(enemyRoot.Position, false, owner, nil)
 						end
 					end
@@ -181,6 +186,10 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 								PlayerDataService.AddRewards(owner, MAFIA_KILL_COINS, MAFIA_KILL_EXP, MAFIA_KILL_REP)
 							end
 							SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+							TaskService.RecordProgress(owner, "KillHostiles", 1)
+							if isBoss then
+								TaskService.RecordProgress(owner, "BossTakedown", 1)
+							end
 							LootDropService.SpawnCombatLoot(enemyRoot.Position, isBoss, owner, nil)
 						end
 					end
@@ -209,6 +218,7 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 							else
 								PlayerDataService.AddRewards(owner, 65, 25, 15)
 							end
+							TaskService.RecordProgress(owner, "KillHostiles", 1)
 						end
 					end
 				end
@@ -243,6 +253,10 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 								local r = if typeof(rAttr) == "number" then rAttr else 40
 								PlayerDataService.AddRewards(owner, g, e, r)
 								SyndicateContractService.RecordProgress(owner, "EliminateHostiles", 1)
+								TaskService.RecordProgress(owner, "KillHostiles", 1)
+								if tagName == "PenthouseBossUnit" or unit:GetAttribute("IsBoss") == true or unit:GetAttribute("IsMafiaBoss") == true then
+									TaskService.RecordProgress(owner, "BossTakedown", 1)
+								end
 								BlackMarketService.NotifyHostileKilled(owner, unit, "Golden Spatula")
 							end
 						end
