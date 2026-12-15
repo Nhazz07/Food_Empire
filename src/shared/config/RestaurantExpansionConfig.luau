@@ -570,40 +570,40 @@ function RestaurantExpansionConfig.GetSeatingCapacity(restaurantLevel: number, h
 	return math.clamp(spec.MaxCustomers + vipBonus + coopBonus, 1, math.max(1, unlockedCount))
 end
 
--- Grand Circular Spiral Staircase Rotunda & Wing Archway Waypoints (Spiral centered at X=+6.5, Z=-41.5, walk radius=5.0!)
--- Each story spirals 360° smoothly: South (+6.5,-36.5) -> West (+1.5,-41.5) -> North (+6.5,-46.5) -> East (+11.5,-41.5) -> South Landing (+6.5,-35.5)
+-- Grand Circular Spiral Staircase Rotunda & Wing Archway Waypoints (Spiral centered at X=+8.5, Z=-45.0, walk radius=6.4!)
+-- Each story spirals 360° smoothly: South (+8.5,-38.6) -> West (+2.1,-45.0) -> North (+8.5,-51.4) -> East (+14.9,-45.0) -> South Landing (+8.5,-36.5)
 RestaurantExpansionConfig.STAIR_WAYPOINTS = {
 	EastWingArchway = Vector3.new(38.0, 3.6, -5.5),
 	WestWingArchway = Vector3.new(-38.0, 3.6, -4.5),
-	RearAtriumDoor = Vector3.new(6.5, 3.6, -31.0),
+	RearAtriumDoor = Vector3.new(8.5, 3.6, -31.0),
 	-- 1F -> 2F Spiral Staircase (Y = 0.80 -> 22.20)
-	BottomLobby = Vector3.new(6.5, 3.6, -35.8),
-	Stair1FQ1 = Vector3.new(1.5, 8.95, -41.5),
-	MidStairs = Vector3.new(6.5, 14.3, -46.5),
-	Stair1FQ3 = Vector3.new(11.5, 19.65, -41.5),
-	TopLanding = Vector3.new(6.5, 25.1, -35.5),
-	Floor2Entry = Vector3.new(6.5, 25.1, -27.5),
+	BottomLobby = Vector3.new(8.5, 3.6, -36.5),
+	Stair1FQ1 = Vector3.new(2.1, 8.95, -45.0),
+	MidStairs = Vector3.new(8.5, 14.3, -51.4),
+	Stair1FQ3 = Vector3.new(14.9, 19.65, -45.0),
+	TopLanding = Vector3.new(8.5, 25.1, -36.5),
+	Floor2Entry = Vector3.new(8.5, 25.1, -27.5),
 	-- 2F -> 3F Spiral Staircase (Y = 22.20 -> 43.60)
-	Floor2StairStart = Vector3.new(6.5, 25.1, -35.8),
-	Stair2FQ1 = Vector3.new(1.5, 30.45, -41.5),
-	Floor2StairMid = Vector3.new(6.5, 35.8, -46.5),
-	Stair2FQ3 = Vector3.new(11.5, 41.15, -41.5),
-	Floor3TopLanding = Vector3.new(6.5, 46.5, -35.5),
-	Floor3Entry = Vector3.new(6.5, 46.5, -27.5),
+	Floor2StairStart = Vector3.new(8.5, 25.1, -36.5),
+	Stair2FQ1 = Vector3.new(2.1, 30.45, -45.0),
+	Floor2StairMid = Vector3.new(8.5, 35.8, -51.4),
+	Stair2FQ3 = Vector3.new(14.9, 41.15, -45.0),
+	Floor3TopLanding = Vector3.new(8.5, 46.5, -36.5),
+	Floor3Entry = Vector3.new(8.5, 46.5, -27.5),
 	-- 3F -> 4F Spiral Staircase (Y = 43.60 -> 65.00)
-	Floor3StairStart = Vector3.new(6.5, 46.5, -35.8),
-	Stair3FQ1 = Vector3.new(1.5, 51.85, -41.5),
-	Floor3StairMid = Vector3.new(6.5, 57.2, -46.5),
-	Stair3FQ3 = Vector3.new(11.5, 62.55, -41.5),
-	Floor4TopLanding = Vector3.new(6.5, 67.9, -35.5),
-	Floor4Entry = Vector3.new(6.5, 67.9, -27.5),
+	Floor3StairStart = Vector3.new(8.5, 46.5, -36.5),
+	Stair3FQ1 = Vector3.new(2.1, 51.85, -45.0),
+	Floor3StairMid = Vector3.new(8.5, 57.2, -51.4),
+	Stair3FQ3 = Vector3.new(14.9, 62.55, -45.0),
+	Floor4TopLanding = Vector3.new(8.5, 67.9, -36.5),
+	Floor4Entry = Vector3.new(8.5, 67.9, -27.5),
 	-- 4F -> 5F Spiral Staircase (Y = 65.00 -> 86.40)
-	Floor4StairStart = Vector3.new(6.5, 67.9, -35.8),
-	Stair4FQ1 = Vector3.new(1.5, 73.25, -41.5),
-	Floor4StairMid = Vector3.new(6.5, 78.6, -46.5),
-	Stair4FQ3 = Vector3.new(11.5, 83.95, -41.5),
-	Floor5TopLanding = Vector3.new(6.5, 89.3, -35.5),
-	Floor5Entry = Vector3.new(6.5, 89.3, -27.5),
+	Floor4StairStart = Vector3.new(8.5, 67.9, -36.5),
+	Stair4FQ1 = Vector3.new(2.1, 73.25, -45.0),
+	Floor4StairMid = Vector3.new(8.5, 78.6, -51.4),
+	Stair4FQ3 = Vector3.new(14.9, 83.95, -45.0),
+	Floor5TopLanding = Vector3.new(8.5, 89.3, -36.5),
+	Floor5Entry = Vector3.new(8.5, 89.3, -27.5),
 }
 
 function RestaurantExpansionConfig.GetTierSpec(restaurantLevel: number): ExpansionTierSpec

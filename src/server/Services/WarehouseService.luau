@@ -435,6 +435,148 @@ function WarehouseService.HasIngredients(player: Player, required: { [string]: n
 	return true
 end
 
+export type StockPlan = {
+	Missing: { [string]: number },
+	Cost: number,
+	CanFit: boolean,
+	Reason: string,
+}
+
+-- Works out what is missing from the Warehouses, what the Market would charge to fill it,
+-- and whether the unlocked Warehouses have enough free space to hold it.
+function WarehouseService.PlanStockPurchase(player: Player, required: { [string]: number }): StockPlan
+	local state = ensureState(player)
+	local missing: { [string]: number } = {}
+	local cost = 0
+	local needPerCat: { [string]: number } = {}
+	for ingredient, needed in pairs(required) do
+		local short = needed - (state.Stock[ingredient] or 0)
+		if short > 0 then
+			missing[ingredient] = short
+			cost += short * WarehouseConfig.GetIngredientUnitPrice(ingredient)
+			local cat = WarehouseConfig.IngredientToCategory[ingredient]
+			if cat then
+				needPerCat[cat] = (needPerCat[cat] or 0) + short
+			end
+		end
+	end
+	for cat, qty in pairs(needPerCat) do
+		local category = cat :: WarehouseCategory
+		local spec = WarehouseConfig.Specs[category]
+		local label = if spec then spec.ShortLabel else cat
+		if not WarehouseService.IsUnlocked(player, category) then
+			return { Missing = missing, Cost = cost, CanFit = false, Reason = string.format("Unlock the %s Warehouse in Storage [B]", label) }
+		end
+		local space = WarehouseService.GetCapacity(player, category) - WarehouseService.GetCategoryTotal(player, category)
+		if space < qty then
+			return { Missing = missing, Cost = cost, CanFit = false, Reason = string.format("%s Warehouse is full (need %d free space) - upgrade it in Storage [B]", label, qty) }
+		end
+	end
+	return { Missing = missing, Cost = cost, CanFit = true, Reason = "OK" }
+end
+
+-- Automatically buys every missing ingredient from the Market for Gold (free = true when already paid with Robux).
+function WarehouseService.AutoBuyMissing(player: Player, required: { [string]: number }, free: boolean?): (boolean, string, number)
+	local plan = WarehouseService.PlanStockPurchase(player, required)
+	if next(plan.Missing) == nil then
+		return true, "OK", 0
+	end
+	if not plan.CanFit then
+		return false, plan.Reason, 0
+	end
+	local paid = 0
+	if not free and plan.Cost > 0 then
+		if not spendCoinsHandler or not spendCoinsHandler(player, plan.Cost) then
+			return false, string.format("Need %d Gold to auto-buy missing stock!", plan.Cost), 0
+		end
+		paid = plan.Cost
+	end
+	for ingredient, qty in pairs(plan.Missing) do
+		WarehouseService.AddIngredient(player, ingredient, qty)
+	end
+	return true, string.format("Auto-bought missing stock for %d Gold", paid), paid
+end
+
+-- Direct Storage [B] shop purchase for a single ingredient (e.g. +10 Fish, +10 Carrot, +10 Mango, +10 Beef)
+function WarehouseService.TryBuyIngredient(player: Player, ingredient: string, amount: number): (boolean, string)
+	local category = WarehouseConfig.IngredientToCategory[ingredient]
+	if not category then
+		return false, "Unknown ingredient!"
+	end
+	local spec = WarehouseConfig.Specs[category]
+	local catLabel = if spec then spec.ShortLabel else category
+	if not WarehouseService.IsUnlocked(player, category) then
+		return false, string.format("Unlock the %s Warehouse first!", catLabel)
+	end
+
+	local cap = WarehouseService.GetCapacity(player, category)
+	local curTotal = WarehouseService.GetCategoryTotal(player, category)
+	local spaceLeft = math.max(0, cap - curTotal)
+	if spaceLeft <= 0 then
+		return false, string.format("%s Warehouse is full (%d/%d)! Upgrade capacity first.", catLabel, curTotal, cap)
+	end
+
+	local reqQty = math.clamp(math.floor(amount or 10), 1, 500)
+	local buyQty = math.min(reqQty, spaceLeft)
+	local unitPrice = WarehouseConfig.GetIngredientUnitPrice(ingredient)
+	local totalCost = buyQty * unitPrice
+
+	if not spendCoinsHandler or not spendCoinsHandler(player, totalCost) then
+		return false, string.format("Need %d Gold to buy %dx %s!", totalCost, buyQty, WarehouseConfig.IngredientDisplayNames[ingredient] or ingredient)
+	end
+
+	WarehouseService.AddIngredient(player, ingredient, buyQty)
+	local niceName = WarehouseConfig.IngredientDisplayNames[ingredient] or ingredient
+	return true, string.format("Bought +%d %s for %dG!", buyQty, niceName, totalCost)
+end
+
+-- Direct Storage [B] shop purchase for a balanced category pack (amount <= 0 fills remaining warehouse capacity!)
+function WarehouseService.TryBuyCategoryPack(player: Player, category: WarehouseCategory, amount: number): (boolean, string)
+	local spec = WarehouseConfig.Specs[category]
+	if not spec then
+		return false, "Unknown warehouse category!"
+	end
+	if not WarehouseService.IsUnlocked(player, category) then
+		return false, string.format("Unlock the %s Warehouse first!", spec.ShortLabel)
+	end
+
+	local cap = WarehouseService.GetCapacity(player, category)
+	local curTotal = WarehouseService.GetCategoryTotal(player, category)
+	local spaceLeft = math.max(0, cap - curTotal)
+	if spaceLeft <= 0 then
+		return false, string.format("%s Warehouse is full (%d/%d)! Upgrade capacity first.", spec.ShortLabel, curTotal, cap)
+	end
+
+	local targetQty = if amount <= 0 then spaceLeft else math.min(math.floor(amount), spaceLeft)
+	-- Use the first 3 core ingredients per warehouse (Fish/Shrimp/Crab, Carrot/Potato/Cabbage, Mango/Banana/Orange, Beef/Chicken/Pork)
+	local poolCount = math.min(3, #spec.Ingredients)
+	local baseEach = math.floor(targetQty / poolCount)
+	local rem = targetQty - baseEach * poolCount
+
+	local plan: { [string]: number } = {}
+	local totalCost = 0
+	for i = 1, poolCount do
+		local ing = spec.Ingredients[i]
+		local qty = baseEach + (if i <= rem then 1 else 0)
+		if qty > 0 then
+			plan[ing] = qty
+			totalCost += qty * WarehouseConfig.GetIngredientUnitPrice(ing)
+		end
+	end
+
+	if totalCost <= 0 then
+		return false, "Nothing to buy!"
+	end
+	if not spendCoinsHandler or not spendCoinsHandler(player, totalCost) then
+		return false, string.format("Need %d Gold to buy +%d %s stock!", totalCost, targetQty, spec.ShortLabel)
+	end
+
+	for ing, qty in pairs(plan) do
+		WarehouseService.AddIngredient(player, ing, qty)
+	end
+	return true, string.format("Bought +%d %s stock for %dG!", targetQty, spec.ShortLabel, totalCost)
+end
+
 function WarehouseService.ConsumeIngredients(player: Player, required: { [string]: number }): boolean
 	if not WarehouseService.HasIngredients(player, required) then
 		return false

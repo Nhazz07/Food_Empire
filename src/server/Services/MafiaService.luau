@@ -122,40 +122,40 @@ local function buildMafiaModel(index: number, spawnPos: Vector3, isBoss: boolean
 	local head = rig.Head
 	local tieCol = if isBoss then Color3.fromRGB(186, 148, 68) else Color3.fromRGB(154, 30, 38)
 
-	-- Restrained Dark-Noir Nameplate + HP Bar (Zero Emojis)
+	-- Restrained Dark-Noir Nameplate + HP Bar (-25% compact Central Park size, Zero Emojis)
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(if isBoss then 196 else 168, 42)
-	bb.StudsOffset = Vector3.new(0, 3.1 * scale, 0)
-	bb.MaxDistance = 155
+	bb.Size = UDim2.fromOffset(if isBoss then 147 else 126, 31)
+	bb.StudsOffset = Vector3.new(0, 2.9 * scale, 0)
+	bb.MaxDistance = 76
 	bb.Parent = head
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 0, 21)
+	label.Size = UDim2.new(1, 0, 0, 16)
 	label.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
 	label.BackgroundTransparency = 0.08
 	label.Font = Enum.Font.GothamBlack
 	label.Text = if isBoss then "MAFIA CAPO BOSS" else "FOOD MAFIA ENFORCER"
-	label.TextSize = if isBoss then 11 else 10
+	label.TextSize = if isBoss then 9 else 8
 	label.TextColor3 = if isBoss then Color3.fromRGB(238, 194, 114) else Color3.fromRGB(228, 128, 130)
 	label.Parent = bb
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 4)
+	c.CornerRadius = UDim.new(0, 3)
 	c.Parent = label
 	local st = Instance.new("UIStroke")
 	st.Color = tieCol
-	st.Thickness = 1.2
+	st.Thickness = 1.0
 	st.Parent = label
 
 	local maxHp = math.floor((if isBoss then 320 else 200) * hpMult + 0.5)
 
 	local hpBg = Instance.new("Frame")
 	hpBg.Name = "HPBarBg"
-	hpBg.Position = UDim2.new(0.04, 0, 0, 24)
-	hpBg.Size = UDim2.new(0.92, 0, 0, 13)
+	hpBg.Position = UDim2.new(0.04, 0, 0, 18)
+	hpBg.Size = UDim2.new(0.92, 0, 0, 10)
 	hpBg.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
 	hpBg.Parent = bb
 	local hpc = Instance.new("UICorner")
-	hpc.CornerRadius = UDim.new(0, 3)
+	hpc.CornerRadius = UDim.new(0, 2)
 	hpc.Parent = hpBg
 
 	local hpFill = Instance.new("Frame")
@@ -164,7 +164,7 @@ local function buildMafiaModel(index: number, spawnPos: Vector3, isBoss: boolean
 	hpFill.BackgroundColor3 = Color3.fromRGB(154, 30, 38)
 	hpFill.Parent = hpBg
 	local hpfc = Instance.new("UICorner")
-	hpfc.CornerRadius = UDim.new(0, 3)
+	hpfc.CornerRadius = UDim.new(0, 2)
 	hpfc.Parent = hpFill
 
 	local hpText = Instance.new("TextLabel")
@@ -173,7 +173,7 @@ local function buildMafiaModel(index: number, spawnPos: Vector3, isBoss: boolean
 	hpText.BackgroundTransparency = 1
 	hpText.Font = Enum.Font.GothamBold
 	hpText.Text = string.format("%d / %d HP", maxHp, maxHp)
-	hpText.TextSize = 9
+	hpText.TextSize = 7
 	hpText.TextColor3 = Color3.fromRGB(238, 236, 232)
 	hpText.ZIndex = 3
 	hpText.Parent = hpBg

@@ -33,7 +33,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Master Pro Chef",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 149,
+		RobuxPrice = 79,
 		Badge = "BEST SELLER",
 		Description = "Hustling Golden Pro Chef in your HQ! Sources free Gourmet Fish every 16s, Auto-Cooks & Auto-Serves every 4s (+50% Speed & +35% Value)!",
 		AccentColor = Color3.fromRGB(246, 178, 38),
@@ -43,7 +43,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Raider Chef Squad (2x)",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 99,
+		RobuxPrice = 49,
 		Badge = "AUTO CAPTURE",
 		Description = "Instantly deploys 2 Team Raider Chefs who march across the island capturing Neutral & Rival territories and fighting Rival Chefs for you!",
 		AccentColor = Color3.fromRGB(232, 74, 88),
@@ -53,7 +53,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "VIP Empire Staff Pack",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 249,
+		RobuxPrice = 129,
 		Badge = "FAST EMPIRE",
 		Description = "Spawns 2 Elite Sous-Chefs in your HQ + +2 Bonus Staff Slots + 2x Ingredient Auto-Delivery from Territories!",
 		AccentColor = Color3.fromRGB(148, 76, 232),
@@ -63,7 +63,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "2x Coins & Rep VIP",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 199,
+		RobuxPrice = 99,
 		Badge = "2X BOOST",
 		Description = "Permanent 2x Coins & 2x Reputation on all food sold! Climb to Food Emperor twice as fast.",
 		AccentColor = Color3.fromRGB(52, 178, 108),
@@ -73,7 +73,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Instant Empire Crate",
 		Kind = "DevProduct",
 		AssetId = 0, -- Replace 0 with your Developer Product ID from Roblox Creator Hub
-		RobuxPrice = 49,
+		RobuxPrice = 25,
 		Badge = "INSTANT BOOST",
 		Description = "Instant +600 Coins & +10 of EVERY ingredient (Fish, Meat, Veg & Fruit) straight into your Warehouses!",
 		AccentColor = Color3.fromRGB(48, 156, 234),
@@ -83,7 +83,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Golden Emperor Pistol",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 129,
+		RobuxPrice = 69,
 		Badge = "BLACK MARKET VIP",
 		Description = "Permanent Mythic 24K Gold 9mm pistol (15-rd mag, 46 DMG, rapid 1.2s reload) + starter ammo!",
 		AccentColor = Color3.fromRGB(255, 208, 56),
@@ -93,7 +93,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Crimson Dragon AR",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 249,
+		RobuxPrice = 129,
 		Badge = "MYTHIC RIFLE",
 		Description = "Permanent Mythic Crimson-Gold 5.56mm assault rifle (35-rd mag, 39 DMG, tight recoil)!",
 		AccentColor = Color3.fromRGB(238, 52, 74),
@@ -103,7 +103,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Boss Bodyguard Commander",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 199,
+		RobuxPrice = 99,
 		Badge = "ELITE SQUAD",
 		Description = "Permanently unlocks the 780 HP Boss Bodyguard (+20% Squad Command Aura) with no level requirement!",
 		AccentColor = Color3.fromRGB(246, 186, 48),
@@ -113,7 +113,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Golden Emperor Guard Suit",
 		Kind = "GamePass",
 		AssetId = 0, -- Replace 0 with your Game Pass ID from Roblox Creator Hub
-		RobuxPrice = 119,
+		RobuxPrice = 59,
 		Badge = "ROYAL COSMETIC",
 		Description = "Permanent Mythic Royal Gold Armored Suit for your Bodyguards (+130 HP, +12 DMG, +2 Speed)!",
 		AccentColor = Color3.fromRGB(246, 196, 48),
@@ -123,7 +123,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Full Ammo Resupply Crate",
 		Kind = "DevProduct",
 		AssetId = 0, -- Replace 0 with your Developer Product ID from Roblox Creator Hub
-		RobuxPrice = 39,
+		RobuxPrice = 19,
 		Badge = "CONSUMABLE",
 		Description = "Instantly refills ALL 5 Black Market ammunition calibers (9mm, 12G, .45, 5.56mm, .308) to 100% Max Reserve!",
 		AccentColor = Color3.fromRGB(242, 168, 48),
@@ -133,7 +133,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Syndicate War Chest",
 		Kind = "DevProduct",
 		AssetId = 0, -- Replace 0 with your Developer Product ID from Roblox Creator Hub
-		RobuxPrice = 59,
+		RobuxPrice = 29,
 		Badge = "WAR PACK",
 		Description = "Instant 100/100 Kevlar Armor + Full Base HP + +750 Gold & +60 rounds for your equipped weapon!",
 		AccentColor = Color3.fromRGB(52, 164, 242),
@@ -143,7 +143,7 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Samurai Mafia Strike Squad (5m)",
 		Kind = "DevProduct",
 		AssetId = 0, -- Replace 0 with your Developer Product ID from Roblox Creator Hub
-		RobuxPrice = 199,
+		RobuxPrice = 89,
 		Badge = "5M CONTRACT",
 		Description = "Hires 3 elite Kurogane Samurai Mafia enforcers (stronger than rival samurai) for 5 minutes to fight rival mafia & capture restaurants (or hire for 100,000 Gold)!",
 		AccentColor = Color3.fromRGB(168, 42, 48),
@@ -153,44 +153,44 @@ local Items: { [string]: MonetizationItem } = {
 		DisplayName = "Ninja Assassin Mafia Squad (5m)",
 		Kind = "DevProduct",
 		AssetId = 0, -- Replace 0 with your Developer Product ID from Roblox Creator Hub
-		RobuxPrice = 199,
+		RobuxPrice = 89,
 		Badge = "5M CONTRACT",
 		Description = "Hires 3 elite Kage Ninja Mafia assassins (stronger than rival mafia) for 5 minutes with shadow-step blade clashes (or hire for 100,000 Gold)!",
 		AccentColor = Color3.fromRGB(62, 68, 86),
 	},
 }
 
--- Dual-Currency Robux Alternatives for Gold Upgrades & Shop Items (Existing Robux Store prices above stay 100% unchanged!)
+-- Dual-Currency Robux Alternatives for Gold Upgrades & Shop Items (Affordable impulse-friendly Robux pricing!)
 local DualRobuxOptions: { [string]: DualRobuxOptionSpec } = {
-	UpgradeHQ_Low = { Key = "UpgradeHQ_Low", DisplayName = "Restaurant HQ Upgrade (Lv.2-3)", RobuxPrice = 49, AssetId = 0 },
-	UpgradeHQ_Mid = { Key = "UpgradeHQ_Mid", DisplayName = "Restaurant HQ Upgrade (Lv.4-5)", RobuxPrice = 79, AssetId = 0 },
-	UpgradeHQ_High = { Key = "UpgradeHQ_High", DisplayName = "Restaurant HQ Upgrade (Lv.6-8)", RobuxPrice = 119, AssetId = 0 },
-	UpgradeHQ_Max = { Key = "UpgradeHQ_Max", DisplayName = "Restaurant HQ Upgrade (Lv.9-10)", RobuxPrice = 169, AssetId = 0 },
-	UpgradeHQ_Imperial = { Key = "UpgradeHQ_Imperial", DisplayName = "Restaurant HQ Upgrade (Lv.11-13)", RobuxPrice = 219, AssetId = 0 },
-	UpgradeHQ_Supreme = { Key = "UpgradeHQ_Supreme", DisplayName = "Restaurant HQ Upgrade (Lv.14-15)", RobuxPrice = 279, AssetId = 0 },
-	UnlockWarehouse = { Key = "UnlockWarehouse", DisplayName = "Unlock Ingredient Warehouse", RobuxPrice = 39, AssetId = 0 },
-	UpgradeWarehouse = { Key = "UpgradeWarehouse", DisplayName = "Upgrade Ingredient Warehouse", RobuxPrice = 49, AssetId = 0 },
-	BuyDualStove = { Key = "BuyDualStove", DisplayName = "Dual-Stove Kitchen Line", RobuxPrice = 59, AssetId = 0 },
-	BuyVIPBooths = { Key = "BuyVIPBooths", DisplayName = "VIP Private Dining Booths", RobuxPrice = 79, AssetId = 0 },
-	HireCrew = { Key = "HireCrew", DisplayName = "Hire Kitchen Chef", RobuxPrice = 39, AssetId = 0 },
-	HireWaiter = { Key = "HireWaiter", DisplayName = "Hire Dining Waiter", RobuxPrice = 39, AssetId = 0 },
-	HireCourier = { Key = "HireCourier", DisplayName = "Hire Motorbike Courier", RobuxPrice = 49, AssetId = 0 },
-	BuyCentralParkBranch = { Key = "BuyCentralParkBranch", DisplayName = "Central Park Bistro Branch", RobuxPrice = 69, AssetId = 0 },
-	UpgradeDefenses = { Key = "UpgradeDefenses", DisplayName = "Base Defenses Upgrade", RobuxPrice = 59, AssetId = 0 },
+	UpgradeHQ_Low = { Key = "UpgradeHQ_Low", DisplayName = "Restaurant HQ Upgrade (Lv.2-3)", RobuxPrice = 25, AssetId = 0 },
+	UpgradeHQ_Mid = { Key = "UpgradeHQ_Mid", DisplayName = "Restaurant HQ Upgrade (Lv.4-5)", RobuxPrice = 39, AssetId = 0 },
+	UpgradeHQ_High = { Key = "UpgradeHQ_High", DisplayName = "Restaurant HQ Upgrade (Lv.6-8)", RobuxPrice = 59, AssetId = 0 },
+	UpgradeHQ_Max = { Key = "UpgradeHQ_Max", DisplayName = "Restaurant HQ Upgrade (Lv.9-10)", RobuxPrice = 89, AssetId = 0 },
+	UpgradeHQ_Imperial = { Key = "UpgradeHQ_Imperial", DisplayName = "Restaurant HQ Upgrade (Lv.11-13)", RobuxPrice = 119, AssetId = 0 },
+	UpgradeHQ_Supreme = { Key = "UpgradeHQ_Supreme", DisplayName = "Restaurant HQ Upgrade (Lv.14-15)", RobuxPrice = 149, AssetId = 0 },
+	UnlockWarehouse = { Key = "UnlockWarehouse", DisplayName = "Unlock Ingredient Warehouse", RobuxPrice = 19, AssetId = 0 },
+	UpgradeWarehouse = { Key = "UpgradeWarehouse", DisplayName = "Upgrade Ingredient Warehouse", RobuxPrice = 25, AssetId = 0 },
+	BuyDualStove = { Key = "BuyDualStove", DisplayName = "Dual-Stove Kitchen Line", RobuxPrice = 29, AssetId = 0 },
+	BuyVIPBooths = { Key = "BuyVIPBooths", DisplayName = "VIP Private Dining Booths", RobuxPrice = 39, AssetId = 0 },
+	HireCrew = { Key = "HireCrew", DisplayName = "Hire Kitchen Chef", RobuxPrice = 19, AssetId = 0 },
+	HireWaiter = { Key = "HireWaiter", DisplayName = "Hire Dining Waiter", RobuxPrice = 19, AssetId = 0 },
+	HireCourier = { Key = "HireCourier", DisplayName = "Hire Motorbike Courier", RobuxPrice = 25, AssetId = 0 },
+	BuyCentralParkBranch = { Key = "BuyCentralParkBranch", DisplayName = "Central Park Bistro Branch", RobuxPrice = 35, AssetId = 0 },
+	UpgradeDefenses = { Key = "UpgradeDefenses", DisplayName = "Base Defenses Upgrade", RobuxPrice = 29, AssetId = 0 },
 	-- Tactical Gadgets & Supplies Dual-Currency Options
-	BuySmokeGrenades = { Key = "BuySmokeGrenades", DisplayName = "3x Tactical Smoke Grenades", RobuxPrice = 19, AssetId = 0 },
-	BuyFlashbangs = { Key = "BuyFlashbangs", DisplayName = "3x Flashbang Stun Grenades", RobuxPrice = 25, AssetId = 0 },
-	BuyC4Charges = { Key = "BuyC4Charges", DisplayName = "2x C4 Breach Charges", RobuxPrice = 35, AssetId = 0 },
-	BuyShadowDash = { Key = "BuyShadowDash", DisplayName = "Shadow Smoke Dash (Permanent)", RobuxPrice = 89, AssetId = 0 },
+	BuySmokeGrenades = { Key = "BuySmokeGrenades", DisplayName = "3x Tactical Smoke Grenades", RobuxPrice = 10, AssetId = 0 },
+	BuyFlashbangs = { Key = "BuyFlashbangs", DisplayName = "3x Flashbang Stun Grenades", RobuxPrice = 15, AssetId = 0 },
+	BuyC4Charges = { Key = "BuyC4Charges", DisplayName = "2x C4 Breach Charges", RobuxPrice = 19, AssetId = 0 },
+	BuyShadowDash = { Key = "BuyShadowDash", DisplayName = "Shadow Smoke Dash (Permanent)", RobuxPrice = 49, AssetId = 0 },
 	-- Timed Restaurant Security Contracts Dual-Currency Options (5m & 10m)
-	HireCompanion_Ninja_5m = { Key = "HireCompanion_Ninja_5m", DisplayName = "Shadow Ninja (5m Contract)", RobuxPrice = 19, AssetId = 0 },
-	HireCompanion_Ninja_10m = { Key = "HireCompanion_Ninja_10m", DisplayName = "Shadow Ninja (10m Contract)", RobuxPrice = 35, AssetId = 0 },
-	HireCompanion_Bodyguard_5m = { Key = "HireCompanion_Bodyguard_5m", DisplayName = "Restaurant Bodyguard (5m Contract)", RobuxPrice = 25, AssetId = 0 },
-	HireCompanion_Bodyguard_10m = { Key = "HireCompanion_Bodyguard_10m", DisplayName = "Restaurant Bodyguard (10m Contract)", RobuxPrice = 45, AssetId = 0 },
-	HireCompanion_Assassin_5m = { Key = "HireCompanion_Assassin_5m", DisplayName = "Crimson Assassin (5m Contract)", RobuxPrice = 39, AssetId = 0 },
-	HireCompanion_Assassin_10m = { Key = "HireCompanion_Assassin_10m", DisplayName = "Crimson Assassin (10m Contract)", RobuxPrice = 69, AssetId = 0 },
-	HireCompanion_EliteBodyguard_5m = { Key = "HireCompanion_EliteBodyguard_5m", DisplayName = "Elite Bodyguard (5m Contract)", RobuxPrice = 49, AssetId = 0 },
-	HireCompanion_EliteBodyguard_10m = { Key = "HireCompanion_EliteBodyguard_10m", DisplayName = "Elite Bodyguard (10m Contract)", RobuxPrice = 89, AssetId = 0 },
+	HireCompanion_Ninja_5m = { Key = "HireCompanion_Ninja_5m", DisplayName = "Shadow Ninja (5m Contract)", RobuxPrice = 10, AssetId = 0 },
+	HireCompanion_Ninja_10m = { Key = "HireCompanion_Ninja_10m", DisplayName = "Shadow Ninja (10m Contract)", RobuxPrice = 19, AssetId = 0 },
+	HireCompanion_Bodyguard_5m = { Key = "HireCompanion_Bodyguard_5m", DisplayName = "Restaurant Bodyguard (5m Contract)", RobuxPrice = 15, AssetId = 0 },
+	HireCompanion_Bodyguard_10m = { Key = "HireCompanion_Bodyguard_10m", DisplayName = "Restaurant Bodyguard (10m Contract)", RobuxPrice = 25, AssetId = 0 },
+	HireCompanion_Assassin_5m = { Key = "HireCompanion_Assassin_5m", DisplayName = "Crimson Assassin (5m Contract)", RobuxPrice = 19, AssetId = 0 },
+	HireCompanion_Assassin_10m = { Key = "HireCompanion_Assassin_10m", DisplayName = "Crimson Assassin (10m Contract)", RobuxPrice = 35, AssetId = 0 },
+	HireCompanion_EliteBodyguard_5m = { Key = "HireCompanion_EliteBodyguard_5m", DisplayName = "Elite Bodyguard (5m Contract)", RobuxPrice = 25, AssetId = 0 },
+	HireCompanion_EliteBodyguard_10m = { Key = "HireCompanion_EliteBodyguard_10m", DisplayName = "Elite Bodyguard (10m Contract)", RobuxPrice = 45, AssetId = 0 },
 }
 
 local function getHQUpgradeRobuxPrice(nextLevel: number): number

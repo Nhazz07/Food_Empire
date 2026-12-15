@@ -239,45 +239,45 @@ local function buildApexUnit(rt: RestaurantRuntime, isBoss: boolean, isRevenge: 
 
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "ApexMafiaTag"
-	bb.Size = UDim2.fromOffset(210, 42)
-	bb.StudsOffset = Vector3.new(0, 3.2 * scale, 0)
-	bb.MaxDistance = 165
+	bb.Size = UDim2.fromOffset(156, 31)
+	bb.StudsOffset = Vector3.new(0, 2.95 * scale, 0)
+	bb.MaxDistance = 76
 	bb.Parent = head
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, 0, 0, 20)
+	lbl.Size = UDim2.new(1, 0, 0, 15)
 	lbl.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
 	lbl.BackgroundTransparency = 0.08
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.Text = title
-	lbl.TextSize = 10
+	lbl.TextSize = 8
 	lbl.TextColor3 = if isBoss then Color3.fromRGB(238, 192, 114) else Color3.fromRGB(224, 126, 128)
 	lbl.Parent = bb
-	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 4)
+	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 3)
 	local st = Instance.new("UIStroke")
 	st.Color = Color3.fromRGB(132, 34, 42)
-	st.Thickness = 1.2
+	st.Thickness = 1.0
 	st.Parent = lbl
 
 	local hpBg = Instance.new("Frame")
-	hpBg.Position = UDim2.new(0.03, 0, 0, 23)
-	hpBg.Size = UDim2.new(0.94, 0, 0, 14)
+	hpBg.Position = UDim2.new(0.03, 0, 0, 17)
+	hpBg.Size = UDim2.new(0.94, 0, 0, 11)
 	hpBg.BackgroundColor3 = Color3.fromRGB(14, 15, 19)
 	hpBg.Parent = bb
-	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 2)
 
 	local hpFill = Instance.new("Frame")
 	hpFill.Size = UDim2.fromScale(1, 1)
 	hpFill.BackgroundColor3 = Color3.fromRGB(154, 30, 38)
 	hpFill.Parent = hpBg
-	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 2)
 
 	local hpTxt = Instance.new("TextLabel")
 	hpTxt.Size = UDim2.fromScale(1, 1)
 	hpTxt.BackgroundTransparency = 1
 	hpTxt.Font = Enum.Font.GothamBold
 	hpTxt.Text = string.format("%d / %d HP", maxHP, maxHP)
-	hpTxt.TextSize = 9
+	hpTxt.TextSize = 7
 	hpTxt.TextColor3 = Color3.fromRGB(238, 236, 232)
 	hpTxt.ZIndex = 3
 	hpTxt.Parent = hpBg
@@ -422,9 +422,9 @@ local function buildRestaurantBuilding(rt: RestaurantRuntime): ()
 
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "MafiaRestaurantSign"
-	bb.Size = UDim2.fromOffset(330, 46)
-	bb.StudsOffset = Vector3.new(0, 16.0, 0)
-	bb.MaxDistance = 260
+	bb.Size = UDim2.fromOffset(248, 34)
+	bb.StudsOffset = Vector3.new(0, 14.5, 0)
+	bb.MaxDistance = 95
 	bb.Parent = floor
 
 	local lbl = Instance.new("TextLabel")
@@ -432,7 +432,7 @@ local function buildRestaurantBuilding(rt: RestaurantRuntime): ()
 	lbl.BackgroundColor3 = Color3.fromRGB(14, 16, 21)
 	lbl.BackgroundTransparency = 0.08
 	lbl.Font = Enum.Font.GothamBlack
-	lbl.TextSize = 11
+	lbl.TextSize = 9
 	lbl.TextColor3 = Color3.fromRGB(234, 196, 126)
 	lbl.Parent = bb
 	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)

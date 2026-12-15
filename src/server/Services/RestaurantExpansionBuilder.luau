@@ -19,6 +19,7 @@ local MafiaVisualBuilder = require(
 	ReplicatedStorage:WaitForChild("shared"):WaitForChild("utils"):WaitForChild("MafiaVisualBuilder")
 )
 local DayNightService = require("./DayNightService")
+local SeatService = require("./SeatService")
 
 local RestaurantExpansionBuilder = {}
 
@@ -831,12 +832,12 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- Seamless Floor-1 Subfloor recessed cleanly 0.08 below DiningFloor (top 0.72 vs 0.80 -> ZERO floor z-fighting!)
 	mPart("MainHall_FlushSubfloor", Vector3.new(77.4, 0.44, 50.4), CFrame.new(0, 0.50, -6.2), palette.FloorWood, Enum.Material.WoodPlanks, true)
 
-	-- Sculptural Grand Circular Spiral Staircase (32 smooth radial treads per 316° flight, centered at (cx, cz), velvet runner, brass nosing & curved balustrade!)
-	-- Leaves a 44° flat South Landing gate (a=68°..112°) facing the Mezzanine Bridge so every floor enters/exits cleanly with ZERO gaps or collisions!
-	local SPIRAL_CX = 6.5
-	local SPIRAL_CZ = -41.5
-	local SPIRAL_CORE_R = 1.6
-	local SPIRAL_OUTER_R = 8.0
+	-- Sculptural Grand Circular Spiral Staircase (40 smooth wide radial treads per 308° flight, centered at (cx, cz), plush velvet runner, brass leading nosing & solid curved balustrade!)
+	-- Leaves a wide 52° flat South Landing gate (a=64°..116°) facing the Mezzanine Bridge so every floor enters/exits cleanly with ZERO gaps, sticking, or collisions!
+	local SPIRAL_CX = 8.5
+	local SPIRAL_CZ = -45.0
+	local SPIRAL_CORE_R = 1.8
+	local SPIRAL_OUTER_R = 11.0
 
 	local function addSpiralStaircase(
 		prefix: string,
@@ -849,53 +850,59 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		stepCol: Color3,
 		stepMat: Enum.Material
 	): ()
-		local steps = 32
-		local startDeg = 112.0
-		local sweepDeg = 316.0 -- Sweeps 112° -> 180° (W) -> 270° (N) -> 360° (E) -> 428° (= 68° S-Landing)
+		local steps = 40
+		local startDeg = 116.0
+		local sweepDeg = 308.0 -- Sweeps 116° -> 180° (W) -> 270° (N) -> 360° (E) -> 424° (= 64° S-Landing)
 		local stepDeg = sweepDeg / steps
 		local dy = (endY - startY) / steps
 		local radLen = outerR - coreR
 		local midR = (coreR + outerR) * 0.5
-		local railR = outerR - 0.16
+		local railR = outerR - 0.22
+		local treadDepth = 2.25
 
 		local prevRailPos: Vector3? = nil
 		local prevKneePos: Vector3? = nil
+		local prevGuardPos: Vector3? = nil
 		for i = 1, steps do
 			local a = math.rad(startDeg + (i - 0.5) * stepDeg)
 			local cosA = math.cos(a)
 			local sinA = math.sin(a)
 			local stepTopY = startY + i * dy
-			local treadCF = CFrame.new(cx + cosA * midR, stepTopY - 0.36, cz + sinA * midR) * CFrame.Angles(0, -a, 0)
+			local treadCF = CFrame.new(cx + cosA * midR, stepTopY - 0.34, cz + sinA * midR) * CFrame.Angles(0, -a, 0)
 
-			-- Walkable wood tread (overlap slightly along tangent so zero cracks between risers!)
-			local tread = mPart(prefix .. "_Step_" .. tostring(i), Vector3.new(radLen, 0.72, 1.92), treadCF, stepCol, stepMat, true)
+			-- Walkable wide wood tread (silky 0.535-stud rise & smooth tangent overlap -> zero cracks or getting stuck!)
+			local tread = mPart(prefix .. "_Step_" .. tostring(i), Vector3.new(radLen, 0.68, treadDepth), treadCF, stepCol, stepMat, true)
 			if tread then
 				tread.CanQuery = true
 			end
-			-- Plush burgundy velvet carpet inlay + gleaming brass leading-edge stair nosing
-			mPart(prefix .. "_Runner_" .. tostring(i), Vector3.new(radLen - 2.1, 0.06, 1.56), treadCF * CFrame.new(0, 0.39, 0), velvetRed, Enum.Material.Fabric, false)
-			mPart(prefix .. "_Nose_" .. tostring(i), Vector3.new(radLen - 0.08, 0.12, 0.16), treadCF * CFrame.new(0, 0.34, -0.92), palette.BrassAccent, Enum.Material.Metal, false)
+			-- Plush burgundy velvet carpet inlay + gleaming brass leading-edge stair nosing on the FRONT (+Z) step edge!
+			mPart(prefix .. "_Runner_" .. tostring(i), Vector3.new(radLen - 2.4, 0.06, 1.82), treadCF * CFrame.new(0, 0.36, 0), velvetRed, Enum.Material.Fabric, false)
+			mPart(prefix .. "_Nose_" .. tostring(i), Vector3.new(radLen - 0.12, 0.10, 0.16), treadCF * CFrame.new(0, 0.32, treadDepth * 0.5 - 0.08), palette.BrassAccent, Enum.Material.Metal, false)
 
-			-- Outer curved wrought-iron spindle balustrade & continuous brass handrail
+			-- Outer curved wrought-iron spindle balustrade, continuous brass handrail & solid invisible safety guard!
 			local rx = cx + cosA * railR
 			local rz = cz + sinA * railR
 			if i % 2 == 1 or i == steps then
-				mPart(prefix .. "_Spindle_" .. tostring(i), Vector3.new(0.16, 3.2, 0.16), CFrame.new(rx, stepTopY + 1.6, rz), darkSteel, Enum.Material.Metal, false)
+				mPart(prefix .. "_Spindle_" .. tostring(i), Vector3.new(0.18, 3.3, 0.18), CFrame.new(rx, stepTopY + 1.65, rz), darkSteel, Enum.Material.Metal, false)
 			end
-			local railPos = Vector3.new(rx, stepTopY + 3.2, rz)
-			local kneePos = Vector3.new(rx, stepTopY + 1.55, rz)
-			if prevRailPos and prevKneePos then
+			local railPos = Vector3.new(rx, stepTopY + 3.3, rz)
+			local kneePos = Vector3.new(rx, stepTopY + 1.60, rz)
+			local guardPos = Vector3.new(rx, stepTopY + 1.85, rz)
+			if prevRailPos and prevKneePos and prevGuardPos then
 				local segVec = railPos - prevRailPos
 				if segVec.Magnitude > 0.05 then
-					mPart(prefix .. "_Handrail_" .. tostring(i), Vector3.new(0.28, 0.28, segVec.Magnitude + 0.12), CFrame.lookAt((prevRailPos + railPos) * 0.5, railPos), palette.BrassAccent, Enum.Material.Metal, false)
-					mPart(prefix .. "_KneeRail_" .. tostring(i), Vector3.new(0.16, 0.16, segVec.Magnitude + 0.10), CFrame.lookAt((prevKneePos + kneePos) * 0.5, kneePos), darkSteel, Enum.Material.Metal, false)
+					mPart(prefix .. "_Handrail_" .. tostring(i), Vector3.new(0.32, 0.30, segVec.Magnitude + 0.14), CFrame.lookAt((prevRailPos + railPos) * 0.5, railPos), palette.BrassAccent, Enum.Material.Metal, false)
+					mPart(prefix .. "_KneeRail_" .. tostring(i), Vector3.new(0.18, 0.18, segVec.Magnitude + 0.12), CFrame.lookAt((prevKneePos + kneePos) * 0.5, kneePos), darkSteel, Enum.Material.Metal, false)
+					-- Invisible solid railing guard keeps players cleanly on the grand staircase when sprinting!
+					mPart(prefix .. "_Guard_" .. tostring(i), Vector3.new(0.35, 3.6, segVec.Magnitude + 0.20), CFrame.lookAt((prevGuardPos + guardPos) * 0.5, guardPos), darkSteel, Enum.Material.SmoothPlastic, true, 1)
 				end
 			end
 			prevRailPos = railPos
 			prevKneePos = kneePos
+			prevGuardPos = guardPos
 		end
 
-		-- Sculpted Marble & Brass Newel Posts with Warm Glowing Orbs framing the start (112°) & arrival (68°) of the spiral flight!
+		-- Sculpted Marble & Brass Newel Posts with Warm Glowing Orbs framing the start (116°) & arrival (64°) of the spiral flight!
 		local newels = {
 			{ ang = math.rad(startDeg), y = startY, emit = true },
 			{ ang = math.rad(startDeg + sweepDeg), y = endY, emit = false },
@@ -903,13 +910,13 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		for idx, nw in ipairs(newels) do
 			local nx = cx + math.cos(nw.ang) * railR
 			local nz = cz + math.sin(nw.ang) * railR
-			mPart(prefix .. "_NewelPost_" .. tostring(idx), Vector3.new(0.82, 3.5, 0.82), CFrame.new(nx, nw.y + 1.75, nz), marbleWhite, Enum.Material.Marble, false)
-			mPart(prefix .. "_NewelCap_" .. tostring(idx), Vector3.new(1.02, 0.24, 1.02), CFrame.new(nx, nw.y + 3.60, nz), palette.BrassAccent, Enum.Material.Metal, false)
-			local orb = mPart(prefix .. "_NewelOrb_" .. tostring(idx), Vector3.new(0.80, 0.80, 0.80), CFrame.new(nx, nw.y + 4.10, nz), Color3.fromRGB(255, 224, 148), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
+			mPart(prefix .. "_NewelPost_" .. tostring(idx), Vector3.new(0.90, 3.6, 0.90), CFrame.new(nx, nw.y + 1.80, nz), marbleWhite, Enum.Material.Marble, false)
+			mPart(prefix .. "_NewelCap_" .. tostring(idx), Vector3.new(1.12, 0.26, 1.12), CFrame.new(nx, nw.y + 3.70, nz), palette.BrassAccent, Enum.Material.Metal, false)
+			local orb = mPart(prefix .. "_NewelOrb_" .. tostring(idx), Vector3.new(0.86, 0.86, 0.86), CFrame.new(nx, nw.y + 4.22, nz), Color3.fromRGB(255, 224, 148), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
 			if orb then
 				orb:SetAttribute("KeepAlwaysOn", true)
 				if nw.emit then
-					addWarmLight(orb, 30, 0.90, Color3.fromRGB(255, 218, 152), true)
+					addWarmLight(orb, 34, 0.95, Color3.fromRGB(255, 218, 152), true)
 				end
 			end
 		end
@@ -918,23 +925,23 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- Sleek Open-Shaft Upper Mezzanine Bridge & Flush Radial South Landing Fan connecting each upper floor seamlessly to the Spiral Staircase!
 	local function addSpiralMezzanineDeck(prefix: string, floorY: number, deckCol: Color3, deckMat: Enum.Material): ()
 		local deckCenterY = floorY - 0.70
-		-- Main Mezzanine Bridge spanning the 28-stud rear archway (X = -14.2..+14.2, Z = -33.6..-30.2)
-		mPart(prefix .. "_Bridge", Vector3.new(28.4, 1.4, 3.4), CFrame.new(0.0, deckCenterY, -31.9), deckCol, deckMat, true)
-		mPart(prefix .. "_BridgeTrim", Vector3.new(28.6, 0.24, 0.32), CFrame.new(0.0, floorY - 0.08, -33.6), palette.BrassAccent, Enum.Material.Metal, false)
+		-- Main Mezzanine Bridge spanning the 28-stud rear archway (X = -14.2..+14.2, Z = -34.0..-30.2)
+		mPart(prefix .. "_Bridge", Vector3.new(28.4, 1.4, 3.8), CFrame.new(0.0, deckCenterY, -32.1), deckCol, deckMat, true)
+		mPart(prefix .. "_BridgeTrim", Vector3.new(28.6, 0.24, 0.32), CFrame.new(0.0, floorY - 0.08, -34.0), palette.BrassAccent, Enum.Material.Metal, false)
 
-		-- 4 Flush Radial Pie-Slices filling the 44° South Landing Sector (a=68°..112°) from central core (1.6) to outer edge (8.0) -> ZERO gaps!
+		-- 5 Flush Radial Pie-Slices filling the wide 52° South Landing Sector (a=70°..110°) with 6° clearance from top step -> ZERO clipping or gaps!
 		local radLen = SPIRAL_OUTER_R - SPIRAL_CORE_R
 		local midR = (SPIRAL_CORE_R + SPIRAL_OUTER_R) * 0.5
-		for sliceIdx, deg in ipairs({ 73.5, 84.5, 95.5, 106.5 }) do
+		for sliceIdx, deg in ipairs({ 70.0, 80.0, 90.0, 100.0, 110.0 }) do
 			local a = math.rad(deg)
 			local sliceCF = CFrame.new(SPIRAL_CX + math.cos(a) * midR, deckCenterY, SPIRAL_CZ + math.sin(a) * midR) * CFrame.Angles(0, -a, 0)
-			mPart(prefix .. "_FanLanding_" .. tostring(sliceIdx), Vector3.new(radLen, 1.4, 2.15), sliceCF, deckCol, deckMat, true)
-			mPart(prefix .. "_FanCarpet_" .. tostring(sliceIdx), Vector3.new(radLen - 2.1, 0.06, 1.75), sliceCF * CFrame.new(0, 0.73, 0), velvetRed, Enum.Material.Fabric, false)
+			mPart(prefix .. "_FanLanding_" .. tostring(sliceIdx), Vector3.new(radLen, 1.4, 2.35), sliceCF, deckCol, deckMat, true)
+			mPart(prefix .. "_FanCarpet_" .. tostring(sliceIdx), Vector3.new(radLen - 2.4, 0.06, 1.95), sliceCF * CFrame.new(0, 0.73, 0), velvetRed, Enum.Material.Fabric, false)
 		end
-		-- Flush curved-to-straight Bridge Apron strictly at the tangent seam (X=+3.5..+9.5, Z=-34.1..-32.9)
-		mPart(prefix .. "_BridgeApron", Vector3.new(6.0, 1.4, 1.2), CFrame.new(SPIRAL_CX, deckCenterY, -33.5), deckCol, deckMat, true)
+		-- Flush curved-to-straight Bridge Apron strictly at the tangent seam (X=+3.6..+13.4, Z=-34.9..-33.1)
+		mPart(prefix .. "_BridgeApron", Vector3.new(9.8, 1.4, 1.8), CFrame.new(SPIRAL_CX, deckCenterY, -34.0), deckCol, deckMat, true)
 
-		-- Ornamental Wrought-Iron & Brass Mezzanine Balustrades (leaving X=+3.4..+9.6 wide open onto the Spiral Landing!)
+		-- Ornamental Wrought-Iron & Brass Mezzanine Balustrades (leaving X=+3.6..+13.4 wide open onto the Grand Spiral Landing!)
 		local function addBalustradeRun(rTag: string, pA: Vector3, pB: Vector3): ()
 			local vec = pB - pA
 			local len = vec.Magnitude
@@ -952,10 +959,10 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 				mPart(rTag .. "_Post", Vector3.new(0.16, 2.9, 0.16), CFrame.new(pos.X, floorY + 1.65, pos.Z), darkSteel, Enum.Material.Metal, false)
 			end
 		end
-		addBalustradeRun(prefix .. "_RailNL", Vector3.new(-14.0, floorY, -33.6), Vector3.new(3.4, floorY, -33.6))
-		addBalustradeRun(prefix .. "_RailNR", Vector3.new(9.6, floorY, -33.6), Vector3.new(14.0, floorY, -33.6))
-		addBalustradeRun(prefix .. "_RailW", Vector3.new(-14.0, floorY, -33.6), Vector3.new(-14.0, floorY, -30.4))
-		addBalustradeRun(prefix .. "_RailE", Vector3.new(14.0, floorY, -33.6), Vector3.new(14.0, floorY, -30.4))
+		addBalustradeRun(prefix .. "_RailNL", Vector3.new(-14.0, floorY, -34.0), Vector3.new(3.6, floorY, -34.0))
+		addBalustradeRun(prefix .. "_RailNR", Vector3.new(13.4, floorY, -34.0), Vector3.new(14.0, floorY, -34.0))
+		addBalustradeRun(prefix .. "_RailW", Vector3.new(-14.0, floorY, -34.0), Vector3.new(-14.0, floorY, -30.4))
+		addBalustradeRun(prefix .. "_RailE", Vector3.new(14.0, floorY, -34.0), Vector3.new(14.0, floorY, -30.4))
 	end
 
 	-- =========================================================================
@@ -1726,7 +1733,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 
 		-- Framed Rear Back Wall with a HUGE 28-stud-wide open Grand Archway (X = -14..+14) on Upper Floors,
 		-- and an enclosed Rear Kitchen Wall (X = -14.2..-4.0) + 18.2-stud Grand Spiral Rotunda Archway (X = -4.0..+14.2) on Floor 1!
-		local atriumBackZ = if tier >= 7 then -56.5 else -52.5
+		local atriumBackZ = -59.5
 		local atriumD = -30.5 - atriumBackZ
 		local atriumCZ = (-30.5 + atriumBackZ) * 0.5
 		local atriumTopY = if tier >= 15 then 123.0
@@ -1793,17 +1800,22 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("Atrium_Floor1", Vector3.new(52.4, 0.44, atriumD + 0.8), CFrame.new(0, 0.59, atriumCZ), palette.FloorWood, Enum.Material.WoodPlanks, true)
 		mPart("Atrium_WallL", Vector3.new(1.6, atriumTopY, atriumD + 1.0), CFrame.new(-26.0, atriumTopY * 0.5 + 0.5, atriumCZ), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("Atrium_WallR", Vector3.new(1.6, atriumTopY, atriumD + 1.0), CFrame.new(26.0, atriumTopY * 0.5 + 0.5, atriumCZ), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-		-- Split Rear Rotunda Back Wall with wide 14-stud Co-op Rear Warehouse Archway at X = -10.0 (-17.0..-3.0 -> straight shot clear of Spiral Staircase!)
-		mPart("Atrium_WallB_LowL", Vector3.new(9.2, 5.2, 1.6), CFrame.new(-21.5, 3.2, atriumBackZ), stoneWainscot, Enum.Material.Brick, true)
-		mPart("Atrium_WallB_LowR", Vector3.new(29.2, 5.2, 1.6), CFrame.new(11.5, 3.2, atriumBackZ), stoneWainscot, Enum.Material.Brick, true)
-		mPart("Atrium_WallB_GlassL", Vector3.new(8.2, atriumTopY - 7.0, 0.4), CFrame.new(-21.5, 5.8 + (atriumTopY - 7.0) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("Atrium_WallB_GlassR", Vector3.new(27.6, atriumTopY - 7.0, 0.4), CFrame.new(11.5, 5.8 + (atriumTopY - 7.0) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("Atrium_WallB_GlassTop", Vector3.new(14.0, math.max(8, atriumTopY - 17.5), 0.4), CFrame.new(-10.0, 16.8 + math.max(8, atriumTopY - 17.5) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("Atrium_RearDoor_PillarL", Vector3.new(1.8, 16.0, 2.2), CFrame.new(-17.0, 8.6, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_PillarR", Vector3.new(1.8, 16.0, 2.2), CFrame.new(-3.0, 8.6, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_Header", Vector3.new(15.8, 2.2, 2.2), CFrame.new(-10.0, 15.8, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_BrassTrim", Vector3.new(14.2, 0.45, 2.5), CFrame.new(-10.0, 14.6, atriumBackZ), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart("Atrium_RearDoor_Threshold", Vector3.new(14.6, 0.22, 6.2), CFrame.new(-10.0, 0.65, atriumBackZ - 1.4), marbleWhite, Enum.Material.Marble, false)
+		-- Split Rear Rotunda Back Wall with clean 14-stud Co-op Rear Warehouse Archway at X = -12.5 (-19.5..-5.5 -> wide clear corridor completely clear of the widened Grand Spiral Staircase!)
+		local glassTopH = math.max(8, atriumTopY - 17.5)
+		mPart("Atrium_WallB_LowL", Vector3.new(5.6, 5.2, 1.6), CFrame.new(-23.2, 3.2, atriumBackZ), stoneWainscot, Enum.Material.Brick, true)
+		mPart("Atrium_WallB_LowR", Vector3.new(30.6, 5.2, 1.6), CFrame.new(10.7, 3.2, atriumBackZ), stoneWainscot, Enum.Material.Brick, true)
+		mPart("Atrium_WallB_GlassL", Vector3.new(5.4, atriumTopY - 6.8, 0.4), CFrame.new(-23.1, 5.8 + (atriumTopY - 6.8) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
+		mPart("Atrium_WallB_GlassR", Vector3.new(30.4, atriumTopY - 6.8, 0.4), CFrame.new(10.6, 5.8 + (atriumTopY - 6.8) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
+		mPart("Atrium_WallB_GlassTop", Vector3.new(14.0, glassTopH, 0.4), CFrame.new(-12.5, 16.9 + glassTopH * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
+		mPart("Atrium_RearDoor_PillarL", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-19.5, 8.7, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_PillarR", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-5.5, 8.7, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_Header", Vector3.new(15.8, 2.2, 2.2), CFrame.new(-12.5, 15.8, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_BrassTrim", Vector3.new(14.2, 0.45, 2.5), CFrame.new(-12.5, 14.6, atriumBackZ), palette.BrassAccent, Enum.Material.Metal, false)
+		mPart("Atrium_RearDoor_Threshold", Vector3.new(14.6, 0.22, 6.2), CFrame.new(-12.5, 0.65, atriumBackZ - 1.4), marbleWhite, Enum.Material.Marble, false)
+		-- Architectural full-height curtain-wall mullions tying Rear Door pillars cleanly into the Rotunda Roof!
+		local mullionH = math.max(6, atriumTopY - 16.8)
+		mPart("Atrium_RearDoor_MullionL", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-19.5, 16.8 + mullionH * 0.5, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_MullionR", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-5.5, 16.8 + mullionH * 0.5, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
 		mPart("Atrium_Roof", Vector3.new(54.6, 1.6, atriumD + 2.6), CFrame.new(0, atriumTopY + 1.2, atriumCZ), palette.RoofColor, Enum.Material.Slate, true)
 		mPart("Atrium_RoofTrim", Vector3.new(55.2, 0.75, atriumD + 3.0), CFrame.new(0, atriumTopY + 2.2, atriumCZ), palette.BrassAccent, Enum.Material.Metal, false)
 
@@ -1834,37 +1846,37 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		addInteriorSconce("RearArch_SconceR", 14.2, 11.2, -29.2, "Z+", true)
 
 		-- Saved Floor-1 Space Utilization: Welcoming Spiral Entry Carpet + Grand Rear Waiting & Aperitif Lounge along West Rotunda Wall!
-		addAreaRug("Atrium_EntryCarpet", 5.1, 0.81, -33.2, 16.4, 5.6, velvetRed)
-		-- Circular Gold-Bordered Rotunda Floor Medallion under the Spiral Staircase!
-		mPart("SpiralBase_MedallionRim", Vector3.new(0.06, SPIRAL_OUTER_R * 2 + 1.2, SPIRAL_OUTER_R * 2 + 1.2), CFrame.new(SPIRAL_CX, 0.83, SPIRAL_CZ) * CFrame.Angles(0, 0, math.rad(90)), palette.BrassAccent, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
-		mPart("SpiralBase_MedallionStone", Vector3.new(0.08, SPIRAL_OUTER_R * 2 + 0.4, SPIRAL_OUTER_R * 2 + 0.4), CFrame.new(SPIRAL_CX, 0.835, SPIRAL_CZ) * CFrame.Angles(0, 0, math.rad(90)), marbleWhite, Enum.Material.Marble, false, nil, Enum.PartType.Cylinder)
+		addAreaRug("Atrium_EntryCarpet", 6.5, 0.81, -33.4, 18.4, 5.6, velvetRed)
+		-- Circular Gold-Bordered Rotunda Floor Medallion under the Grand Spiral Staircase!
+		mPart("SpiralBase_MedallionRim", Vector3.new(0.06, SPIRAL_OUTER_R * 2 + 1.4, SPIRAL_OUTER_R * 2 + 1.4), CFrame.new(SPIRAL_CX, 0.83, SPIRAL_CZ) * CFrame.Angles(0, 0, math.rad(90)), palette.BrassAccent, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
+		mPart("SpiralBase_MedallionStone", Vector3.new(0.08, SPIRAL_OUTER_R * 2 + 0.5, SPIRAL_OUTER_R * 2 + 0.5), CFrame.new(SPIRAL_CX, 0.835, SPIRAL_CZ) * CFrame.Angles(0, 0, math.rad(90)), marbleWhite, Enum.Material.Marble, false, nil, Enum.PartType.Cylinder)
 
-		-- Grand Rear Waiting & Aperitif Lounge (X = -25.0..-18.6, Z = -47.0..-34.0 — clear of X=-10.0 Rear Warehouse Doorway!)
-		addAreaRug("AtriumLounge_Rug", -21.4, 0.81, -40.5, 6.4, 12.2, velvetRed)
-		mPart("AtriumLounge_SofaBase", Vector3.new(2.8, 1.35, 9.2), CFrame.new(-23.8, 1.48, -40.5), walnutWood, Enum.Material.Wood, true)
-		mPart("AtriumLounge_SofaSeat", Vector3.new(2.6, 0.48, 8.8), CFrame.new(-23.6, 2.28, -40.5), velvetRed, Enum.Material.Fabric, false)
-		mPart("AtriumLounge_SofaBack", Vector3.new(0.65, 2.4, 9.2), CFrame.new(-24.8, 3.35, -40.5), velvetRed, Enum.Material.Fabric, true)
-		for _, armZ in ipairs({ -44.8, -36.2 }) do
+		-- Grand Rear Waiting & Aperitif Lounge (X = -25.0..-18.6, Z = -49.5..-37.5 — clear of X=-12.5 Rear Warehouse Doorway & Widened Spiral Staircase!)
+		addAreaRug("AtriumLounge_Rug", -21.4, 0.81, -43.5, 6.4, 12.2, velvetRed)
+		mPart("AtriumLounge_SofaBase", Vector3.new(2.8, 1.35, 9.2), CFrame.new(-23.8, 1.48, -43.5), walnutWood, Enum.Material.Wood, true)
+		mPart("AtriumLounge_SofaSeat", Vector3.new(2.6, 0.48, 8.8), CFrame.new(-23.6, 2.28, -43.5), velvetRed, Enum.Material.Fabric, false)
+		mPart("AtriumLounge_SofaBack", Vector3.new(0.65, 2.4, 9.2), CFrame.new(-24.8, 3.35, -43.5), velvetRed, Enum.Material.Fabric, true)
+		for _, armZ in ipairs({ -47.8, -39.2 }) do
 			mPart("AtriumLounge_SofaArm", Vector3.new(2.8, 1.6, 0.55), CFrame.new(-23.8, 2.75, armZ), velvetRed, Enum.Material.Fabric, false)
 		end
-		mPart("AtriumLounge_TableBase", Vector3.new(1.5, 1.4, 4.4), CFrame.new(-20.4, 1.50, -40.5), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart("AtriumLounge_TableTop", Vector3.new(2.2, 0.24, 5.2), CFrame.new(-20.4, 2.30, -40.5), marbleWhite, Enum.Material.Marble, true)
-		local loungeLantern = mPart("AtriumLounge_Lantern", Vector3.new(0.65, 0.95, 0.65), CFrame.new(-20.4, 2.88, -40.5), Color3.fromRGB(255, 224, 148), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
+		mPart("AtriumLounge_TableBase", Vector3.new(1.5, 1.4, 4.4), CFrame.new(-20.4, 1.50, -43.5), palette.BrassAccent, Enum.Material.Metal, false)
+		mPart("AtriumLounge_TableTop", Vector3.new(2.2, 0.24, 5.2), CFrame.new(-20.4, 2.30, -43.5), marbleWhite, Enum.Material.Marble, true)
+		local loungeLantern = mPart("AtriumLounge_Lantern", Vector3.new(0.65, 0.95, 0.65), CFrame.new(-20.4, 2.88, -43.5), Color3.fromRGB(255, 224, 148), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
 		if loungeLantern then
 			loungeLantern:SetAttribute("KeepAlwaysOn", true)
 			addWarmLight(loungeLantern, 24, 0.80, Color3.fromRGB(255, 214, 144), true)
 		end
-		addWallArt("AtriumLounge_Art", -25.0, 10.6, -40.5, 8.6, 5.2, "X+", velvetRed)
+		addWallArt("AtriumLounge_Art", -25.0, 10.6, -43.5, 8.6, 5.2, "X+", velvetRed)
 
-		addIndoorTree("Atrium_TreeL1", -23.0, 0.81, -32.8, 0.95)
-		addIndoorTree("Atrium_TreeL2", -23.0, 0.81, atriumBackZ + 3.5, 0.95)
-		addIndoorTree("Atrium_TreeR1", 22.5, 0.81, -33.2, 1.0)
-		addIndoorTree("Atrium_TreeR2", 22.5, 0.81, atriumBackZ + 3.5, 0.95)
-		addInteriorChandelier("Atrium_LoungeChand", -15.5, 20.8, -40.5, 2.8, 3.2)
+		addIndoorTree("Atrium_TreeL1", -23.0, 0.81, -33.2, 0.95)
+		addIndoorTree("Atrium_TreeL2", -23.0, 0.81, atriumBackZ + 3.8, 0.95)
+		addIndoorTree("Atrium_TreeR1", 22.8, 0.81, -33.5, 1.0)
+		addIndoorTree("Atrium_TreeR2", 22.8, 0.81, atriumBackZ + 3.8, 0.95)
+		addInteriorChandelier("Atrium_LoungeChand", -15.5, 20.8, -43.5, 2.8, 3.2)
 
 		-- Concentric Spiral Rotunda Halo Chandelier wrapping gracefully around the Central Marble Core at the top of the shaft!
 		local haloY = atriumTopY - 4.4
-		local haloR = 5.4
+		local haloR = 7.2
 		mPart("SpiralHalo_Collar", Vector3.new(0.65, SPIRAL_CORE_R * 2.45, SPIRAL_CORE_R * 2.45), CFrame.new(SPIRAL_CX, haloY, SPIRAL_CZ) * CFrame.Angles(0, 0, math.rad(90)), palette.BrassAccent, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
 		for hi = 0, 7 do
 			local hang = math.rad(hi * 45)
@@ -2867,6 +2879,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 
 	expFolder.Parent = hq
 	DayNightService.ApplyLightsToSubtree(expFolder)
+	SeatService.RefreshModel(hq, true)
 
 	local actualW = math.floor((maxX - minX) * 10 + 0.5) / 10
 	local actualH = math.floor((maxY - minY) * 10 + 0.5) / 10
@@ -3218,6 +3231,7 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 
 	roofFolder.Parent = plaza
 	DayNightService.ApplyLightsToSubtree(roofFolder)
+	SeatService.RefreshModel(plaza, true)
 end
 
 return RestaurantExpansionBuilder

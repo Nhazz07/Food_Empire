@@ -106,50 +106,50 @@ local function buildRivalUnitModel(
 	local root = rig.Root
 	local head = rig.Head
 
-	-- Restrained Dark Mafia Nameplate + Subtle Status + Clean Blood-Red HP Bar (Zero Emojis / Zero Neon)
+	-- Restrained Dark Mafia Nameplate + Subtle Status + Clean Blood-Red HP Bar (-25% compact size!)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "RivalTag"
-	bb.Size = UDim2.fromOffset(if isBossLeader then 214 else 188, 56)
-	bb.StudsOffset = Vector3.new(0, 3.05 * s, 0)
-	bb.MaxDistance = if isBossLeader then 220 else 155
+	bb.Size = UDim2.fromOffset(if isBossLeader then 160 else 140, 42)
+	bb.StudsOffset = Vector3.new(0, 2.85 * s, 0)
+	bb.MaxDistance = if isBossLeader then 115 else 82
 	bb.AlwaysOnTop = false
 	bb.Parent = head
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 0, 21)
+	label.Size = UDim2.new(1, 0, 0, 16)
 	label.BackgroundColor3 = Color3.fromRGB(16, 17, 21)
 	label.BackgroundTransparency = 0.08
 	label.Font = Enum.Font.GothamBlack
 	label.Text = titleText
-	label.TextSize = if isBossLeader then 11 else 10
+	label.TextSize = if isBossLeader then 9 else 8
 	label.TextColor3 = if isBossLeader then Color3.fromRGB(224, 198, 134) else Color3.fromRGB(228, 226, 220)
 	label.Parent = bb
-	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 4)
+	Instance.new("UICorner", label).CornerRadius = UDim.new(0, 3)
 	local st = Instance.new("UIStroke")
 	st.Color = if isBossLeader then Color3.fromRGB(142, 32, 38) else Color3.fromRGB(58, 62, 70)
-	st.Thickness = 1.2
+	st.Thickness = 1.0
 	st.Parent = label
 
 	local taskLbl = Instance.new("TextLabel")
 	taskLbl.Name = "TaskText"
-	taskLbl.Position = UDim2.new(0.02, 0, 0, 23)
-	taskLbl.Size = UDim2.new(0.96, 0, 0, 15)
+	taskLbl.Position = UDim2.new(0.02, 0, 0, 17)
+	taskLbl.Size = UDim2.new(0.96, 0, 0, 11)
 	taskLbl.BackgroundColor3 = Color3.fromRGB(14, 15, 18)
 	taskLbl.BackgroundTransparency = 0.20
 	taskLbl.Font = Enum.Font.GothamMedium
 	taskLbl.Text = if isEscort then "Escorting The Crimson Don" else faction.CareTasks[1]
-	taskLbl.TextSize = 9
+	taskLbl.TextSize = 7
 	taskLbl.TextColor3 = Color3.fromRGB(168, 170, 178)
 	taskLbl.Parent = bb
-	Instance.new("UICorner", taskLbl).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", taskLbl).CornerRadius = UDim.new(0, 2)
 
 	local hpBg = Instance.new("Frame")
 	hpBg.Name = "HPBarBg"
-	hpBg.Position = UDim2.new(0.02, 0, 0, 40)
-	hpBg.Size = UDim2.new(0.96, 0, 0, 13)
+	hpBg.Position = UDim2.new(0.02, 0, 0, 30)
+	hpBg.Size = UDim2.new(0.96, 0, 0, 10)
 	hpBg.BackgroundColor3 = Color3.fromRGB(14, 15, 18)
 	hpBg.Parent = bb
-	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 2)
 	local hst = Instance.new("UIStroke")
 	hst.Color = Color3.fromRGB(52, 54, 62)
 	hst.Thickness = 1
@@ -160,7 +160,7 @@ local function buildRivalUnitModel(
 	hpFill.Size = UDim2.fromScale(1, 1)
 	hpFill.BackgroundColor3 = if isBossLeader then Color3.fromRGB(154, 28, 36) else Color3.fromRGB(132, 32, 38)
 	hpFill.Parent = hpBg
-	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 2)
 
 	local hpText = Instance.new("TextLabel")
 	hpText.Name = "HPText"
@@ -168,7 +168,7 @@ local function buildRivalUnitModel(
 	hpText.BackgroundTransparency = 1
 	hpText.Font = Enum.Font.GothamBold
 	hpText.Text = string.format("%d / %d HP", maxHP, maxHP)
-	hpText.TextSize = 9
+	hpText.TextSize = 7
 	hpText.TextColor3 = Color3.fromRGB(238, 236, 232)
 	hpText.ZIndex = 3
 	hpText.Parent = hpBg

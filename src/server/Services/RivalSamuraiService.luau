@@ -92,45 +92,45 @@ local function spawnSlot(slot: { Id: string, Style: "Samurai" | "Ninja", IsCapta
 	local head = rig.Head
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(186, 36)
-	bb.StudsOffset = Vector3.new(0, 3.05 * scale, 0)
-	bb.MaxDistance = 78
+	bb.Size = UDim2.fromOffset(140, 27)
+	bb.StudsOffset = Vector3.new(0, 2.85 * scale, 0)
+	bb.MaxDistance = 64
 	bb.Parent = head
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, 0, 0, 20)
+	lbl.Size = UDim2.new(1, 0, 0, 15)
 	lbl.BackgroundColor3 = Color3.fromRGB(16, 17, 22)
 	lbl.BackgroundTransparency = 0.08
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.Text = title
-	lbl.TextSize = 10
+	lbl.TextSize = 8
 	lbl.TextColor3 = if isSamurai then Color3.fromRGB(224, 126, 128) else Color3.fromRGB(192, 188, 212)
 	lbl.Parent = bb
-	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 4)
+	Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 3)
 	local st = Instance.new("UIStroke")
 	st.Color = Color3.fromRGB(134, 30, 38)
-	st.Thickness = 1.2
+	st.Thickness = 1.0
 	st.Parent = lbl
 
 	local hpBg = Instance.new("Frame")
-	hpBg.Position = UDim2.new(0.03, 0, 0, 23)
-	hpBg.Size = UDim2.new(0.94, 0, 0, 13)
+	hpBg.Position = UDim2.new(0.03, 0, 0, 17)
+	hpBg.Size = UDim2.new(0.94, 0, 0, 9)
 	hpBg.BackgroundColor3 = Color3.fromRGB(12, 13, 18)
 	hpBg.Parent = bb
-	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 2)
 
 	local hpFill = Instance.new("Frame")
 	hpFill.Size = UDim2.fromScale(1, 1)
 	hpFill.BackgroundColor3 = Color3.fromRGB(154, 30, 38)
 	hpFill.Parent = hpBg
-	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 2)
 
 	local hpTxt = Instance.new("TextLabel")
 	hpTxt.Size = UDim2.fromScale(1, 1)
 	hpTxt.BackgroundTransparency = 1
 	hpTxt.Font = Enum.Font.GothamBold
 	hpTxt.Text = string.format("%d / %d HP", maxHP, maxHP)
-	hpTxt.TextSize = 9
+	hpTxt.TextSize = 7
 	hpTxt.TextColor3 = Color3.fromRGB(238, 236, 232)
 	hpTxt.ZIndex = 3
 	hpTxt.Parent = hpBg

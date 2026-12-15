@@ -2,6 +2,8 @@
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RestaurantExpansionBuilder = require("./RestaurantExpansionBuilder")
 
@@ -150,6 +152,130 @@ function BaseService.GetDefenseTier(slot: BaseSlot): number
 	return baseDefenseTiers[slot] or 1
 end
 
+-- Builds a realistic 3D Dual-Barrel Automated Wall / Watchtower Defense Turret (matches the Empire UI turret icon!)
+local function buildDefenseTurretModel(
+	parent: Instance,
+	name: string,
+	baseCF: CFrame,
+	tier: number,
+	accentColor: Color3,
+	scale: number
+): Model
+	local turret = Instance.new("Model")
+	turret.Name = name
+
+	local isT3 = (tier >= 3)
+	local armorCol = if isT3 then Color3.fromRGB(34, 38, 48) else Color3.fromRGB(54, 60, 72)
+	local barrelCol = Color3.fromRGB(28, 30, 36)
+	local brassCol = if isT3 then Color3.fromRGB(224, 178, 72) else Color3.fromRGB(168, 134, 64)
+	local opticCol = if isT3 then Color3.fromRGB(255, 76, 76) else Color3.fromRGB(255, 198, 62)
+
+	local function addPart(pName: string, sz: Vector3, cf: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = pName
+		p.Size = sz * scale
+		p.CFrame = cf
+		p.Color = col
+		p.Material = mat
+		if shape then p.Shape = shape end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = turret
+		return p
+	end
+
+	-- Heavy armored mount base & brass swivel collar
+	addPart("MountPlate", Vector3.new(4.6, 0.7, 4.6), baseCF * CFrame.new(0, 0.35 * scale, 0), armorCol, Enum.Material.Metal, nil)
+	addPart("Pedestal", Vector3.new(2.2, 3.6, 3.6), baseCF * CFrame.new(0, 1.6 * scale, 0) * CFrame.Angles(0, 0, math.rad(90)), armorCol, Enum.Material.Metal, Enum.PartType.Cylinder)
+	addPart("BrassCollar", Vector3.new(0.45, 3.9, 3.9), baseCF * CFrame.new(0, 2.75 * scale, 0) * CFrame.Angles(0, 0, math.rad(90)), brassCol, Enum.Material.Metal, Enum.PartType.Cylinder)
+
+	-- Rotating Turret Head Sub-Model (aims live toward approaching Mafia invaders!)
+	local headModel = Instance.new("Model")
+	headModel.Name = "TurretHead"
+	headModel.Parent = turret
+
+	local headCF = baseCF * CFrame.new(0, 3.95 * scale, 0)
+	local function addHeadPart(pName: string, sz: Vector3, relCF: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = pName
+		p.Size = sz * scale
+		p.CFrame = headCF * relCF
+		p.Color = col
+		p.Material = mat
+		if shape then p.Shape = shape end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = headModel
+		return p
+	end
+
+	local housing = addHeadPart("Housing", Vector3.new(3.2, 2.3, 3.8), CFrame.new(0, 0, 0), armorCol, Enum.Material.Metal, nil)
+	addHeadPart("TopCap", Vector3.new(2.8, 0.45, 3.2), CFrame.new(0, 1.32 * scale, 0), brassCol, Enum.Material.Metal, nil)
+
+	-- Twin Steel Autocannon Barrels pointing forward along -Z!
+	for _, xSide in ipairs({ -0.68, 0.68 }) do
+		addHeadPart(
+			if xSide < 0 then "BarrelL" else "BarrelR",
+			Vector3.new(4.4, 0.56, 0.56),
+			CFrame.new(xSide * scale, 0.1 * scale, -3.5 * scale) * CFrame.Angles(0, math.rad(90), 0),
+			barrelCol,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		addHeadPart(
+			if xSide < 0 then "MuzzleCollarL" else "MuzzleCollarR",
+			Vector3.new(0.45, 0.72, 0.72),
+			CFrame.new(xSide * scale, 0.1 * scale, -5.55 * scale) * CFrame.Angles(0, math.rad(90), 0),
+			brassCol,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+
+	-- Muzzle reference node & glowing targeting sensor eye
+	local muzzle = addHeadPart("MuzzlePoint", Vector3.new(0.45, 0.45, 0.45), CFrame.new(0, 0.1 * scale, -5.95 * scale), opticCol, Enum.Material.Neon, Enum.PartType.Ball)
+	muzzle.Transparency = 1
+	muzzle.CastShadow = false
+	local flashLight = Instance.new("PointLight")
+	flashLight.Name = "MuzzleLight"
+	flashLight.Color = opticCol
+	flashLight.Brightness = 0
+	flashLight.Range = 22
+	flashLight.Shadows = false
+	flashLight.Parent = muzzle
+
+	local optic = addHeadPart("TargetSensor", Vector3.new(0.9, 0.65, 0.32), CFrame.new(0, 0.68 * scale, -1.96 * scale), opticCol, Enum.Material.Neon, nil)
+	optic.CastShadow = false
+	local sensorGlow = Instance.new("PointLight")
+	sensorGlow.Color = opticCol
+	sensorGlow.Brightness = if isT3 then 1.3 else 0.9
+	sensorGlow.Range = 16
+	sensorGlow.Shadows = false
+	sensorGlow.Parent = optic
+
+	-- Tier 3 Armored Cheek Shields & Faction Trim Stripes!
+	if isT3 then
+		addHeadPart("ShieldL", Vector3.new(0.35, 2.5, 4.1), CFrame.new(-1.82 * scale, 0.05 * scale, -0.35 * scale), armorCol, Enum.Material.Metal, nil)
+		addHeadPart("ShieldR", Vector3.new(0.35, 2.5, 4.1), CFrame.new(1.82 * scale, 0.05 * scale, -0.35 * scale), armorCol, Enum.Material.Metal, nil)
+		addHeadPart("TrimL", Vector3.new(0.40, 0.32, 3.8), CFrame.new(-1.84 * scale, 0.85 * scale, -0.35 * scale), accentColor, Enum.Material.SmoothPlastic, nil)
+		addHeadPart("TrimR", Vector3.new(0.40, 0.32, 3.8), CFrame.new(1.84 * scale, 0.85 * scale, -0.35 * scale), accentColor, Enum.Material.SmoothPlastic, nil)
+	end
+
+	headModel.PrimaryPart = housing
+	turret.PrimaryPart = housing
+	turret:SetAttribute("DefenseTier", tier)
+	turret.Parent = parent
+	return turret
+end
+
 local function syncDefenseVisuals(slot: BaseSlot, tier: number): ()
 	local baseModel = BaseService.GetBaseModel(slot)
 	if not baseModel then
@@ -161,69 +287,108 @@ local function syncDefenseVisuals(slot: BaseSlot, tier: number): ()
 		return
 	end
 
-	local tier2Folder = defenses:FindFirstChild("Tier2")
-	local tier3Folder = defenses:FindFirstChild("Tier3")
-	local accentAttr = baseModel:GetAttribute("AccentColor")
-	local accentColor = if typeof(accentAttr) == "Color3" then accentAttr else Color3.fromRGB(248, 196, 56)
+	local bp = baseModel:FindFirstChild("BasePivot") or baseModel.PrimaryPart
+	local bCF = if bp and bp:IsA("BasePart") then bp.CFrame else baseModel:GetPivot()
 
-	-- Tier 2+: Mount defensive watchtower turrets on all 4 corner tower TurretMounts
+	local tier2Folder = defenses:FindFirstChild("Tier2")
+	if not tier2Folder then
+		local f = Instance.new("Folder")
+		f.Name = "Tier2"
+		f.Parent = defenses
+		tier2Folder = f
+	end
+	local tier3Folder = defenses:FindFirstChild("Tier3")
+	if not tier3Folder then
+		local f = Instance.new("Folder")
+		f.Name = "Tier3"
+		f.Parent = defenses
+		tier3Folder = f
+	end
+
+	local accentAttr = baseModel:GetAttribute("AccentColor")
+	local accentColor = if typeof(accentAttr) == "Color3" then accentAttr else Color3.fromRGB(224, 178, 72)
+
+	-- Tier 2+: Mount 4 Corner Watchtower Dual-Barrel Turrets + 4 Perimeter Wall Turrets RIGHT ON YOUR WALLS!
 	if tier2Folder then
 		tier2Folder:ClearAllChildren()
 		if tier >= 2 then
+			-- 1. All 4 Corner Watchtower Turrets
 			for _, desc in ipairs(defenses:GetDescendants()) do
 				if desc.Name == "TurretMount" and desc:IsA("BasePart") then
-					local turret = Instance.new("Model")
-					turret.Name = "WatchtowerTurret"
-
-					local ped = Instance.new("Part")
-					ped.Name = "Pedestal"
-					ped.Shape = Enum.PartType.Cylinder
-					ped.Size = Vector3.new(3.2, 4.4, 4.4)
-					ped.CFrame = desc.CFrame * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0, math.rad(90))
-					ped.Color = Color3.fromRGB(68, 74, 88)
-					ped.Material = Enum.Material.Metal
-					ped.Anchored = true
-					ped.CanCollide = false
-					ped.Parent = turret
-
-					local orb = Instance.new("Part")
-					orb.Name = "DefenseCrystal"
-					orb.Shape = Enum.PartType.Ball
-					orb.Size = Vector3.new(3.4, 3.4, 3.4)
-					orb.CFrame = desc.CFrame * CFrame.new(0, 4.8, 0)
-					orb.Color = if tier >= 3 then Color3.fromRGB(255, 212, 64) else accentColor
-					orb.Material = Enum.Material.Neon
-					orb.Anchored = true
-					orb.CanCollide = false
-					orb.CastShadow = false
-					orb.Parent = turret
-
-					local light = Instance.new("PointLight")
-					light.Color = orb.Color
-					light.Brightness = if tier >= 3 then 2.2 else 1.4
-					light.Range = 28
-					light.Shadows = false
-					light.Parent = orb
-
-					turret.PrimaryPart = orb
-					turret.Parent = tier2Folder
+					local outVec = Vector3.new(desc.Position.X - bCF.Position.X, 0, desc.Position.Z - bCF.Position.Z)
+					local lookPt = desc.Position + (if outVec.Magnitude > 1 then outVec.Unit * 20 else bCF.LookVector * 20)
+					local mountCF = CFrame.lookAt(desc.Position + Vector3.new(0, 0.4, 0), Vector3.new(lookPt.X, desc.Position.Y + 0.4, lookPt.Z))
+					buildDefenseTurretModel(tier2Folder, "WatchtowerTurret", mountCF, tier, accentColor, 1.05)
 				end
+			end
+
+			-- 2. 4 Perimeter Wall-Mounted Automated Turrets directly visible on your Front & Side Walls!
+			local wallMounts: { { Name: string, RelPos: Vector3, LookRel: Vector3 } } = {
+				{ Name = "WallTurret_FrontLeft",  RelPos = Vector3.new(-92, 9.8, 108), LookRel = Vector3.new(-92, 9.8, 148) },
+				{ Name = "WallTurret_FrontRight", RelPos = Vector3.new(92, 9.8, 108),  LookRel = Vector3.new(92, 9.8, 148) },
+				{ Name = "WallTurret_WestMid",    RelPos = Vector3.new(-164, 9.8, -20), LookRel = Vector3.new(-204, 9.8, -20) },
+				{ Name = "WallTurret_EastMid",    RelPos = Vector3.new(164, 9.8, -20),  LookRel = Vector3.new(204, 9.8, -20) },
+			}
+			for _, wm in ipairs(wallMounts) do
+				local worldPos = bCF:PointToWorldSpace(wm.RelPos)
+				local worldLook = bCF:PointToWorldSpace(wm.LookRel)
+				local turretCF = CFrame.lookAt(worldPos, worldLook)
+				buildDefenseTurretModel(tier2Folder, wm.Name, turretCF, tier, accentColor, 0.92)
 			end
 		end
 	end
 
-	-- Tier 3: Golden Emperor Gate Shield Arch over GrandFrontGate
+	-- Tier 3: Fortified Perimeter Wall Security Rails + Twin Front-Gate Sentinel Turrets + Brass Gate Defense Crest!
 	if tier3Folder then
 		tier3Folder:ClearAllChildren()
 		if tier >= 3 then
+			-- 1. Twin Front-Gate Sentinel Autocannons guarding the main base entrance!
+			for _, gx in ipairs({ -24, 24 }) do
+				local gPos = bCF:PointToWorldSpace(Vector3.new(gx, 23.6, 108))
+				local gLook = bCF:PointToWorldSpace(Vector3.new(gx, 23.6, 150))
+				buildDefenseTurretModel(tier3Folder, if gx < 0 then "GateTurret_L" else "GateTurret_R", CFrame.lookAt(gPos, gLook), 3, accentColor, 0.96)
+			end
+
+			-- 2. Fortified Armored Steel & Illuminated Brass Security Rails running visibly along EVERY perimeter wall!
+			local function addWallRail(rName: string, sz: Vector3, relPos: Vector3, col: Color3, mat: Enum.Material): ()
+				local p = Instance.new("Part")
+				p.Name = rName
+				p.Size = sz
+				p.CFrame = bCF * CFrame.new(relPos)
+				p.Color = col
+				p.Material = mat
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CastShadow = false
+				p.Parent = tier3Folder
+			end
+
+			local steelCol = Color3.fromRGB(40, 44, 54)
+			local brassCol = Color3.fromRGB(232, 188, 76)
+			-- Front Left & Front Right fortified rails
+			for _, sx in ipairs({ -94, 94 }) do
+				addWallRail("FortifiedBar_Front", Vector3.new(134, 0.55, 0.55), Vector3.new(sx, 12.6, 108), steelCol, Enum.Material.Metal)
+				addWallRail("DefenseWire_Front",  Vector3.new(134, 0.24, 0.24), Vector3.new(sx, 13.4, 108), brassCol, Enum.Material.Neon)
+			end
+			-- West & East side wall fortified rails
+			for _, sx in ipairs({ -164, 164 }) do
+				addWallRail("FortifiedBar_Side", Vector3.new(0.55, 0.55, 270), Vector3.new(sx, 12.6, -32), steelCol, Enum.Material.Metal)
+				addWallRail("DefenseWire_Side",  Vector3.new(0.24, 0.24, 270), Vector3.new(sx, 13.4, -32), brassCol, Enum.Material.Neon)
+			end
+			-- Back wall fortified rails
+			addWallRail("FortifiedBar_Back", Vector3.new(318, 0.55, 0.55), Vector3.new(0, 12.6, -172), steelCol, Enum.Material.Metal)
+			addWallRail("DefenseWire_Back",  Vector3.new(318, 0.24, 0.24), Vector3.new(0, 13.4, -172), brassCol, Enum.Material.Neon)
+
+			-- 3. Armored Brass Gate Defense Crest over GrandFrontGate
 			local gate = defenses:FindFirstChild("GrandFrontGate", true)
 			local archLintel = if gate then gate:FindFirstChild("ArchLintel") else nil
 			if archLintel and archLintel:IsA("BasePart") then
 				local crest = Instance.new("Part")
 				crest.Name = "EmperorShieldCrest"
-				crest.Size = Vector3.new(16, 2.2, 2.2)
-				crest.CFrame = archLintel.CFrame * CFrame.new(0, 3.4, 0)
-				crest.Color = Color3.fromRGB(255, 212, 64)
+				crest.Size = Vector3.new(22, 1.4, 1.6)
+				crest.CFrame = archLintel.CFrame * CFrame.new(0, 3.0, 0)
+				crest.Color = brassCol
 				crest.Material = Enum.Material.Neon
 				crest.Anchored = true
 				crest.CanCollide = false
@@ -1374,39 +1539,192 @@ function BaseService.KickPartner(leader: Player, targetUserId: number?): (boolea
 	return true, string.format("Kicked %s from %s Co-op Base! Your slot is open for a new comrade.", victim.DisplayName, slot), victim
 end
 
--- Active Castle Defense Turrets repel Rival AI & Night Mafia raiders who approach upgraded bases
-local function runDefenseTurretTick(): ()
-	local targets: { Instance } = {}
-	for _, unit in ipairs(CollectionService:GetTagged("RivalAIUnit")) do
-		table.insert(targets, unit)
-	end
-	for _, unit in ipairs(CollectionService:GetTagged("NightRaidMafiaUnit")) do
-		table.insert(targets, unit)
-	end
-	if #targets == 0 then
+local function spawnTurretTracer(fromPos: Vector3, toPos: Vector3, color: Color3): ()
+	local delta = toPos - fromPos
+	local dist = delta.Magnitude
+	if dist < 1 then
 		return
+	end
+	local beam = Instance.new("Part")
+	beam.Name = "BaseTurretTracer"
+	beam.Size = Vector3.new(0.28, 0.28, dist)
+	beam.CFrame = CFrame.lookAt(fromPos + delta * 0.5, toPos)
+	beam.Color = color
+	beam.Material = Enum.Material.Neon
+	beam.Transparency = 0.15
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.CastShadow = false
+	beam.Parent = workspace
+	Debris:AddItem(beam, 0.14)
+end
+
+local function broadcastTurretSFX(pos: Vector3, isHeavy: boolean): ()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local sfx = if remotes then remotes:FindFirstChild("CombatSFX") else nil
+	if sfx and sfx:IsA("RemoteEvent") then
+		sfx:FireAllClients(if isHeavy then "SMGShot" else "EnemyShot", pos)
+	end
+end
+
+local DEFENSE_HOSTILE_TAGS = {
+	"MafiaUnit",
+	"NightRaidMafiaUnit",
+	"RivalAIUnit",
+	"ApexMafiaUnit",
+	"RivalSamuraiUnit",
+	"BountyTarget",
+	"TurfGuardUnit",
+}
+
+-- Active Automated Wall & Watchtower Defense Turrets repel Mafia, Night Raiders, Rival AI & Invaders!
+local function runDefenseTurretTick(): ()
+	local hostileEntries: { { Model: Model, Hum: Humanoid, Root: BasePart, Faction: string? } } = {}
+	local seenModels: { [Model]: boolean } = {}
+
+	for _, tagName in ipairs(DEFENSE_HOSTILE_TAGS) do
+		for _, unit in ipairs(CollectionService:GetTagged(tagName)) do
+			if unit:IsA("Model") and not seenModels[unit] then
+				local hum = unit:FindFirstChildOfClass("Humanoid")
+				local root = unit:FindFirstChild("HumanoidRootPart")
+				if hum and hum.Health > 0 and root and root:IsA("BasePart") then
+					seenModels[unit] = true
+					local fAttr = unit:GetAttribute("Faction")
+					table.insert(hostileEntries, {
+						Model = unit,
+						Hum = hum,
+						Root = root,
+						Faction = if typeof(fAttr) == "string" then fAttr else nil,
+					})
+				end
+			end
+		end
 	end
 
 	for _, slot in ipairs(SLOT_ORDER) do
 		local tier = baseDefenseTiers[slot] or 1
-		if tier >= 2 and BaseService.GetBasePlayerCount(slot) > 0 then
-			local baseModel = BaseService.GetBaseModel(slot)
-			if baseModel and baseModel.PrimaryPart then
-				local basePos = baseModel.PrimaryPart.Position
-				local range = if tier >= 3 then 145 else 115
-				local damage = if tier >= 3 then 35 else 20
+		if tier < 2 or BaseService.GetBasePlayerCount(slot) <= 0 then
+			continue
+		end
+		local baseModel = BaseService.GetBaseModel(slot)
+		local bp = if baseModel then (baseModel:FindFirstChild("BasePivot") or baseModel.PrimaryPart) else nil
+		if not baseModel or not bp or not bp:IsA("BasePart") then
+			continue
+		end
 
-				for _, unit in ipairs(targets) do
-					if unit:IsA("Model") then
-						local hum = unit:FindFirstChildOfClass("Humanoid")
-						local root = unit:FindFirstChild("HumanoidRootPart")
-						if hum and hum.Health > 0 and root and root:IsA("BasePart") then
-							if (root.Position - basePos).Magnitude <= range then
-								hum:TakeDamage(damage)
-							end
+		local bCF = bp.CFrame
+		local myFaction = BaseService.GetBaseFactionId(slot)
+		local baseMembers = BaseService.GetBasePlayers(slot)
+		local leadFam = if baseMembers[1] then baseMembers[1]:GetAttribute("SyndicateFamilyName") else nil
+
+		-- Collect all active invaders targeting or trespassing on this base!
+		local invaders: { { Hum: Humanoid, Root: BasePart, IsPlayer: boolean } } = {}
+		local npcRange = if tier >= 3 then 185 else 150
+		for _, entry in ipairs(hostileEntries) do
+			if entry.Faction ~= myFaction and entry.Hum.Health > 0 and entry.Root.Parent then
+				local rel = bCF:PointToObjectSpace(entry.Root.Position)
+				-- Engage any Mafia/Rival inside the expanded compound OR approaching the front gate / walls!
+				if math.abs(rel.X) <= (176 + (if tier >= 3 then 28 else 16))
+					and rel.Z >= -196
+					and rel.Z <= (124 + (if tier >= 3 then 42 else 28))
+				then
+					table.insert(invaders, { Hum = entry.Hum, Root = entry.Root, IsPlayer = false })
+				elseif (entry.Root.Position - bp.Position).Magnitude <= npcRange then
+					table.insert(invaders, { Hum = entry.Hum, Root = entry.Root, IsPlayer = false })
+				end
+			end
+		end
+
+		-- Also repel invading enemy Players who walk directly inside the fortified compound walls!
+		for _, otherPlr in ipairs(Players:GetPlayers()) do
+			if playerSlots[otherPlr] ~= slot and otherPlr:GetAttribute("InBaseSelectLobby") ~= true then
+				local otherFam = otherPlr:GetAttribute("SyndicateFamilyName")
+				local isFamilyAlly = (typeof(leadFam) == "string" and leadFam ~= "" and leadFam == otherFam)
+				if not isFamilyAlly and otherPlr.Character then
+					local oh = otherPlr.Character:FindFirstChildOfClass("Humanoid")
+					local oroot = otherPlr.Character:FindFirstChild("HumanoidRootPart")
+					if oh and oh.Health > 0 and oroot and oroot:IsA("BasePart") then
+						local rel = bCF:PointToObjectSpace(oroot.Position)
+						if math.abs(rel.X) <= 166 and rel.Z >= -174 and rel.Z <= 106 then
+							table.insert(invaders, { Hum = oh, Root = oroot, IsPlayer = true })
 						end
 					end
 				end
+			end
+		end
+
+		if #invaders == 0 then
+			continue
+		end
+
+		-- Gather all physical Wall & Watchtower Turrets on this base
+		local defs = baseModel:FindFirstChild("Defenses")
+		local turrets: { Model } = {}
+		if defs then
+			for _, folderName in ipairs({ "Tier2", "Tier3" }) do
+				local tf = defs:FindFirstChild(folderName)
+				if tf then
+					for _, child in ipairs(tf:GetChildren()) do
+						if child:IsA("Model") and child:FindFirstChild("TurretHead") then
+							table.insert(turrets, child)
+						end
+					end
+				end
+			end
+		end
+
+		local turretRange = if tier >= 3 then 165 else 135
+		local npcDmg = if tier >= 3 then 56 else 34
+		local playerDmg = if tier >= 3 then 18 else 12
+		local tracerCol = if tier >= 3 then Color3.fromRGB(255, 86, 68) else Color3.fromRGB(255, 214, 72)
+		local shotsFired = 0
+
+		for _, turret in ipairs(turrets) do
+			if shotsFired >= 4 then
+				break
+			end
+			local head = turret:FindFirstChild("TurretHead")
+			if not head or not head:IsA("Model") or not head.PrimaryPart then
+				continue
+			end
+			local headPos = head.PrimaryPart.Position
+			local bestInv: { Hum: Humanoid, Root: BasePart, IsPlayer: boolean }? = nil
+			local bestDist = turretRange
+			for _, inv in ipairs(invaders) do
+				if inv.Hum.Health > 0 and inv.Root.Parent then
+					local d = (inv.Root.Position - headPos).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestInv = inv
+					end
+				end
+			end
+			if bestInv then
+				shotsFired += 1
+				-- Visually rotate the physical wall turret head to track the invader!
+				local aimPoint = bestInv.Root.Position + Vector3.new(0, 1.2, 0)
+				head:PivotTo(CFrame.lookAt(headPos, aimPoint))
+
+				local muzzle = head:FindFirstChild("MuzzlePoint")
+				local fromPos = if muzzle and muzzle:IsA("BasePart") then muzzle.Position else headPos
+				spawnTurretTracer(fromPos, aimPoint, tracerCol)
+
+				if muzzle and muzzle:IsA("BasePart") then
+					local ml = muzzle:FindFirstChild("MuzzleLight")
+					if ml and ml:IsA("PointLight") then
+						ml.Brightness = 3.2
+						task.delay(0.11, function()
+							if ml.Parent then ml.Brightness = 0 end
+						end)
+					end
+				end
+				if shotsFired == 1 then
+					broadcastTurretSFX(fromPos, tier >= 3)
+				end
+
+				bestInv.Hum:TakeDamage(if bestInv.IsPlayer then playerDmg else npcDmg)
 			end
 		end
 	end
@@ -1500,12 +1818,14 @@ local function expandBaseEstate(slot: BaseSlot): ()
 		end
 	end
 
-	-- Move rear garden landscaping cleanly into the far rear corners (X = +/-148, Z = -152) so ZERO trees block warehouse CargoDoors!
-	local rearGardenShifts: { { Prefix: string, TargetX: number, TargetZ: number } } = {
+	-- Move BOTH rear gardens (_1/_2) to far rear corners (+/-148, -152) AND front gardens (_3/_4) out of the Front Dining Deck into open front outer courtyard corners (+/-122, +86)!
+	local gardenShifts: { { Prefix: string, TargetX: number, TargetZ: number } } = {
 		{ Prefix = "_1", TargetX = -148, TargetZ = -152 },
 		{ Prefix = "_2", TargetX = 148, TargetZ = -152 },
+		{ Prefix = "_3", TargetX = -122, TargetZ = 86 },
+		{ Prefix = "_4", TargetX = 122, TargetZ = 86 },
 	}
-	for _, g in ipairs(rearGardenShifts) do
+	for _, g in ipairs(gardenShifts) do
 		local turf = baseModel:FindFirstChild("GardenTurf" .. g.Prefix)
 		if turf and turf:IsA("BasePart") then
 			local curRel = bCF:PointToObjectSpace(turf.Position)
@@ -1658,6 +1978,45 @@ local function expandBaseEstate(slot: BaseSlot): ()
 				d.CFrame = bCF * CFrame.new(px, py, pz) * CFrame.fromOrientation(rx, ry, rz)
 			end
 		end
+
+		-- 3B. Seal ALL Corner Tower & Gate Wall Seams to exact 0.0-stud closure on all 4 perimeter walls!
+		local wallSealSpecs: { [string]: { CenterX: number?, CenterZ: number?, BodyLen: number, CopingLen: number, HedgeLen: number } } = {
+			Wall_Front_Left  = { CenterX = -94, CenterZ = 108,  BodyLen = 142, CopingLen = 143, HedgeLen = 136 },
+			Wall_Front_Right = { CenterX = 94,  CenterZ = 108,  BodyLen = 142, CopingLen = 143, HedgeLen = 136 },
+			Wall_West        = { CenterX = -164, CenterZ = -32, BodyLen = 282, CopingLen = 283, HedgeLen = 274 },
+			Wall_East        = { CenterX = 164,  CenterZ = -32, BodyLen = 282, CopingLen = 283, HedgeLen = 274 },
+			Wall_Back        = { CenterX = 0,    CenterZ = -172, BodyLen = 330, CopingLen = 331, HedgeLen = 322 },
+		}
+		for wallName, spec in pairs(wallSealSpecs) do
+			local wallModel = defenses:FindFirstChild(wallName, true)
+			if wallModel then
+				for _, part in ipairs(wallModel:GetChildren()) do
+					if part:IsA("BasePart") then
+						local targetLen: number? = nil
+						if part.Name == "WallBrickBase" or part.Name == "WallBody" then
+							targetLen = spec.BodyLen
+						elseif part.Name == "WallCoping" then
+							targetLen = spec.CopingLen
+						elseif part.Name == "TopHedge" then
+							targetLen = spec.HedgeLen
+						end
+						if targetLen then
+							local rel = bCF:ToObjectSpace(part.CFrame)
+							local rx, ry, rz = rel:ToOrientation()
+							local curPos = rel.Position
+							local newX = if spec.CenterX ~= nil then spec.CenterX else curPos.X
+							local newZ = if spec.CenterZ ~= nil then spec.CenterZ else curPos.Z
+							if part.Size.X >= part.Size.Z then
+								part.Size = Vector3.new(targetLen, part.Size.Y, part.Size.Z)
+							else
+								part.Size = Vector3.new(part.Size.X, part.Size.Y, targetLen)
+							end
+							part.CFrame = bCF * CFrame.new(newX, curPos.Y, newZ) * CFrame.fromOrientation(rx, ry, rz)
+						end
+					end
+				end
+			end
+		end
 	end
 end
 
@@ -1710,7 +2069,7 @@ function BaseService.Start(): ()
 
 	turretThread = task.spawn(function()
 		while isRunning do
-			task.wait(1.5)
+			task.wait(0.65)
 			if not isRunning then
 				break
 			end

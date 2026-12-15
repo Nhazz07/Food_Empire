@@ -30,6 +30,8 @@ export type WarehouseConfigType = {
 	IngredientToCategory: { [string]: WarehouseCategory },
 	IngredientDisplayNames: { [string]: string },
 	GetRequiredWarehousesForIngredients: (ingredients: { [string]: number }) -> { WarehouseCategory },
+	IngredientUnitPrice: { [string]: number },
+	GetIngredientUnitPrice: (ingredient: string) -> number,
 }
 
 local Specs: { [WarehouseCategory]: WarehouseCategorySpec } = {
@@ -104,6 +106,18 @@ local IngredientDisplayNames: { [string]: string } = {
 	pork = "Pork",
 }
 
+-- Shop price (Gold per unit) when auto-buying missing stock from the Market!
+local IngredientUnitPrice: { [string]: number } = {
+	fish = 6, shrimp = 9, crab = 12, golden_tuna = 30, king_crab = 36,
+	carrot = 5, potato = 5, cabbage = 6,
+	mango = 8, banana = 6, orange = 7,
+	beef = 12, chicken = 8, pork = 10,
+}
+
+local function getIngredientUnitPrice(ingredient: string): number
+	return IngredientUnitPrice[ingredient] or 8
+end
+
 local CategoryOrder: { WarehouseCategory } = { "Fish", "Vegetable", "Fruit", "Meat" }
 
 local IngredientToCategory: { [string]: WarehouseCategory } = {}
@@ -152,6 +166,8 @@ local WarehouseConfig: WarehouseConfigType = {
 	IngredientToCategory = IngredientToCategory,
 	IngredientDisplayNames = IngredientDisplayNames,
 	GetRequiredWarehousesForIngredients = getRequiredWarehousesForIngredients,
+	IngredientUnitPrice = IngredientUnitPrice,
+	GetIngredientUnitPrice = getIngredientUnitPrice,
 }
 
 return WarehouseConfig

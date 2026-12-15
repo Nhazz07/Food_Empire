@@ -212,15 +212,31 @@ function CurrencyIconHelper.DecorateCurrencyButton(btn: TextButton, labelText: s
 	lbl.Parent = row
 
 	local txtStroke = Instance.new("UIStroke")
-	txtStroke.Color = Color3.fromRGB(10, 12, 18)
-	txtStroke.Thickness = 1.6
+	local function syncStrokeForTextColor(col: Color3): ()
+		local lum = col.R * 0.299 + col.G * 0.587 + col.B * 0.114
+		if lum < 0.35 then
+			-- Dark ink text on bright gold/brass buttons: NEVER apply a heavy black outline (it smudges into an unreadable blob!)
+			txtStroke.Color = Color3.fromRGB(255, 242, 198)
+			txtStroke.Thickness = 0.8
+			txtStroke.Transparency = 0.78
+		else
+			-- Light text on dark/emerald/crimson buttons: crisp subtle dark drop-stroke
+			txtStroke.Color = Color3.fromRGB(10, 12, 18)
+			txtStroke.Thickness = 1.2
+			txtStroke.Transparency = 0.22
+		end
+	end
+	syncStrokeForTextColor(textCol)
 	txtStroke.Parent = lbl
 
 	btn:GetPropertyChangedSignal("TextSize"):Connect(function()
 		if lbl.Parent then lbl.TextSize = btn.TextSize end
 	end)
 	btn:GetPropertyChangedSignal("TextColor3"):Connect(function()
-		if lbl.Parent then lbl.TextColor3 = btn.TextColor3 end
+		if lbl.Parent then
+			lbl.TextColor3 = btn.TextColor3
+			syncStrokeForTextColor(btn.TextColor3)
+		end
 	end)
 end
 

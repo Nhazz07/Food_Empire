@@ -1327,17 +1327,19 @@ local function renderWarehouses(state: { [string]: any }): ()
 		Fruit = Color3.fromRGB(216, 168, 84),
 	}
 
-	makeSectionDivider(scrollFrame, "INGREDIENT SUPPLY WAREHOUSES  •  STEAL MAFIA SHIPMENTS TO FILL FAST", C_STEEL)
+	makeSectionDivider(scrollFrame, "INGREDIENT SUPPLY WAREHOUSES  •  TAP ANY ITEM TO BUY STOCK OR RAID SHIPMENTS", C_STEEL)
 
 	-- 2x2 Obsidian Isometric Warehouse Vault Grid
-	local grid = makeGridContainer(scrollFrame, 2, 272, 10)
+	local grid = makeGridContainer(scrollFrame, 2, 316, 10)
 	grid.Name = "WarehouseCardGrid"
+	local curCoins = if typeof(latestState) == "table" and typeof(latestState.Profile) == "table" then (tonumber(latestState.Profile.Coins) or 0) else 0
 	for idx, category in ipairs(WarehouseConfig.Categories) do
 		local spec = WarehouseConfig.Specs[category]
 		local level = levels[category] or 0
 		local isLocked = (level <= 0)
 		local total = totals[category] or 0
 		local cap = caps[category] or 0
+		local spaceLeft = math.max(0, cap - total)
 		local nextTier = WarehouseConfig.Tiers[level + 1]
 		local themeCol = if isLocked then C_BORDER_STRONG else (catColors[category] or C_STEEL)
 
@@ -1397,10 +1399,10 @@ local function renderWarehouses(state: { [string]: any }): ()
 		barFill.Parent = barBg
 		makeCorner(barFill, 4)
 
-		-- Individual Ingredient Stock Pill Chips!
+		-- Individual Ingredient Stock Chips (clickable +10 Buy buttons when unlocked!)
 		local ingRow = Instance.new("Frame")
 		ingRow.Position = UDim2.new(0, 10, 0, 144)
-		ingRow.Size = UDim2.new(1, -20, 0, 22)
+		ingRow.Size = UDim2.new(1, -20, 0, 36)
 		ingRow.BackgroundTransparency = 1
 		ingRow.Parent = card
 		local il = Instance.new("UIListLayout")
@@ -1414,23 +1416,114 @@ local function renderWarehouses(state: { [string]: any }): ()
 			local ing = spec.Ingredients[iIdx]
 			local ingName = WarehouseConfig.IngredientDisplayNames[ing] or ing
 			local qty = stock[ing] or 0
-			local pill = Instance.new("TextLabel")
-			pill.LayoutOrder = iIdx
-			pill.Size = UDim2.new(1 / maxChips, -3, 1, 0)
-			pill.BackgroundColor3 = if not isLocked and qty > 0 then Color3.fromRGB(16, 48, 36) else Color3.fromRGB(16, 22, 34)
-			pill.Font = Enum.Font.GothamBold
-			pill.TextTruncate = Enum.TextTruncate.AtEnd
-			pill.TextSize = 9
-			pill.TextColor3 = if not isLocked and qty > 0 then Color3.fromRGB(154, 248, 188) else C_TEXT_MUTED
-			pill.Text = if isLocked then ingName else string.format("%s: %d", ingName, qty)
-			pill.Parent = ingRow
-			makeCorner(pill, 5)
-			makeStroke(pill, if not isLocked and qty > 0 then themeCol:Lerp(C_OUTLINE_DARK, 0.35) else C_BORDER, 1)
+			local buyAmt = math.min(10, math.max(1, spaceLeft))
+			local unitPrice = WarehouseConfig.GetIngredientUnitPrice(ing)
+			local chipCost = buyAmt * unitPrice
+			local canBuyChip = (not isLocked) and (spaceLeft > 0) and (curCoins >= chipCost)
+
+			if isLocked then
+				local pill = Instance.new("TextLabel")
+				pill.LayoutOrder = iIdx
+				pill.Size = UDim2.new(1 / maxChips, -3, 1, 0)
+				pill.BackgroundColor3 = Color3.fromRGB(16, 22, 34)
+				pill.Font = Enum.Font.GothamBold
+				pill.TextTruncate = Enum.TextTruncate.AtEnd
+				pill.TextSize = 10
+				pill.TextColor3 = C_TEXT_MUTED
+				pill.Text = ingName
+				pill.Parent = ingRow
+				makeCorner(pill, 5)
+				makeStroke(pill, C_BORDER, 1)
+			else
+				local pillBtn = Instance.new("TextButton")
+				pillBtn.Name = "BuyIng_" .. ing
+				pillBtn.LayoutOrder = iIdx
+				pillBtn.Size = UDim2.new(1 / maxChips, -3, 1, 0)
+				pillBtn.BackgroundColor3 = if qty > 0 then Color3.fromRGB(16, 46, 36) else Color3.fromRGB(18, 26, 40)
+				pillBtn.AutoButtonColor = true
+				pillBtn.BorderSizePixel = 0
+				pillBtn.Text = ""
+				pillBtn.Parent = ingRow
+				makeCorner(pillBtn, 5)
+				makeStroke(pillBtn, if canBuyChip then themeCol:Lerp(C_GOLD_HI, 0.35) else C_BORDER, 1.1)
+
+				local topTxt = Instance.new("TextLabel")
+				topTxt.Position = UDim2.new(0, 2, 0, 2)
+				topTxt.Size = UDim2.new(1, -4, 0, 15)
+				topTxt.BackgroundTransparency = 1
+				topTxt.Font = Enum.Font.GothamBold
+				topTxt.TextTruncate = Enum.TextTruncate.AtEnd
+				topTxt.TextSize = 9
+				topTxt.TextColor3 = if qty > 0 then Color3.fromRGB(154, 248, 188) else C_TEXT_PRIMARY
+				topTxt.Text = string.format("%s: %d", ingName, qty)
+				topTxt.Parent = pillBtn
+
+				local buyTxt = Instance.new("TextLabel")
+				buyTxt.Position = UDim2.new(0, 2, 0, 17)
+				buyTxt.Size = UDim2.new(1, -4, 0, 16)
+				buyTxt.BackgroundTransparency = 1
+				buyTxt.Font = Enum.Font.GothamBlack
+				buyTxt.TextTruncate = Enum.TextTruncate.AtEnd
+				buyTxt.TextSize = 9
+				buyTxt.TextColor3 = if spaceLeft <= 0 then C_TEXT_MUTED elseif canBuyChip then C_GOLD_HI else Color3.fromRGB(220, 150, 110)
+				buyTxt.Text = if spaceLeft <= 0 then "FULL" else string.format("+%d • %dG", buyAmt, chipCost)
+				buyTxt.Parent = pillBtn
+
+				pillBtn.MouseButton1Click:Connect(function()
+					if dispatchAction then
+						dispatchAction("BuyIngredientStock", { Ingredient = ing, Amount = 10 })
+					end
+				end)
+			end
+		end
+
+		-- One-Tap Quick-Buy Category Pack + Fill Max Bar (for unlocked Fish, Veg, Fruit & Meat warehouses!)
+		if not isLocked then
+			local poolCount = math.min(3, #spec.Ingredients)
+			local function estimatePackCost(reqQty: number): (number, number)
+				if spaceLeft <= 0 then
+					return 0, 0
+				end
+				local targetQty = if reqQty <= 0 then spaceLeft else math.min(reqQty, spaceLeft)
+				local baseEach = math.floor(targetQty / poolCount)
+				local rem = targetQty - baseEach * poolCount
+				local estCost = 0
+				for pi = 1, poolCount do
+					local q = baseEach + (if pi <= rem then 1 else 0)
+					estCost += q * WarehouseConfig.GetIngredientUnitPrice(spec.Ingredients[pi])
+				end
+				return targetQty, estCost
+			end
+
+			local packQty, packCost = estimatePackCost(25)
+			local fillQty, fillCost = estimatePackCost(-1)
+
+			local packLabel = if spaceLeft <= 0
+				then "WAREHOUSE FULL"
+				else string.format("BUY +%d %s (%sG)", packQty, spec.Tag, formatCommaInt(packCost))
+			local packBg = if spaceLeft > 0 and curCoins >= packCost then C_BRASS else C_DISABLED
+			local packBtn = makeBtn(card, packLabel, packBg, UDim2.new(0, 10, 0, 186), UDim2.new(0.56, -12, 0, 30), function()
+				if spaceLeft > 0 and dispatchAction then
+					dispatchAction("BuyWarehousePack", { Category = category, Amount = 25 })
+				end
+			end)
+			packBtn.TextSize = 10
+
+			local fillLabel = if spaceLeft <= 0
+				then "MAX STOCK"
+				else string.format("FILL +%d (%sG)", fillQty, formatCommaInt(fillCost))
+			local fillBg = if spaceLeft > 0 and curCoins >= fillCost then Color3.fromRGB(36, 98, 152) else C_DISABLED
+			local fillBtn = makeBtn(card, fillLabel, fillBg, UDim2.new(0.56, 2, 0, 186), UDim2.new(0.44, -12, 0, 30), function()
+				if spaceLeft > 0 and dispatchAction then
+					dispatchAction("BuyWarehousePack", { Category = category, Amount = -1 })
+				end
+			end)
+			fillBtn.TextSize = 10
 		end
 
 		local dishLbl = Instance.new("TextLabel")
-		dishLbl.Position = UDim2.new(0, 10, 0, 171)
-		dishLbl.Size = UDim2.new(1, -20, 0, 42)
+		dishLbl.Position = UDim2.new(0, 10, 0, if isLocked then 188 else 222)
+		dishLbl.Size = UDim2.new(1, -20, 0, if isLocked then 68 else 42)
 		dishLbl.BackgroundTransparency = 1
 		dishLbl.Font = Enum.Font.GothamBold
 		dishLbl.TextWrapped = true
@@ -2013,14 +2106,16 @@ local function renderUpgrades(state: { [string]: any }): ()
 		local nextCust = if typeof(expInfo) == "table" and typeof(expInfo.NextMaxCustomers) == "number" then expInfo.NextMaxCustomers else (curCust + 2)
 		local reqRepNext = if typeof(expInfo) == "table" and typeof(expInfo.NextHQReqRep) == "number" then expInfo.NextHQReqRep else (if nextTier then (nextTier.RequiredReputation or 0) else 0)
 		local reqIngText = if typeof(expInfo) == "table" and typeof(expInfo.NextHQReqIngredientsText) == "string" then expInfo.NextHQReqIngredientsText else ""
+		local stockBuyCost = if typeof(expInfo) == "table" and typeof(expInfo.NextHQStockCost) == "number" then expInfo.NextHQStockCost else 0
 		local reqSummaryLine = ""
 		if nextTier then
 			reqSummaryLine = string.format(
-				"REQ: Lv.%d • %d Food • %d Rep%s",
+				"REQ: Lv.%d • %d Food • %d Rep%s%s",
 				nextTier.RequiredPlayerLevel or 1,
 				nextTier.RequiredDishesServed or 0,
 				reqRepNext,
-				if reqIngText ~= "" then (" • " .. reqIngText) else ""
+				if reqIngText ~= "" then (" • " .. reqIngText) else "",
+				if stockBuyCost > 0 then string.format(" (missing stock auto-bought for %sG)", formatCommaInt(stockBuyCost)) else ""
 			)
 		end
 		hqDesc.Text = if nextTier and typeof(expInfo) == "table" and typeof(expInfo.NextSummary) == "string" and expInfo.NextSummary ~= ""
@@ -2048,7 +2143,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 			local goldLabel = if not canUpgReq
 				then "REQUIREMENTS LOCKED"
 				else string.format("UPG %sG", formatCommaInt(nextTier.UpgradeCost))
-			local goldBg = if canUpgReq and curCoins >= nextTier.UpgradeCost then C_OXBLOOD else C_DISABLED
+			local goldBg = if canUpgReq and curCoins >= nextTier.UpgradeCost + stockBuyCost then C_OXBLOOD else C_DISABLED
 			local gBtn = makeBtn(hqCard, goldLabel, goldBg, UDim2.new(1, -162, 0, 14), UDim2.fromOffset(150, 38), function()
 				if dispatchAction then dispatchAction("UpgradeRestaurant", nil) end
 			end)
@@ -2101,7 +2196,7 @@ local function renderUpgrades(state: { [string]: any }): ()
 	addUpgradeRow(
 		"DEF",
 		string.format("BASE DEFENSES  |  TIER %d / 3", defLv),
-		"Installs Watchtower Turrets (Tier 2) and fortified perimeter defenses (Tier 3).",
+		"Mounts 8 automated Dual-Barrel Wall & Watchtower Turrets (Tier 2) and adds Twin Gate Autocannons + Fortified Security Rails (Tier 3) that track & gun down invading Mafia & rivals!",
 		if nextDefCost then string.format("UPG %sG", formatCommaInt(nextDefCost)) else "MAX TIER",
 		if nextDefCost then C_OXBLOOD else C_DISABLED,
 		function() if dispatchAction then dispatchAction("UpgradeDefenses", nil) end end,
