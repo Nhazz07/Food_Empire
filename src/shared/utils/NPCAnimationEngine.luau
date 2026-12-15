@@ -70,6 +70,9 @@ export type RigState = {
 	DeathOrigTrans: { { Obj: BasePart | Decal, BaseT: number } }?,
 	ChefBasePivot: CFrame?,
 	ChefHustlePhase: number,
+	ChefSmoothOffX: number,
+	ChefSmoothOffZ: number,
+	ChefSmoothYaw: number,
 	CitizenStartleAt: number,
 	SmoothTurnBank: number,
 	SmoothSpeedFrac: number,
@@ -355,6 +358,9 @@ function NPCAnimationEngine.GetOrCacheRig(model: Model): RigState?
 		DeathOrigTrans = nil,
 		ChefBasePivot = nil,
 		ChefHustlePhase = seed,
+		ChefSmoothOffX = 0,
+		ChefSmoothOffZ = 0,
+		ChefSmoothYaw = 0,
 		CitizenStartleAt = -99,
 		SmoothTurnBank = 0,
 		SmoothSpeedFrac = 0,
@@ -755,7 +761,15 @@ function NPCAnimationEngine.StepUnit(
 	local inCombatRecent = (attackElapsed < 3.6)
 
 	local aimYaw, aimPitch = 0, 0
-	if isFullLOD and diningPose ~= "SeatedWaiting" and diningPose ~= "Eating" then
+	local suppressPlayerLook = (diningPose == "SeatedWaiting"
+		or diningPose == "Ordering"
+		or diningPose == "Delighted"
+		or diningPose == "Eating"
+		or diningPose == "Unhappy"
+		or diningPose == "RaidDuck"
+		or waiterState == "RaidDuck"
+		or waiterState == "WipingTable")
+	if isFullLOD and not suppressPlayerLook then
 		local range = if combatStyle then 78 else 28
 		aimYaw, aimPitch = computeLookAtLocalPlayer(st, range, dt)
 	end
@@ -814,9 +828,15 @@ function NPCAnimationEngine.StepUnit(
 	end
 
 	-- ------------------------------------------------------------------------
-	-- BRANCH A: SEATED DINING CUSTOMERS
+	-- BRANCH A: DINING CUSTOMERS (Seated States, Raid Cover & Velvet-Rope Queue)
 	-- ------------------------------------------------------------------------
-	if diningPose == "SeatedWaiting" or diningPose == "Eating" then
+	if diningPose == "SeatedWaiting"
+		or diningPose == "Ordering"
+		or diningPose == "Delighted"
+		or diningPose == "Eating"
+		or diningPose == "Unhappy"
+	then
+		-- Firm seated base across ALL seated poses (including Unhappy!) — zero chair/floor clipping!
 		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(86), 0, math.rad(-4))
 		targetPoseScratch.RightHip = CFrame.Angles(math.rad(86), 0, math.rad(4))
 		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-86), 0, 0)
@@ -833,6 +853,38 @@ function NPCAnimationEngine.StepUnit(
 			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(42), 0, 0)
 			targetPoseScratch.Waist = CFrame.Angles(math.rad(-7 - biteLift * 3.5), 0, 0)
 			targetPoseScratch.Neck = CFrame.Angles(math.rad(-10 + biteLift * 14), math.sin(elapsed * 1.4 + st.PhaseSeed) * math.rad(8), 0)
+		elseif diningPose == "Ordering" then
+			local nod = math.sin(elapsed * 4.6 + st.PhaseSeed)
+			local point = math.sin(elapsed * 3.2 + st.PhaseSeed)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(52 + point * 14), math.rad(-10), math.rad(10))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(48 - point * 10), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-16 + point * 12), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(38), math.rad(8), math.rad(-8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(50), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-10 + nod * 2.5), math.rad(-6), 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(-4 + nod * 9), math.rad(6), 0)
+		elseif diningPose == "Delighted" then
+			local clap = (math.sin(elapsed * 11.5 + st.PhaseSeed) + 1) * 0.5
+			local bounce = math.sin(elapsed * 6.0 + st.PhaseSeed)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(56 + clap * 8), math.rad(-18 - clap * 10), math.rad(10 - clap * 8))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(56 + clap * 14), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-12), 0, math.rad(-8))
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(56 + clap * 8), math.rad(18 + clap * 10), math.rad(-10 + clap * 8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(56 + clap * 14), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-12), 0, math.rad(8))
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-4 + bounce * 3.5), 0, math.rad(bounce * 3))
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(4 + bounce * 9), math.sin(elapsed * 3.0 + st.PhaseSeed) * math.rad(8), 0)
+		elseif diningPose == "Unhappy" then
+			local shake = math.sin(elapsed * 9.5 + st.PhaseSeed)
+			local throw = (math.sin(elapsed * 4.4 + st.PhaseSeed) + 1) * 0.5
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(62 + throw * 18), math.rad(-14), math.rad(24 + throw * 12))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(44 - throw * 12), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-22), 0, math.rad(10))
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(62 + throw * 18), math.rad(14), math.rad(-24 - throw * 12))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(44 - throw * 12), 0, 0)
+			targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-22), 0, math.rad(-10))
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(6 - throw * 4), math.rad(shake * 5), 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(-4), math.rad(shake * 26), math.rad(-shake * 5))
 		else
 			local lookAround = math.sin(elapsed * 1.1 + st.PhaseSeed) * math.rad(22)
 			local signalWave = math.max(0, math.sin(elapsed * 0.55 + st.PhaseSeed) - 0.65) / 0.35
@@ -844,9 +896,76 @@ function NPCAnimationEngine.StepUnit(
 			targetPoseScratch.Neck = CFrame.Angles(math.rad(2), lookAround, 0)
 		end
 
+	elseif diningPose == "RaidDuck" then
+		local shiver = math.sin(elapsed * 19.0 + st.PhaseSeed) * 1.6
+		local peek = math.max(0, math.sin(elapsed * 0.85 + st.PhaseSeed) - 0.62) / 0.38
+		if st.RootPart.Anchored then
+			-- Seated guest ducking tightly onto table surface with arms guarding head
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(86), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(86), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-86), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-86), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-48 + peek * 12), 0, math.rad(shiver))
+		else
+			-- Standing / queue guest dropping into tight crouch cover on floor
+			targetPoseScratch.Root = CFrame.new(0, -1.14 * st.Scale, 0) * CFrame.Angles(math.rad(-8), 0, 0)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(74), 0, math.rad(-7))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-114), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(34), 0, 0)
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(64), 0, math.rad(7))
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-104), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(30), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-34 + peek * 10), 0, math.rad(shiver))
+		end
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(112 - peek * 10), math.rad(18), math.rad(-18))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(104), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-24), 0, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(112 - peek * 10), math.rad(-18), math.rad(18))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(104), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-24), 0, 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-20 + peek * 18), math.rad(peek * math.sin(elapsed * 1.4 + st.PhaseSeed) * 28), 0)
+
+	elseif diningPose == "QueueWait" and st.SmoothSpeed <= 0.65 then
+		-- Relaxed contrapposto velvet-rope wait with periodic wristwatch glance
+		local sway = math.sin(elapsed * 1.05 + st.PhaseSeed)
+		local watch = math.max(0, math.sin(elapsed * 0.55 + st.PhaseSeed) - 0.68) / 0.32
+		targetPoseScratch.Root = CFrame.new(sway * 0.05 * st.Scale, 0, 0) * CFrame.Angles(0, math.rad(sway * 4), math.rad(-sway * 1.5))
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(4), 0, math.rad(-4))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(-4), 0, math.rad(6))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-6), 0, 0)
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-10), 0, 0)
+		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(2), 0, 0)
+		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(5), 0, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(lerpNum(8, 46, watch)), math.rad(lerpNum(4, 18, watch)), math.rad(lerpNum(-6, -4, watch)))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lerpNum(18, 78, watch)), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(lerpNum(-4, -22, watch)), 0, 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(6), 0, math.rad(6))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(16), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-2 - watch * 4), math.rad(sway * 4), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(2, -18, watch)), math.rad(lerpNum(math.sin(elapsed * 0.8 + st.PhaseSeed) * 20, 18, watch)), 0)
+
 	-- ------------------------------------------------------------------------
-	-- BRANCH B: WAITERS & CRATE RUNNERS (ServingTable / CarryingTray / CarryingCrate)
+	-- BRANCH B: WAITERS, HOST & CRATE RUNNERS
 	-- ------------------------------------------------------------------------
+	elseif waiterState == "CarryingTray" then
+		-- Level tray carry in BOTH moving & paused states with counter-bob stabilization!
+		applyDirectionalLegs(0.02, 2, elapsed)
+		local armSwing = sSin * math.rad(26 * (0.45 + 0.55 * moveBlend))
+		local stab = if st.SmoothSpeed > 0.65 then math.abs(sCos) * 4.8 * moveBlend else 0
+		if st.SmoothSpeed > 0.65 then
+			targetPoseScratch.LeftShoulder = CFrame.Angles(armSwing * 0.52, 0, math.rad(-6))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(24), 0, 0)
+		else
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-12), 0, math.rad(-8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(42), 0, 0)
+		end
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(58 - stab), math.rad(4), math.rad(8))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34 + stab), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-70), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-4), -sSin * math.rad(4 * moveBlend), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(2), sSin * math.rad(3 * moveBlend) + aimYaw * 0.25, 0)
 	elseif waiterState == "ServingTable" then
 		applyDirectionalLegs(0.02, 2, elapsed)
 		targetPoseScratch.Waist = CFrame.Angles(math.rad(-16), 0, 0)
@@ -856,6 +975,98 @@ function NPCAnimationEngine.StepUnit(
 		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-14), 0, math.rad(-10))
 		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(48), 0, 0)
 		targetPoseScratch.Neck = CFrame.Angles(math.rad(-8), 0, 0)
+	elseif waiterState == "TakingOrder" or waiterState == "Greeting" then
+		applyDirectionalLegs(0.01, 1, elapsed)
+		local scribble = math.sin(elapsed * 13.0 + st.PhaseSeed)
+		local nod = math.sin(elapsed * 3.8 + st.PhaseSeed)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-12 + nod * 2), 0, 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-8 + nod * 7), aimYaw * 0.25, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(46), math.rad(16), math.rad(-6))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(64), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-22), 0, 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(48 + scribble * 4), math.rad(-16 + math.cos(elapsed * 11.0 + st.PhaseSeed) * 5), math.rad(6))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(68 + scribble * 6), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-18 - scribble * 12), 0, 0)
+	elseif waiterState == "WipingTable" then
+		applyDirectionalLegs(0.04, 2, elapsed)
+		local wipeSin = math.sin(elapsed * 6.8 + st.PhaseSeed)
+		local wipeCos = math.cos(elapsed * 6.8 + st.PhaseSeed)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-22), math.rad(wipeSin * 8), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-22), math.rad(wipeCos * 10), 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(58 + wipeSin * 14), math.rad(-12 + wipeCos * 22), math.rad(10))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34 + wipeSin * 12), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-28), 0, math.rad(wipeCos * 12))
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(22), math.rad(8), math.rad(-10))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(48), 0, 0)
+	elseif waiterState == "RaidDuck" then
+		if st.SmoothSpeed > 0.9 then
+			-- Hunched hurried sprint toward kitchen pass cover
+			applyDirectionalLegs(0.28, 12, elapsed)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-28), -sSin * math.rad(6), 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(14), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(76), math.rad(-14), math.rad(14))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(88), 0, 0)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(76), math.rad(14), math.rad(-14))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(88), 0, 0)
+		else
+			-- Deep crouched cover behind kitchen pass + periodic reassuring "STAY DOWN!" hand signal
+			local shiver = math.sin(elapsed * 16.0 + st.PhaseSeed) * 1.2
+			local stayDown = math.max(0, math.sin(elapsed * 1.05 + st.PhaseSeed) - 0.56) / 0.44
+			local pump = math.sin(elapsed * 9.0 + st.PhaseSeed) * stayDown
+			targetPoseScratch.Root = CFrame.new(0, -1.18 * st.Scale, 0) * CFrame.Angles(math.rad(-8), 0, 0)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(74), 0, math.rad(-7))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-114), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(34), 0, 0)
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(64), 0, math.rad(7))
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-104), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(30), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-34 + stayDown * 10), 0, math.rad(shiver))
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(110), math.rad(-18), math.rad(18))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(102), 0, 0)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(lerpNum(110, 56 + pump * 16, stayDown)), math.rad(lerpNum(18, -10, stayDown)), math.rad(lerpNum(-18, 16, stayDown)))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(102, 24, stayDown)), 0, 0)
+			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(lerpNum(-22, -46, stayDown)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(-14 + stayDown * 16), math.rad(stayDown * 18), 0)
+		end
+	elseif waiterState == "AllClear" then
+		applyDirectionalLegs(0.0, 0, elapsed)
+		local wave = math.sin(elapsed * 10.5 + st.PhaseSeed)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(4), math.rad(-6), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(6), aimYaw * 0.35, 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(132), math.rad(-6), math.rad(22 + wave * 14))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(26 - wave * 6), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-12), 0, math.rad(wave * 14))
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(10), 0, math.rad(-8))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(24), 0, 0)
+	elseif waiterState == "HostStand" then
+		local sway = math.sin(elapsed * 1.15 + st.PhaseSeed)
+		targetPoseScratch.Root = CFrame.new(sway * 0.03 * st.Scale, math.sin(elapsed * 2.1 + st.PhaseSeed) * 0.015 * st.Scale, 0)
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(3), 0, math.rad(-4))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(-3), 0, math.rad(4))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-6), 0, 0)
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-6), 0, 0)
+		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(3), 0, 0)
+		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(3), 0, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(40), math.rad(14), math.rad(-8))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(62), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-14), 0, 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(24), math.rad(-6), math.rad(6))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(36), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-2), math.rad(sway * 5) + aimYaw * 0.18, 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(2) + aimPitch * 0.25, math.sin(elapsed * 0.85 + st.PhaseSeed) * math.rad(20) + aimYaw * 0.35, 0)
+	elseif waiterState == "HostGesture" then
+		local sweep = math.sin(elapsed * 2.8 + st.PhaseSeed)
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(6), 0, math.rad(-5))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(-6), 0, math.rad(5))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-8), 0, 0)
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-8), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-10), math.rad(-14 + sweep * 6), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-4), math.rad(-12 + sweep * 8), 0)
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(54 + sweep * 12), math.rad(-28), math.rad(24 + sweep * 8))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(22 - sweep * 6), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-22), 0, math.rad(12))
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(44), math.rad(16), math.rad(-8))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(68), 0, 0)
 	elseif waiterState == "CarryingCrate" then
 		applyDirectionalLegs(0.05, 4, elapsed)
 		local bounce = math.abs(sCos) * 4
@@ -1105,17 +1316,7 @@ function NPCAnimationEngine.StepUnit(
 	-- ------------------------------------------------------------------------
 	elseif st.SmoothSpeed > 0.65 then
 		local armSwing = sSin * math.rad(30 * (0.45 + 0.55 * moveBlend))
-		if waiterState == "CarryingTray" then
-			applyDirectionalLegs(0.02, 2, elapsed)
-			targetPoseScratch.LeftShoulder = CFrame.Angles(armSwing * 0.55, 0, math.rad(-6))
-			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(24), 0, 0)
-			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(58), 0, math.rad(8))
-			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34), 0, 0)
-			targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-70), 0, 0)
-			targetPoseScratch.Waist = CFrame.Angles(math.rad(-4), -sSin * math.rad(4), 0)
-			targetPoseScratch.Neck = CFrame.Angles(math.rad(2), sSin * math.rad(3), 0)
-
-		elseif combatStyle == "DualNinja" then
+		if combatStyle == "DualNinja" then
 			-- Low-crouched athletic shinobi sprint (swept-back twin tanto blades!)
 			applyDirectionalLegs(0.22, 12, elapsed)
 			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-38) + armSwing * 0.25, 0, math.rad(-20))
@@ -1778,23 +1979,70 @@ function NPCAnimationEngine.StepChef(
 	local idx = tonumber(model:GetAttribute("ChefIndex")) or chefIndex
 	local seed = idx * 1.45
 
-	-- Smooth counter hustle displacement + exact analytical lateral velocity for grounded stepping legs!
-	local hustleAmp = if action == "Cashier" then 0.55 elseif isMaster then 5.2 elseif action == "Plating" then 1.8 else 1.25
-	local hustleFreq = if isMaster then 1.35 elseif action == "Plating" then 0.95 else 0.80
+	-- Smooth client-damped station-to-station offsets driven by server ChefOffsetX/Z/TargetYaw attributes!
+	local rawOffX = tonumber(model:GetAttribute("ChefOffsetX")) or 0
+	local rawOffZ = tonumber(model:GetAttribute("ChefOffsetZ")) or 0
+	local rawYaw = tonumber(model:GetAttribute("ChefTargetYaw")) or 0
+	if action == "RaidDuck" then
+		rawOffX = 0
+		rawOffZ = 0
+		rawYaw = 0
+	end
+	local offAlpha = 1 - math.exp(-5.5 * dt)
+	local prevOffX = st.ChefSmoothOffX
+	st.ChefSmoothOffX = lerpNum(st.ChefSmoothOffX, rawOffX, offAlpha)
+	st.ChefSmoothOffZ = lerpNum(st.ChefSmoothOffZ, rawOffZ, offAlpha)
+	st.ChefSmoothYaw = lerpNum(st.ChefSmoothYaw, rawYaw, offAlpha)
+	local stationVelX = if dt > 1e-4 then (st.ChefSmoothOffX - prevOffX) / dt else 0
+
+	-- Tighter, non-overlapping hustle envelope so MasterProChef never clips CrewChef_1/2!
+	local hustleAmp = if action == "RaidDuck"
+		then 0
+		elseif action == "IdleWatch" then 0.20
+		elseif action == "Cashier" then 0.45
+		elseif isMaster then 1.15
+		elseif action == "Plating" then 0.85
+		else 0.65
+	local hustleFreq = if isMaster then 1.20 elseif action == "Plating" then 0.90 elseif action == "IdleWatch" then 0.55 else 0.80
 	local hustleArg = elapsed * hustleFreq + seed
 	local hustleX = math.sin(hustleArg) * hustleAmp
-	local hustleVelX = math.cos(hustleArg) * hustleAmp * hustleFreq
+	local hustleVelX = math.cos(hustleArg) * hustleAmp * hustleFreq + stationVelX
 	local hustleSpeed = math.abs(hustleVelX)
-	local turnYaw = math.clamp(-hustleVelX * 0.065, math.rad(-26), math.rad(26))
+	local turnYaw = st.ChefSmoothYaw + math.clamp(-hustleVelX * 0.06, math.rad(-24), math.rad(24))
 
 	-- Keep feet planted cleanly on the tile floor (ZERO artificial PivotTo Y bounce!)
-	model:PivotTo(basePiv * CFrame.new(hustleX, 0, 0) * CFrame.Angles(0, turnYaw, 0))
+	model:PivotTo(basePiv * CFrame.new(st.ChefSmoothOffX + hustleX, 0, st.ChefSmoothOffZ) * CFrame.Angles(0, turnYaw, 0))
 
 	if not st.IsR15 then
 		return
 	end
 
 	resetScratch()
+
+	-- Special emergency cover pose during Night Mafia Raids (stays strictly behind own station!)
+	if action == "RaidDuck" then
+		local shiver = math.sin(elapsed * 18.0 + seed) * 1.4
+		local peek = math.max(0, math.sin(elapsed * 0.9 + seed) - 0.65) / 0.35
+		targetPoseScratch.Root = CFrame.new(0, -1.24 * st.Scale, 0) * CFrame.Angles(math.rad(-8), 0, 0)
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(76), 0, math.rad(-7))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-116), 0, 0)
+		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(34), 0, 0)
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(66), 0, math.rad(7))
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-106), 0, 0)
+		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(30), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-36 + peek * 12), 0, math.rad(shiver))
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(112 - peek * 10), math.rad(18), math.rad(-18))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(104), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-22), 0, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(112 - peek * 10), math.rad(-18), math.rad(18))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(104), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-22), 0, 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-18 + peek * 18), math.rad(peek * math.sin(elapsed * 1.3 + seed) * 26), 0)
+		local alpha = 1 - math.exp(-14 * dt)
+		applyScratchDamped(st.Motors, alpha)
+		return
+	end
+
 	local stepRate = if hustleSpeed > 0.35 then math.clamp(hustleSpeed * 1.25, 4.5, 9.5) else 0
 	st.ChefHustlePhase += dt * stepRate
 	local stepBlend = math.clamp((hustleSpeed - 0.3) / 3.2, 0, 1)
@@ -1827,23 +2075,37 @@ function NPCAnimationEngine.StepChef(
 	end
 
 	local aimYaw, aimPitch = 0, 0
-	if isFullLOD and (action == "Cashier" or action == "Plating") then
+	if isFullLOD and (action == "Cashier" or action == "Plating" or action == "IdleWatch") then
 		aimYaw, aimPitch = computeLookAtLocalPlayer(st, 22, dt)
 	end
 
 	-- Expressive damped upper-body culinary & cashier choreography (including wrists!)
-	if action == "TossingPan" then
+	if action == "IdleWatch" then
+		-- Calm standby stance when kitchen has no active tickets (no fake nonstop tossing!)
+		local breathe = math.sin(elapsed * 2.0 + seed)
+		local wipe = math.max(0, math.sin(elapsed * 0.65 + seed) - 0.72) / 0.28
+		local wipeMotion = math.sin(elapsed * 7.5 + seed) * wipe
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(16 + wipe * 12 + wipeMotion * 6), math.rad(-8 - wipe * 10), math.rad(8))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34 + wipe * 20), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-12 + wipeMotion * 10), 0, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(16 + wipe * 10), math.rad(8 + wipe * 10), math.rad(-8))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(34 + wipe * 16), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-2 + breathe * 1.5), math.sin(elapsed * 0.7 + seed) * math.rad(4) + aimYaw * 0.2, 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-2) + aimPitch * 0.3, math.sin(elapsed * 0.75 + seed) * math.rad(20) + aimYaw * 0.45, 0)
+	elseif action == "TossingPan" then
 		local toss = math.sin(elapsed * 5.6 + seed)
 		local flick = math.max(0, toss)
+		local wokFlip = math.max(0, math.sin(elapsed * 1.45 + seed) - 0.68) / 0.32
+		local flipWhip = math.sin(wokFlip * math.pi)
 		local sprinkle = math.sin(elapsed * 10.2 + seed)
-		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(40 + flick * 34), math.rad(-6), math.rad(8))
-		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34 + flick * 36), 0, 0)
-		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-26 + flick * 44), 0, math.rad(-8 * flick))
+		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(40 + flick * 30 + flipWhip * 24), math.rad(-6), math.rad(8))
+		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(34 + flick * 32 + flipWhip * 28), 0, 0)
+		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-26 + flick * 40 + flipWhip * 30), 0, math.rad(-8 * flick))
 		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(62 + sprinkle * 12), math.rad(14), math.rad(-12))
 		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(56), 0, 0)
 		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-18 + sprinkle * 22), 0, math.rad(sprinkle * 16))
-		targetPoseScratch.Waist = CFrame.Angles(math.rad(-8 - flick * 5), math.sin(elapsed * 2.4 + seed) * math.rad(7), 0)
-		targetPoseScratch.Neck = CFrame.Angles(math.rad(-14 + flick * 9), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-8 - flick * 4 - flipWhip * 6), math.sin(elapsed * 2.4 + seed) * math.rad(7), 0)
+		targetPoseScratch.Neck = CFrame.Angles(math.rad(-14 + flick * 8 + flipWhip * 12), 0, 0)
 	elseif action == "Chopping" then
 		local chop = math.sin(elapsed * 12.2 + seed)
 		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(46 + chop * 16), math.rad(-8), math.rad(8))
@@ -1856,12 +2118,15 @@ function NPCAnimationEngine.StepChef(
 		targetPoseScratch.Neck = CFrame.Angles(math.rad(-18), 0, 0)
 	elseif action == "Plating" then
 		local sweep = math.sin(elapsed * 3.0 + seed)
+		local bellTap = math.max(0, math.sin(elapsed * 1.2 + seed) - 0.78) / 0.22
+		local tapSnap = math.sin(bellTap * math.pi)
 		targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(50), math.rad(sweep * 18), math.rad(8))
 		targetPoseScratch.RightElbow = CFrame.Angles(math.rad(46 + math.abs(sweep) * 16), 0, 0)
 		targetPoseScratch.RightWrist = CFrame.Angles(math.rad(-18 + sweep * 14), 0, 0)
-		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(48), math.rad(-sweep * 14), math.rad(-8))
-		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(42), 0, 0)
-		targetPoseScratch.Waist = CFrame.Angles(math.rad(-7), sweep * math.rad(12) + aimYaw * 0.25, 0)
+		targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(48 + tapSnap * 24), math.rad(-sweep * 14), math.rad(-8))
+		targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(42 - tapSnap * 20), 0, 0)
+		targetPoseScratch.LeftWrist = CFrame.Angles(math.rad(-10 - tapSnap * 24), 0, 0)
+		targetPoseScratch.Waist = CFrame.Angles(math.rad(-7 - tapSnap * 4), sweep * math.rad(12) + aimYaw * 0.25, 0)
 		targetPoseScratch.Neck = CFrame.Angles(math.rad(-10) + aimPitch * 0.35, sweep * math.rad(8) + aimYaw * 0.55, 0)
 	elseif action == "Cashier" then
 		local tap = math.sin(elapsed * 6.5 + seed)

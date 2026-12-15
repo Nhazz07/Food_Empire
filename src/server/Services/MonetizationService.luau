@@ -201,59 +201,45 @@ local function spawnProChefModel(parent: Instance, name: string, labelText: stri
 		return npc
 	end
 
-	local npc = Instance.new("Model")
-	npc.Name = name
-	local cf = worldCF * CFrame.new(0, 3.9, 0)
-
-	local function cPart(pName: string, sz: Vector3, rel: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
-		local p = Instance.new("Part")
-		p.Name = pName
-		p.Size = sz
-		p.CFrame = cf * rel
-		p.Color = col
-		p.Material = mat
-		if shape then p.Shape = shape end
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanTouch = false
-		p.CanQuery = false
-		p.Parent = npc
-		return p
+	-- Full 15-joint articulated R15 MafiaVisualBuilder fallback (replaces legacy unarticulated Neon block statue!)
+	local rig = MafiaVisualBuilder.BuildChefRig(name, apronCol, 1.08, worldCF * CFrame.new(0, 3.05, 0), hasCrown)
+	local npc = rig.Model
+	local head = rig.Head
+	rig.Root.Anchored = true
+	rig.Root.CanCollide = false
+	rig.Root.CanQuery = false
+	for _, desc in ipairs(npc:GetDescendants()) do
+		if desc:IsA("BasePart") and desc ~= rig.Root then
+			desc.Anchored = false
+			desc.Massless = true
+			desc.CanCollide = false
+			desc.CanQuery = false
+		end
 	end
-
-	local body = cPart("Torso", Vector3.new(2.6, 3.0, 1.5), CFrame.new(), coatCol, Enum.Material.SmoothPlastic, nil)
-	cPart("Apron", Vector3.new(2.7, 1.55, 1.6), CFrame.new(0, -0.75, 0), apronCol, Enum.Material.SmoothPlastic, nil)
-	local head = cPart("Head", Vector3.new(2.05, 2.05, 2.05), CFrame.new(0, 2.5, 0), Color3.fromRGB(246, 212, 178), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	cPart("EyeL", Vector3.new(0.24, 0.26, 0.12), CFrame.new(-0.36, 2.58, -0.96), Color3.fromRGB(24, 24, 30), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	cPart("EyeR", Vector3.new(0.24, 0.26, 0.12), CFrame.new(0.36, 2.58, -0.96), Color3.fromRGB(24, 24, 30), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	cPart("HatBand", Vector3.new(0.85, 2.1, 2.1), CFrame.new(0, 3.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(248, 246, 242), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-	cPart("ProChefHat", Vector3.new(2.55, 1.7, 2.5), CFrame.new(0, 4.5, 0), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	cPart("LeftArm", Vector3.new(0.95, 2.55, 0.95), CFrame.new(-1.8, 0.05, 0), coatCol, Enum.Material.SmoothPlastic, nil)
-	cPart("RightArm", Vector3.new(0.95, 2.55, 0.95), CFrame.new(1.8, 0.25, -0.5) * CFrame.Angles(math.rad(38), 0, 0), coatCol, Enum.Material.SmoothPlastic, nil)
-	local spatula = cPart("GoldenSpatulaProp", Vector3.new(0.75, 2.6, 0.18), CFrame.new(1.8, 0.85, -1.75) * CFrame.Angles(math.rad(-22), 0, 0), Color3.fromRGB(255, 212, 54), Enum.Material.Neon, nil)
-	cPart("LeftLeg", Vector3.new(1.05, 2.6, 1.05), CFrame.new(-0.65, -2.65, 0), Color3.fromRGB(40, 44, 56), Enum.Material.SmoothPlastic, nil)
-	cPart("RightLeg", Vector3.new(1.05, 2.6, 1.05), CFrame.new(0.65, -2.65, 0), Color3.fromRGB(40, 44, 56), Enum.Material.SmoothPlastic, nil)
-	cPart("LeftBoot", Vector3.new(1.12, 0.62, 1.45), CFrame.new(-0.65, -3.75, -0.16), Color3.fromRGB(24, 26, 32), Enum.Material.SmoothPlastic, nil)
-	cPart("RightBoot", Vector3.new(1.12, 0.62, 1.45), CFrame.new(0.65, -3.75, -0.16), Color3.fromRGB(24, 26, 32), Enum.Material.SmoothPlastic, nil)
+	npc:SetAttribute("ChefAction", "IdleWatch")
+	npc:SetAttribute("ChefIndex", if hasCrown then 1 else 2)
+	npc:SetAttribute("ChefOffsetX", 0)
+	npc:SetAttribute("ChefOffsetZ", 0)
+	npc:SetAttribute("IsFriendlyRestaurantNPC", true)
 
 	if hasCrown then
-		local crown = cPart("ProCrown", Vector3.new(0.8, 2.2, 2.2), CFrame.new(0, 5.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 212, 54), Enum.Material.Neon, Enum.PartType.Cylinder)
-		crown.CastShadow = false
-
-		local sparkles = Instance.new("ParticleEmitter")
-		sparkles.Name = "CookSparkles"
-		sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 224, 72), Color3.fromRGB(255, 168, 42))
-		sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0) })
-		sparkles.Lifetime = NumberRange.new(0.6, 1.1)
-		sparkles.Rate = 4
-		sparkles.Speed = NumberRange.new(4, 9)
-		sparkles.SpreadAngle = Vector2.new(120, 120)
-		sparkles.Parent = spatula
+		local sparkleHost = npc:FindFirstChild("SteelPan", true) or npc:FindFirstChild("RightHand") or rig.Root
+		if sparkleHost and sparkleHost:IsA("BasePart") then
+			local sparkles = Instance.new("ParticleEmitter")
+			sparkles.Name = "CookSparkles"
+			sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 224, 72), Color3.fromRGB(255, 168, 42))
+			sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.36), NumberSequenceKeypoint.new(1, 0) })
+			sparkles.Lifetime = NumberRange.new(0.55, 1.05)
+			sparkles.Rate = 4
+			sparkles.Speed = NumberRange.new(3, 7)
+			sparkles.SpreadAngle = Vector2.new(90, 90)
+			sparkles.Parent = sparkleHost
+		end
 	end
 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(195, if hasCrown then 54 else 30)
-	bb.StudsOffset = Vector3.new(0, 4.3, 0)
+	bb.StudsOffset = Vector3.new(0, 2.8, 0)
 	bb.MaxDistance = 105
 	bb.Parent = head
 
@@ -263,7 +249,7 @@ local function spawnProChefModel(parent: Instance, name: string, labelText: stri
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.Text = labelText
 	lbl.TextColor3 = Color3.new(1, 1, 1)
-	lbl.TextSize = 14
+	lbl.TextSize = 13
 	lbl.Parent = bb
 
 	local c = Instance.new("UICorner")
@@ -293,7 +279,7 @@ local function spawnProChefModel(parent: Instance, name: string, labelText: stri
 		sc.Parent = statusLbl
 	end
 
-	npc.PrimaryPart = body
+	npc.PrimaryPart = rig.Root
 	CollectionService:AddTag(npc, "AnimatedKitchenChef")
 	npc.Parent = parent
 	return npc

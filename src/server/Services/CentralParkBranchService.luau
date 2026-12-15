@@ -149,16 +149,23 @@ local function refreshBranchVisuals(): ()
 		return
 	end
 
-	-- 1. Spawn Central Park Bistro Chef behind the open kitchen grill!
+	-- 1. Spawn Central Park Bistro Chef behind the open kitchen grill (anchor Root ONLY so all 15 R15 joints animate!)
 	local chefCF = branchCF * CFrame.new(-3.2, 3.6, 2.2)
 	local chefRig = MafiaVisualBuilder.BuildChefRig("CentralParkChef", Color3.fromRGB(134, 28, 36), 1.04, chefCF, false)
+	chefRig.Root.Anchored = true
+	chefRig.Root.CanCollide = false
+	chefRig.Root.CanQuery = false
 	for _, desc in ipairs(chefRig.Model:GetDescendants()) do
-		if desc:IsA("BasePart") then
-			desc.Anchored = true
+		if desc:IsA("BasePart") and desc ~= chefRig.Root then
+			desc.Anchored = false
+			desc.Massless = true
 			desc.CanCollide = false
 			desc.CanQuery = false
 		end
 	end
+	chefRig.Model:SetAttribute("ChefAction", "TossingPan")
+	chefRig.Model:SetAttribute("ChefIndex", 1)
+	chefRig.Model:SetAttribute("IsFriendlyRestaurantNPC", true)
 	local cbb = Instance.new("BillboardGui")
 	cbb.Size = UDim2.fromOffset(160, 26)
 	cbb.StudsOffset = Vector3.new(0, 2.9, 0)
@@ -182,17 +189,27 @@ local function refreshBranchVisuals(): ()
 		steamEmitter.Rate = 14
 	end
 
-	-- 2. If player also hired a Waiter, spawn a live animated Central Park Waiter delivering to patio tables!
+	-- 2. If player also hired a Waiter, spawn an invincible live animated Central Park Waiter delivering to patio tables!
 	if CrewService.GetWaiterCount(showcaseOwner) > 0 then
 		local waitCF = branchCF * CFrame.new(3.5, 3.8, -5.2)
 		local wRig = MafiaVisualBuilder.BuildWaiterRig("CentralParkWaiter", false, 1.02, waitCF)
 		local wHum = Instance.new("Humanoid")
-		wHum.MaxHealth = 120
-		wHum.Health = 120
+		wHum.MaxHealth = 100000
+		wHum.Health = 100000
 		wHum.WalkSpeed = 16
 		wHum.HipHeight = 2.45
 		wHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		wHum.Parent = wRig.Model
+		pcall(function()
+			wHum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+		end)
+		wHum.HealthChanged:Connect(function(newHp: number)
+			if wRig.Model.Parent and newHp < wHum.MaxHealth then
+				wHum.Health = wHum.MaxHealth
+			end
+		end)
+		wRig.Model:SetAttribute("IsFriendlyRestaurantNPC", true)
+		wRig.Model:SetAttribute("WaiterState", "Idle")
 
 		local wbb = Instance.new("BillboardGui")
 		wbb.Size = UDim2.fromOffset(175, 26)
@@ -219,23 +236,27 @@ local function refreshBranchVisuals(): ()
 		activeWaiterLabel = wlbl
 	end
 
-	-- 3. Spawn 2 realistic seated Central Park Bistro Patrons at the outdoor café tables!
+	-- 3. Spawn 2 live animated seated Central Park Bistro Patrons at the outdoor café tables (R15 Motor6D eating & waiting!)
 	for idx = 1, 2 do
 		local tblOff = PATIO_TABLE_OFFSETS[idx]
 		local seatPos = (branchCF * CFrame.new(tblOff + Vector3.new(0, 2.6, -2.2))).Position
 		local tablePos = (branchCF * CFrame.new(tblOff + Vector3.new(0, 2.6, 0))).Position
 		local pRig = MafiaVisualBuilder.BuildCustomerRig("CentralParkPatron_" .. idx, idx + 1, 0.98, CFrame.lookAt(seatPos, tablePos))
+		pRig.Root.Anchored = true
+		pRig.Root.CanCollide = false
+		pRig.Root.CanQuery = false
 		for _, desc in ipairs(pRig.Model:GetDescendants()) do
-			if desc:IsA("BasePart") then
-				desc.Anchored = true
+			if desc:IsA("BasePart") and desc ~= pRig.Root then
+				desc.Anchored = false
+				desc.Massless = true
 				desc.CanCollide = false
 				desc.CanQuery = false
 			end
 		end
-		local llj = pRig.Root:FindFirstChild("LeftLegJoint")
-		local rlj = pRig.Root:FindFirstChild("RightLegJoint")
-		if llj and llj:IsA("Motor6D") then llj.C0 = llj.C0 * CFrame.Angles(math.rad(80), 0, 0) end
-		if rlj and rlj:IsA("Motor6D") then rlj.C0 = rlj.C0 * CFrame.Angles(math.rad(80), 0, 0) end
+		pRig.Model:SetAttribute("IsFriendlyRestaurantNPC", true)
+		pRig.Model:SetAttribute("DiningPose", if idx == 1 then "Eating" else "SeatedWaiting")
+		pRig.Model.PrimaryPart = pRig.Root
+		CollectionService:AddTag(pRig.Model, "AnimatedCustomerLimbs")
 		pRig.Model.Parent = staffFolder
 		table.insert(activeStaffModels, pRig.Model)
 	end
@@ -774,17 +795,32 @@ function CentralParkBranchService.Start(): ()
 			refreshBranchVisuals()
 			tableCycle = (tableCycle % #PATIO_TABLE_OFFSETS) + 1
 
-			-- Animate Central Park Waiter walking between counter & patio tables!
+			-- Animate Central Park Waiter carrying tray -> serving table -> returning to pass!
 			if activeWaiterHum and activeWaiterRoot and activeWaiterModel and activeWaiterModel.Parent then
 				local targetTable = (branchCF * CFrame.new(PATIO_TABLE_OFFSETS[tableCycle] + Vector3.new(0, 2.8, 2.0))).Position
 				local passPos = (branchCF * CFrame.new(2.5, 2.8, -5.0)).Position
-				if activeWaiterLabel then
-					activeWaiterLabel.Text = "PARK WAITER  |  SERVING TABLE #" .. tostring(tableCycle)
+				local waiterRef = activeWaiterModel
+				local humRef = activeWaiterHum
+				local lblRef = activeWaiterLabel
+				waiterRef:SetAttribute("WaiterState", "CarryingTray")
+				if lblRef then
+					lblRef.Text = "PARK WAITER  |  SERVING TABLE #" .. tostring(tableCycle)
 				end
-				activeWaiterHum:MoveTo(targetTable)
-				task.delay(3.2, function()
-					if activeWaiterHum and activeWaiterModel and activeWaiterModel.Parent then
-						activeWaiterHum:MoveTo(passPos)
+				humRef:MoveTo(targetTable)
+				task.delay(2.4, function()
+					if waiterRef and waiterRef.Parent then
+						waiterRef:SetAttribute("WaiterState", "ServingTable")
+						if lblRef then
+							lblRef.Text = "PARK WAITER  |  BON APPETIT!"
+						end
+					end
+					task.wait(0.75)
+					if humRef and waiterRef and waiterRef.Parent then
+						waiterRef:SetAttribute("WaiterState", "Idle")
+						if lblRef then
+							lblRef.Text = "PARK WAITER  |  RETURNING"
+						end
+						humRef:MoveTo(passPos)
 					end
 				end)
 			end

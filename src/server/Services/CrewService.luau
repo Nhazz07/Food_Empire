@@ -233,6 +233,14 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 		end
 	end
 
+	local isBusy = false
+	local hqModel = parent
+	if hqModel and hqModel.Parent and hqModel.Parent:IsA("Model") then
+		isBusy = (hqModel.Parent:GetAttribute("KitchenBusy") == true)
+	end
+	local startAction = if isBusy then initialAction else "IdleWatch"
+	local startLabel = if isBusy then initialLabel else "STANDBY"
+
 	-- Attach realistic rising culinary steam & burner sizzle sparks right on the Chef's sauté pan!
 	local panPart = npc:FindFirstChild("SteelPan", true)
 	if panPart and panPart:IsA("BasePart") then
@@ -249,7 +257,7 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 			NumberSequenceKeypoint.new(1, 1.15),
 		})
 		steam.Lifetime = NumberRange.new(0.9, 1.5)
-		steam.Rate = 8
+		steam.Rate = if isBusy then 8 else 0
 		steam.Speed = NumberRange.new(1.2, 2.4)
 		steam.SpreadAngle = Vector2.new(18, 18)
 		steam.EmissionDirection = Enum.NormalId.Top
@@ -260,7 +268,7 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 		sizzle.Color = ColorSequence.new(Color3.fromRGB(255, 208, 96), Color3.fromRGB(242, 112, 36))
 		sizzle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(1, 0) })
 		sizzle.Lifetime = NumberRange.new(0.22, 0.45)
-		sizzle.Rate = 5
+		sizzle.Rate = if isBusy then 5 else 0
 		sizzle.Speed = NumberRange.new(2.2, 4.8)
 		sizzle.SpreadAngle = Vector2.new(55, 55)
 		sizzle.EmissionDirection = Enum.NormalId.Top
@@ -268,9 +276,12 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 		sizzle.Parent = panPart
 	end
 
-	npc:SetAttribute("ChefAction", initialAction)
+	npc:SetAttribute("ChefAction", startAction)
 	npc:SetAttribute("ChefIndex", index)
 	npc:SetAttribute("ChefTier", chefTier)
+	npc:SetAttribute("ChefOffsetX", 0)
+	npc:SetAttribute("ChefOffsetZ", 0)
+	npc:SetAttribute("ChefTargetYaw", 0)
 	npc:SetAttribute("IsFriendlyRestaurantNPC", true)
 	npc:SetAttribute("IsCrewChef", true)
 
@@ -310,8 +321,8 @@ local function spawnCrewChef(parent: Instance, index: number, worldCF: CFrame, a
 	lbl.BackgroundTransparency = 0.08
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.Text = if chefTier >= 2
-		then string.format("★ %s #%d | %s", tierSpec.Title, index, initialLabel)
-		else string.format("CHEF #%d  |  %s", index, initialLabel)
+		then string.format("★ %s #%d | %s", tierSpec.Title, index, startLabel)
+		else string.format("CHEF #%d  |  %s", index, startLabel)
 	lbl.TextSize = 9
 	lbl.TextColor3 = if chefTier >= 5
 		then Color3.fromRGB(255, 224, 96)
@@ -488,6 +499,108 @@ function CrewService.TryUpgradeWaiterMastery(player: Player): (boolean, string)
 	)
 end
 
+local function formatChefBadgeText(chefTier: number, idx: number, statusLabel: string): string
+	local tierSpec = CrewService.CHEF_TIERS[chefTier] or CrewService.CHEF_TIERS[1]
+	if chefTier >= 2 then
+		return string.format("★ %s #%d | %s", tierSpec.Title, idx, statusLabel)
+	end
+	return string.format("CHEF #%d  |  %s", idx, statusLabel)
+end
+
+local function setChefPanEmitters(chefModel: Model, steamRate: number, sizzleRate: number): ()
+	local steam = chefModel:FindFirstChild("ChefPanSteam", true)
+	if steam and steam:IsA("ParticleEmitter") then
+		steam.Rate = steamRate
+	end
+	local sizzle = chefModel:FindFirstChild("ChefSizzleSparks", true)
+	if sizzle and sizzle:IsA("ParticleEmitter") then
+		sizzle.Rate = sizzleRate
+	end
+end
+
+local function applyReactiveChefStateForSlot(slot: BaseService.BaseSlot, cyclePhase: number): ()
+	local baseModel = BaseService.GetBaseModel(slot)
+	if not baseModel then
+		return
+	end
+	local underRaid = (baseModel:GetAttribute("UnderRaid") == true)
+	local kitchenBusy = (baseModel:GetAttribute("KitchenBusy") == true)
+
+	local list = crewModels[slot]
+	if list then
+		for idx, chefModel in ipairs(list) do
+			if chefModel.Parent then
+				local chefTier = math.clamp(tonumber(chefModel:GetAttribute("ChefTier")) or 1, 1, 5)
+				local badge = chefModel:FindFirstChild("ChefBadge", true)
+				local lbl = if badge then badge:FindFirstChild("StatusText") else nil
+
+				if underRaid then
+					chefModel:SetAttribute("ChefAction", "RaidDuck")
+					chefModel:SetAttribute("ChefOffsetX", 0)
+					chefModel:SetAttribute("ChefOffsetZ", 0)
+					chefModel:SetAttribute("ChefTargetYaw", 0)
+					setChefPanEmitters(chefModel, 0, 0)
+					if lbl and lbl:IsA("TextLabel") then
+						lbl.Text = formatChefBadgeText(chefTier, idx, "COVER! RAID!")
+						lbl.TextColor3 = Color3.fromRGB(255, 118, 96)
+					end
+				elseif not kitchenBusy then
+					chefModel:SetAttribute("ChefAction", "IdleWatch")
+					chefModel:SetAttribute("ChefOffsetX", 0)
+					chefModel:SetAttribute("ChefOffsetZ", 0)
+					chefModel:SetAttribute("ChefTargetYaw", 0)
+					setChefPanEmitters(chefModel, 0, 0)
+					if lbl and lbl:IsA("TextLabel") then
+						lbl.Text = formatChefBadgeText(chefTier, idx, "STANDBY")
+						lbl.TextColor3 = if chefTier >= 5
+							then Color3.fromRGB(255, 224, 96)
+							elseif chefTier >= 3 then Color3.fromRGB(244, 212, 132)
+							else Color3.fromRGB(210, 214, 220)
+					end
+				else
+					local nextSpec = CHEF_CYCLE_ACTIONS[((cyclePhase + idx - 1) % #CHEF_CYCLE_ACTIONS) + 1]
+					local stepSign = if ((cyclePhase + idx) % 2 == 0) then 1 else -1
+					local safeOffX = if nextSpec.Action == "Plating" then 0.75 * stepSign else 0.55 * stepSign
+					chefModel:SetAttribute("ChefAction", nextSpec.Action)
+					chefModel:SetAttribute("ChefOffsetX", safeOffX)
+					chefModel:SetAttribute("ChefOffsetZ", 0)
+					chefModel:SetAttribute("ChefTargetYaw", 0)
+					local hot = (nextSpec.Action == "TossingPan" or nextSpec.Action == "Searing")
+					setChefPanEmitters(chefModel, if hot then 8 else 2, if hot then 5 else 0)
+					if lbl and lbl:IsA("TextLabel") then
+						lbl.Text = formatChefBadgeText(chefTier, idx, nextSpec.Label)
+						lbl.TextColor3 = if chefTier >= 5
+							then Color3.fromRGB(255, 224, 96)
+							elseif chefTier >= 3 then Color3.fromRGB(244, 212, 132)
+							else Color3.fromRGB(234, 231, 224)
+					end
+				end
+			end
+		end
+	end
+
+	-- Keep MasterProChef_NPC reactive to RaidDuck / IdleWatch / active cooking too!
+	local hq = baseModel:FindFirstChild("RestaurantHQ")
+	local proChef = if hq then hq:FindFirstChild("MasterProChef_NPC") else nil
+	if proChef and proChef:IsA("Model") then
+		if underRaid then
+			proChef:SetAttribute("ChefAction", "RaidDuck")
+			proChef:SetAttribute("ChefOffsetX", 0)
+		elseif not kitchenBusy then
+			proChef:SetAttribute("ChefAction", "IdleWatch")
+			proChef:SetAttribute("ChefOffsetX", 0)
+		else
+			local proAct = if (cyclePhase % 2 == 0) then "TossingPan" else "Plating"
+			proChef:SetAttribute("ChefAction", proAct)
+			proChef:SetAttribute("ChefOffsetX", if (cyclePhase % 2 == 0) then -0.7 else 0.7)
+		end
+	end
+end
+
+function CrewService.RefreshChefStatesForSlot(slot: BaseService.BaseSlot): ()
+	applyReactiveChefStateForSlot(slot, math.floor(os.clock() / 4.5))
+end
+
 function CrewService.Start(): ()
 	if isRunning then
 		return
@@ -550,32 +663,22 @@ function CrewService.Start(): ()
 		end
 	end)
 
-	-- Dynamic realistic kitchen choreography + self-healing Chef watchdog!
+	-- Dynamic reactive kitchen choreography + self-healing Chef watchdog (preserves Mastery titles & reacts to KitchenBusy/UnderRaid)!
 	chefChoreoThread = task.spawn(function()
-		local cycleTick = 0
+		local tickCount = 0
 		while isRunning do
-			task.wait(5.0)
+			task.wait(1.6)
 			if not isRunning then
 				break
 			end
-			cycleTick += 1
+			tickCount += 1
+			local cyclePhase = math.floor(tickCount / 3)
+			local runWatchdog = (tickCount % 3 == 0)
 			for _, slot in ipairs(BaseService.GetSlotOrder()) do
-				if BaseService.GetBaseLeadPlayer(slot) then
+				if runWatchdog and BaseService.GetBaseLeadPlayer(slot) then
 					CrewService.EnsureCrewVisualsForSlot(slot, false)
 				end
-			end
-			for _, list in pairs(crewModels) do
-				for idx, chefModel in ipairs(list) do
-					if chefModel.Parent then
-						local nextSpec = CHEF_CYCLE_ACTIONS[((cycleTick + idx - 1) % #CHEF_CYCLE_ACTIONS) + 1]
-						chefModel:SetAttribute("ChefAction", nextSpec.Action)
-						local badge = chefModel:FindFirstChild("ChefBadge", true)
-						local lbl = if badge then badge:FindFirstChild("StatusText") else nil
-						if lbl and lbl:IsA("TextLabel") then
-							lbl.Text = string.format("CHEF #%d  |  %s", idx, nextSpec.Label)
-						end
-					end
-				end
+				applyReactiveChefStateForSlot(slot, cyclePhase)
 			end
 		end
 	end)
