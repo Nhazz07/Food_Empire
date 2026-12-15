@@ -2075,16 +2075,21 @@ local function renderUpgrades(state: { [string]: any }): ()
 		reqLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		reqLbl.TextSize = 10
 		if nextTier then
+			local lockReasonText = if typeof(expInfo) == "table" and typeof(expInfo.HQLockReason) == "string" then expInfo.HQLockReason else ""
 			reqLbl.TextColor3 = if canUpgReq then Color3.fromRGB(74, 222, 128) else Color3.fromRGB(251, 191, 36)
-			reqLbl.Text = string.format(
-				"REQ FOR LV.%d:  PLAYER LV.%d (YOU: LV.%d)   •   FOOD SOLD: %d / %d   %s",
-				nextTier.Level,
-				reqPlrLv,
-				curPlrLv,
-				curFoodSold,
-				reqFoodSold,
-				if canUpgReq then "[READY!]" else "[LOCKED]"
-			)
+			if not canUpgReq and lockReasonText ~= "" and lockReasonText ~= "OK" then
+				reqLbl.Text = lockReasonText
+			else
+				reqLbl.Text = string.format(
+					"REQ FOR LV.%d:  PLAYER LV.%d (YOU: LV.%d)   •   FOOD SOLD: %d / %d   %s",
+					nextTier.Level,
+					reqPlrLv,
+					curPlrLv,
+					curFoodSold,
+					reqFoodSold,
+					if canUpgReq then "[READY!]" else "[LOCKED]"
+				)
+			end
 		else
 			reqLbl.TextColor3 = C_GOLD_HI
 			reqLbl.Text = string.format("SUPREME FOOD EMPIRE MAXED  •  FOOD SOLD: %s", formatCommaInt(curFoodSold))

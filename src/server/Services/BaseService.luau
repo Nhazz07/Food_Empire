@@ -1818,12 +1818,12 @@ local function expandBaseEstate(slot: BaseSlot): ()
 		end
 	end
 
-	-- Move BOTH rear gardens (_1/_2) to far rear corners (+/-148, -152) AND front gardens (_3/_4) out of the Front Dining Deck into open front outer courtyard corners (+/-122, +86)!
+	-- Move BOTH rear gardens (_1/_2) to far rear corners (+/-148, -152) AND front gardens (_3/_4) cleanly past the max Lv.15 outdoor wood dining pavilions into open outer lawn corners (+/-148, +120)!
 	local gardenShifts: { { Prefix: string, TargetX: number, TargetZ: number } } = {
 		{ Prefix = "_1", TargetX = -148, TargetZ = -152 },
 		{ Prefix = "_2", TargetX = 148, TargetZ = -152 },
-		{ Prefix = "_3", TargetX = -122, TargetZ = 86 },
-		{ Prefix = "_4", TargetX = 122, TargetZ = 86 },
+		{ Prefix = "_3", TargetX = -148, TargetZ = 120 },
+		{ Prefix = "_4", TargetX = 148, TargetZ = 120 },
 	}
 	for _, g in ipairs(gardenShifts) do
 		local turf = baseModel:FindFirstChild("GardenTurf" .. g.Prefix)

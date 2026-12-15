@@ -443,8 +443,10 @@ export type StockPlan = {
 }
 
 -- Works out what is missing from the Warehouses, what the Market would charge to fill it,
--- and whether the unlocked Warehouses have enough free space to hold it.
-function WarehouseService.PlanStockPurchase(player: Player, required: { [string]: number }): StockPlan
+-- and whether the unlocked Warehouses can satisfy it.
+-- When directConsume == true (HQ Upgrade or Cooking), missing stock is bought and consumed immediately
+-- so a full Warehouse NEVER blocks an upgrade or recipe!
+function WarehouseService.PlanStockPurchase(player: Player, required: { [string]: number }, directConsume: boolean?): StockPlan
 	local state = ensureState(player)
 	local missing: { [string]: number } = {}
 	local cost = 0
@@ -467,22 +469,28 @@ function WarehouseService.PlanStockPurchase(player: Player, required: { [string]
 		if not WarehouseService.IsUnlocked(player, category) then
 			return { Missing = missing, Cost = cost, CanFit = false, Reason = string.format("Unlock the %s Warehouse in Storage [B]", label) }
 		end
-		local space = WarehouseService.GetCapacity(player, category) - WarehouseService.GetCategoryTotal(player, category)
-		if space < qty then
-			return { Missing = missing, Cost = cost, CanFit = false, Reason = string.format("%s Warehouse is full (need %d free space) - upgrade it in Storage [B]", label, qty) }
+		if not directConsume then
+			local space = WarehouseService.GetCapacity(player, category) - WarehouseService.GetCategoryTotal(player, category)
+			if space < qty then
+				return { Missing = missing, Cost = cost, CanFit = false, Reason = string.format("%s Warehouse is full (need %d free space) - upgrade it in Storage [B]", label, qty) }
+			end
 		end
 	end
 	return { Missing = missing, Cost = cost, CanFit = true, Reason = "OK" }
 end
 
 -- Automatically buys every missing ingredient from the Market for Gold (free = true when already paid with Robux).
-function WarehouseService.AutoBuyMissing(player: Player, required: { [string]: number }, free: boolean?): (boolean, string, number)
-	local plan = WarehouseService.PlanStockPurchase(player, required)
-	if next(plan.Missing) == nil then
-		return true, "OK", 0
-	end
+-- When directConsume == true, consumes existing stock + auto-buys & consumes the shortfall directly without needing free capacity!
+function WarehouseService.AutoBuyMissing(player: Player, required: { [string]: number }, free: boolean?, directConsume: boolean?): (boolean, string, number)
+	local plan = WarehouseService.PlanStockPurchase(player, required, directConsume)
 	if not plan.CanFit then
 		return false, plan.Reason, 0
+	end
+	if next(plan.Missing) == nil then
+		if directConsume then
+			WarehouseService.ConsumeIngredients(player, required)
+		end
+		return true, "OK", 0
 	end
 	local paid = 0
 	if not free and plan.Cost > 0 then
@@ -491,8 +499,21 @@ function WarehouseService.AutoBuyMissing(player: Player, required: { [string]: n
 		end
 		paid = plan.Cost
 	end
-	for ingredient, qty in pairs(plan.Missing) do
-		WarehouseService.AddIngredient(player, ingredient, qty)
+	if directConsume then
+		-- Consume whatever stock the player already had; the shortfall was just paid for and consumed directly!
+		local state = ensureState(player)
+		for ingredient, needed in pairs(required) do
+			local have = state.Stock[ingredient] or 0
+			local take = math.min(have, needed)
+			if take > 0 then
+				state.Stock[ingredient] = math.max(0, have - take)
+			end
+		end
+		notifyChanged(player)
+	else
+		for ingredient, qty in pairs(plan.Missing) do
+			WarehouseService.AddIngredient(player, ingredient, qty)
+		end
 	end
 	return true, string.format("Auto-bought missing stock for %d Gold", paid), paid
 end

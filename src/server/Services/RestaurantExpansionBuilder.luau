@@ -772,9 +772,10 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		local railH = 3.0
 		local midZ = (frontZ + backZ) * 0.5
 		local sideD = frontZ - backZ
-		-- Low stone curb + brass top handrail
-		mPart(prefix .. "_CurbF", Vector3.new(halfW * 2, 0.65, 0.7), CFrame.new(0, y + 0.32, frontZ), marbleWhite, Enum.Material.Marble, false)
-		mPart(prefix .. "_RailF", Vector3.new(halfW * 2 + 0.4, 0.32, 0.85), CFrame.new(0, y + railH, frontZ), palette.BrassAccent, Enum.Material.Metal, false)
+		-- Low stone curb + brass top handrail + solid invisible waist-high guard so players on Lv.7-8 / upper terraces NEVER cross or fall through the wall line!
+		mPart(prefix .. "_CurbF", Vector3.new(halfW * 2, 0.65, 0.7), CFrame.new(0, y + 0.32, frontZ), marbleWhite, Enum.Material.Marble, true)
+		mPart(prefix .. "_RailF", Vector3.new(halfW * 2 + 0.4, 0.32, 0.85), CFrame.new(0, y + railH, frontZ), palette.BrassAccent, Enum.Material.Metal, true)
+		mPart(prefix .. "_GuardF", Vector3.new(halfW * 2, railH + 0.4, 0.85), CFrame.new(0, y + (railH + 0.4) * 0.5, frontZ), marbleWhite, Enum.Material.SmoothPlastic, true, 1)
 		-- Vertical stone balusters along front terrace
 		local frontCount = math.max(8, math.floor(halfW * 2 / 3.8))
 		for i = 1, frontCount - 1 do
@@ -783,15 +784,16 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		end
 		for _, side in ipairs({ -1, 1 }) do
 			local tag = if side < 0 then "L" else "R"
-			mPart(prefix .. "_Curb" .. tag, Vector3.new(0.7, 0.65, sideD), CFrame.new(side * halfW, y + 0.32, midZ), marbleWhite, Enum.Material.Marble, false)
-			mPart(prefix .. "_Rail" .. tag, Vector3.new(0.85, 0.32, sideD + 0.4), CFrame.new(side * halfW, y + railH, midZ), palette.BrassAccent, Enum.Material.Metal, false)
+			mPart(prefix .. "_Curb" .. tag, Vector3.new(0.7, 0.65, sideD), CFrame.new(side * halfW, y + 0.32, midZ), marbleWhite, Enum.Material.Marble, true)
+			mPart(prefix .. "_Rail" .. tag, Vector3.new(0.85, 0.32, sideD + 0.4), CFrame.new(side * halfW, y + railH, midZ), palette.BrassAccent, Enum.Material.Metal, true)
+			mPart(prefix .. "_Guard" .. tag, Vector3.new(0.85, railH + 0.4, sideD), CFrame.new(side * halfW, y + (railH + 0.4) * 0.5, midZ), marbleWhite, Enum.Material.SmoothPlastic, true, 1)
 		end
-		-- Sculpted Corner Pedestal Urns with Warm Glowing Orb Lamps!
+		-- Sculpted Corner Pedestal Urns with Soft Warm Orb Lamps!
 		for _, sx in ipairs({ -halfW, halfW }) do
-			mPart(prefix .. "_CornerPed", Vector3.new(2.0, railH + 0.8, 2.0), CFrame.new(sx, y + (railH + 0.8) * 0.5, frontZ), marbleWhite, Enum.Material.Marble, false)
+			mPart(prefix .. "_CornerPed", Vector3.new(2.0, railH + 0.8, 2.0), CFrame.new(sx, y + (railH + 0.8) * 0.5, frontZ), marbleWhite, Enum.Material.Marble, true)
 			mPart(prefix .. "_CornerCap", Vector3.new(2.4, 0.4, 2.4), CFrame.new(sx, y + railH + 0.95, frontZ), palette.BrassAccent, Enum.Material.Metal, false)
-			local orb = mPart(prefix .. "_CornerLamp", Vector3.new(1.5, 1.5, 1.5), CFrame.new(sx, y + railH + 1.9, frontZ), Color3.fromRGB(255, 224, 152), Enum.Material.Neon, false, 0.12, Enum.PartType.Ball)
-			addWarmLight(orb, 20, 0.65, Color3.fromRGB(255, 214, 146))
+			local orb = mPart(prefix .. "_CornerLamp", Vector3.new(1.5, 1.5, 1.5), CFrame.new(sx, y + railH + 1.9, frontZ), Color3.fromRGB(255, 224, 152), Enum.Material.Neon, false, 0.25, Enum.PartType.Ball)
+			addWarmLight(orb, 16, 0.36, Color3.fromRGB(255, 214, 146))
 		end
 	end
 
@@ -986,8 +988,8 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		-- Golden Spokes + Crystal Center Core
 		mPart(tag .. "_SpokeX", Vector3.new(radius * 2, 0.20, 0.24), CFrame.new(cx, ringY, cz), palette.BrassAccent, Enum.Material.Metal, false)
 		mPart(tag .. "_SpokeZ", Vector3.new(0.24, 0.20, radius * 2), CFrame.new(cx, ringY, cz), palette.BrassAccent, Enum.Material.Metal, false)
-		local core = mPart(tag .. "_CrystalCore", Vector3.new(1.5, 1.9, 1.5), CFrame.new(cx, ringY - 0.55, cz), Color3.fromRGB(255, 234, 186), Enum.Material.Neon, false, 0.12, Enum.PartType.Ball)
-		addWarmLight(core, 42, 1.15, Color3.fromRGB(255, 222, 158), true)
+		local core = mPart(tag .. "_CrystalCore", Vector3.new(1.5, 1.9, 1.5), CFrame.new(cx, ringY - 0.55, cz), Color3.fromRGB(255, 232, 182), Enum.Material.Neon, false, 0.22, Enum.PartType.Ball)
+		addWarmLight(core, 32, 0.54, Color3.fromRGB(255, 218, 156), true)
 		-- 6 Glowing Warm Candle Bulbs around perimeter
 		for i = 0, 5 do
 			local ang = math.rad(i * 60)
@@ -1010,7 +1012,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		if globe then
 			globe:SetAttribute("KeepAlwaysOn", true)
 			if emitLight ~= false then
-				addWarmLight(globe, 38, 1.08, Color3.fromRGB(255, 218, 152), true)
+				addWarmLight(globe, 28, 0.52, Color3.fromRGB(255, 218, 152), true)
 			end
 		end
 	end
@@ -1031,7 +1033,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		if glow then
 			glow:SetAttribute("KeepAlwaysOn", true)
 			if emitLight then
-				addWarmLight(glow, 30, 0.92, Color3.fromRGB(255, 214, 144), true)
+				addWarmLight(glow, 22, 0.46, Color3.fromRGB(255, 214, 144), true)
 			end
 		end
 	end
@@ -1205,8 +1207,8 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		-- Classical Golden Lantern Cupola + Tapered Spire Finial
 		local lanternBaseY = domeCenterY + radius * 0.86
 		mPart(prefix .. "_CupolaRing", Vector3.new(0.75, radius * 0.54, radius * 0.54), CFrame.new(cx, lanternBaseY, cz) * CFrame.Angles(0, 0, math.rad(90)), goldCol, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
-		local lanternCore = mPart(prefix .. "_CupolaLantern", Vector3.new(radius * 0.34, radius * 0.42, radius * 0.42), CFrame.new(cx, lanternBaseY + radius * 0.20, cz) * CFrame.Angles(0, 0, math.rad(90)), warmWinGlow, Enum.Material.Neon, false, 0.08, Enum.PartType.Cylinder)
-		addWarmLight(lanternCore, math.min(95, radius * 3.8), 1.8, Color3.fromRGB(255, 224, 148))
+		local lanternCore = mPart(prefix .. "_CupolaLantern", Vector3.new(radius * 0.34, radius * 0.42, radius * 0.42), CFrame.new(cx, lanternBaseY + radius * 0.20, cz) * CFrame.Angles(0, 0, math.rad(90)), warmWinGlow, Enum.Material.Neon, false, 0.20, Enum.PartType.Cylinder)
+		addWarmLight(lanternCore, math.min(44, radius * 2.0), 0.62, Color3.fromRGB(255, 224, 148))
 		mPart(prefix .. "_CupolaCap", Vector3.new(radius * 0.48, radius * 0.38, radius * 0.48), CFrame.new(cx, lanternBaseY + radius * 0.40, cz), goldCol, Enum.Material.Metal, false, nil, Enum.PartType.Ball)
 		mPart(prefix .. "_SpireShaft", Vector3.new(radius * 0.52, math.max(0.6, radius * 0.08), math.max(0.6, radius * 0.08)), CFrame.new(cx, lanternBaseY + radius * 0.72, cz) * CFrame.Angles(0, 0, math.rad(90)), goldCol, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
 		mPart(prefix .. "_SpireOrb", Vector3.new(radius * 0.19, radius * 0.19, radius * 0.19), CFrame.new(cx, lanternBaseY + radius * 0.98, cz), Color3.fromRGB(255, 232, 146), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
@@ -2180,8 +2182,8 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("Lv8_ChandChain", Vector3.new(0.35, 7.0, 0.35), CFrame.new(-15.5, chY + 3.6, -41.5), palette.BrassAccent, Enum.Material.Metal, false)
 		mPart("Lv8_ChandRing1", Vector3.new(0.5, 9.0, 9.0), CFrame.new(-15.5, chY, -41.5) * CFrame.Angles(0, 0, math.rad(90)), palette.BrassAccent, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
 		mPart("Lv8_ChandRing2", Vector3.new(0.5, 5.8, 5.8), CFrame.new(-15.5, chY - 2.0, -41.5) * CFrame.Angles(0, 0, math.rad(90)), palette.BrassAccent, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
-		local crystal = mPart("Lv8_ChandCore", Vector3.new(2.6, 3.0, 2.6), CFrame.new(-15.5, chY - 0.9, -41.5), Color3.fromRGB(255, 234, 184), Enum.Material.Neon, false, 0.14, Enum.PartType.Ball)
-		addWarmLight(crystal, 42, 1.15, Color3.fromRGB(255, 224, 160), true)
+		local crystal = mPart("Lv8_ChandCore", Vector3.new(2.6, 3.0, 2.6), CFrame.new(-15.5, chY - 0.9, -41.5), Color3.fromRGB(255, 230, 178), Enum.Material.Neon, false, 0.24, Enum.PartType.Ball)
+		addWarmLight(crystal, 34, 0.58, Color3.fromRGB(255, 220, 156), true)
 		for ci = 0, 5 do
 			local ang = math.rad(ci * 60)
 			local cb = mPart("Lv8_ChandBulb", Vector3.new(0.65, 0.95, 0.65), CFrame.new(-15.5 + math.cos(ang) * 4.2, chY + 0.72, -41.5 + math.sin(ang) * 4.2), Color3.fromRGB(255, 228, 158), Enum.Material.Neon, false, nil, Enum.PartType.Ball)
@@ -2238,8 +2240,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 			local cx = -frontSpan * 0.5 + (i - 0.5) * bayW
 			local archR = math.min(bayW * 0.42, 4.8)
 			local archCenterY = floorY + 13.4
-			-- Warm Interior Window Backlight Transom (soft golden Ritz-Paris window warmth at night, crisp glass in daytime!)
-			mPart("WindowGlow_" .. prefix .. "_" .. i, Vector3.new(bayW - 2.6, 10.8, 0.14), CFrame.new(cx, floorY + 10.2, frontZ - 0.52), Color3.fromRGB(255, 206, 126), Enum.Material.Neon, false, 0.62)
+			-- Crystal-clear arched cathedral window bay (removed blinding interior Neon WindowGlow sheet so Lv.9+ Ballrooms have crisp views & balanced warm lighting!)
 			-- Sculpted Stone Spandrel Arch Header Framing each Bay (gives genuine arched facade curves!)
 			mPart(prefix .. "_ArchTop" .. i, Vector3.new(bayW - 1.4, 2.2, 1.2), CFrame.new(cx, floorY + 16.9, frontZ + 0.1), palette.WallPrimary, Enum.Material.SmoothPlastic, false)
 			-- Curved Golden Arch Crown Ring (segmented arc!)

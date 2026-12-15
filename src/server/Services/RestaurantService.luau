@@ -3382,7 +3382,7 @@ function RestaurantService.CheckHQUpgradeRequirements(player: Player): (boolean,
 	if curRep < reqRep then
 		table.insert(missing, string.format("%d Rep (%d/%d)", reqRep, curRep, reqRep))
 	end
-	local stockPlan = if reqIngs and next(reqIngs) ~= nil then WarehouseService.PlanStockPurchase(player, reqIngs) else nil
+	local stockPlan = if reqIngs and next(reqIngs) ~= nil then WarehouseService.PlanStockPurchase(player, reqIngs, true) else nil
 	if stockPlan and next(stockPlan.Missing) ~= nil then
 		if not stockPlan.CanFit then
 			table.insert(missing, stockPlan.Reason)
@@ -3558,7 +3558,7 @@ local function buildClientPayload(player: Player): { [string]: any }
 			NextHQStockCost = (function(): number
 				local nt = RecipeConfig.RestaurantTiers[(profile.RestaurantLevel or 1) + 1]
 				if nt and nt.RequiredIngredients and next(nt.RequiredIngredients) ~= nil then
-					return WarehouseService.PlanStockPurchase(player, nt.RequiredIngredients).Cost
+					return WarehouseService.PlanStockPurchase(player, nt.RequiredIngredients, true).Cost
 				end
 				return 0
 			end)(),
@@ -3896,10 +3896,10 @@ function RestaurantService.CookRecipe(player: Player, recipeId: string): (boolea
 	end
 
 	if not WarehouseService.ConsumeIngredients(player, recipe.Ingredients) then
-		-- Auto-buy any missing Fish / Meat / Vegetable / Fruit stock from the Market so cooking never stalls!
-		local buyOk, buyMsg = WarehouseService.AutoBuyMissing(player, recipe.Ingredients, false)
-		if not buyOk or not WarehouseService.ConsumeIngredients(player, recipe.Ingredients) then
-			return false, if buyOk then "Not enough ingredients in Warehouses!" else buyMsg
+		-- Auto-buy & directly consume any missing Fish / Meat / Vegetable / Fruit stock so cooking never stalls even if warehouse is full!
+		local buyOk, buyMsg = WarehouseService.AutoBuyMissing(player, recipe.Ingredients, false, true)
+		if not buyOk then
+			return false, buyMsg
 		end
 	end
 
@@ -4399,7 +4399,7 @@ function RestaurantService.TryUpgradeRestaurant(player: Player, bypassGold: bool
 	end
 
 	local reqIngs = nextTier.RequiredIngredients
-	local stockPlan = if reqIngs and next(reqIngs) ~= nil then WarehouseService.PlanStockPurchase(player, reqIngs) else nil
+	local stockPlan = if reqIngs and next(reqIngs) ~= nil then WarehouseService.PlanStockPurchase(player, reqIngs, true) else nil
 	local stockCost = if stockPlan then stockPlan.Cost else 0
 
 	-- Pre-check Gold BEFORE consuming warehouse ingredients so a failed purchase never eats stock!
@@ -4411,18 +4411,14 @@ function RestaurantService.TryUpgradeRestaurant(player: Player, bypassGold: bool
 	local consumedIngredients = false
 	local autoBoughtMsg = ""
 	if reqIngs and next(reqIngs) ~= nil then
-		-- Automatically buys any missing Fish / Shrimp / Meat / Vegetable / Fruit stock from the Market!
-		local buyOk, buyMsg, paid = WarehouseService.AutoBuyMissing(player, reqIngs, bypassGold)
+		-- Automatically buys & directly consumes any missing Fish / Shrimp / Meat / Vegetable / Fruit stock (never blocked by full warehouse!)
+		local buyOk, buyMsg, paid = WarehouseService.AutoBuyMissing(player, reqIngs, bypassGold, true)
 		if not buyOk then
 			hqUpgradeLockByBase[bKey] = nil
 			return false, buyMsg
 		end
 		if paid > 0 then
 			autoBoughtMsg = string.format(" (auto-bought missing stock for %dG)", paid)
-		end
-		if not WarehouseService.ConsumeIngredients(player, reqIngs) then
-			hqUpgradeLockByBase[bKey] = nil
-			return false, "Missing required Warehouse supplies: " .. formatRequiredIngredients(reqIngs)
 		end
 		consumedIngredients = true
 	end
