@@ -556,8 +556,11 @@ local function setSniperZoomIndex(nextIdx: number): ()
 	AudioController.PlayClick()
 end
 
--- Spawns a crisp Muzzle Flash + spinning Brass / Red Shotgun Shell Casing
+-- Spawns a crisp Muzzle Flash + spinning Brass / Red Shotgun Shell Casing (3P only; 1P uses VMMuzzleFlash on the viewmodel barrel!)
 local function playMuzzleFlash(tool: Tool, wid: string): ()
+	if isScoped or Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true then
+		return
+	end
 	local muzzle = tool:FindFirstChild("MuzzleTip", true)
 	if muzzle and muzzle:IsA("BasePart") then
 		local flashLight = Instance.new("PointLight")
@@ -579,7 +582,8 @@ local function playMuzzleFlash(tool: Tool, wid: string): ()
 		spark.CanQuery = false
 		spark.Massless = true
 		spark.Anchored = true
-		spark.CFrame = muzzle.CFrame * CFrame.new(0, 0, -0.45) * CFrame.Angles(0, 0, math.rad(math.random(0, 180)))
+		local flashFwd = if tool:FindFirstChild("GunsmithSuppressor") then -1.05 else -0.45
+		spark.CFrame = muzzle.CFrame * CFrame.new(0, 0, flashFwd) * CFrame.Angles(0, 0, math.rad(math.random(0, 180)))
 		spark.Parent = Workspace
 
 		task.delay(0.05, function()
@@ -1970,36 +1974,85 @@ local function startReload(): ()
 	reloadEv:FireServer(wid, "Start")
 end
 
-local function spawnLocalPredictedTracer(tool: Tool, hitPos: Vector3, accentCol: Color3): ()
-	local muzzle = tool:FindFirstChild("MuzzleTip", true)
-	local origin = if muzzle and muzzle:IsA("BasePart") then muzzle.Position else nil
-	if not origin then
-		return
-	end
-	local delta = hitPos - origin
-	local dist = math.min(delta.Magnitude, 240)
-	if dist < 2 then
-		return
-	end
-	local mid = origin + delta.Unit * (dist * 0.5)
-	local beam = Instance.new("Part")
-	beam.Name = "LocalPredictedTracer"
-	beam.Size = Vector3.new(0.08, 0.08, dist)
-	beam.CFrame = CFrame.lookAt(mid, hitPos)
-	beam.Color = accentCol
-	beam.Material = Enum.Material.Neon
-	beam.Transparency = 0.25
-	beam.Anchored = true
-	beam.CanCollide = false
-	beam.CanTouch = false
-	beam.CanQuery = false
-	beam.CastShadow = false
-	beam.Parent = Workspace
-	task.delay(0.045, function()
-		if beam.Parent then
-			beam:Destroy()
+local function getClientMuzzleWorldPosition(tool: Tool): Vector3?
+	if isScoped then
+		local cam = Workspace.CurrentCamera
+		if cam then
+			return (cam.CFrame * CFrame.new(0, -0.22, -1.6)).Position
 		end
-	end)
+		return nil
+	end
+	if Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true then
+		local vmPos = CombatViewmodelController.GetMuzzleWorldPosition()
+		if vmPos then
+			return vmPos
+		end
+	end
+	local muzzle = tool:FindFirstChild("MuzzleTip", true)
+	if muzzle and muzzle:IsA("BasePart") then
+		local fwdOffset = if tool:FindFirstChild("GunsmithSuppressor") then -0.90 else -0.12
+		return (muzzle.CFrame * CFrame.new(0, 0, fwdOffset)).Position
+	end
+	return nil
+end
+
+local function spawnLocalPredictedTracer(origin: Vector3, hitPos: Vector3, wid: string, tool: Tool): ()
+	local is1P = Players.LocalPlayer:GetAttribute("CombatArena1PActive") == true
+	local cam = Workspace.CurrentCamera
+	local targetPos = hitPos
+	if is1P and cam and (targetPos - origin):Dot(cam.CFrame.LookVector) <= 0.1 then
+		targetPos = origin + cam.CFrame.LookVector * 6
+	end
+
+	local delta = targetPos - origin
+	local totalDist = delta.Magnitude
+	if totalDist < 0.4 then
+		return
+	end
+	local baseDir = delta.Unit
+
+	local wSpec = WeaponConfig.WEAPONS[wid]
+	local pellets = if wSpec and wSpec.Pellets then wSpec.Pellets else 1
+	local hasHeavyBarrel = tool:GetAttribute("Mod_HeavyBarrel") == true
+	local range = math.floor((if wSpec and wSpec.Range then wSpec.Range else 160) * (if hasHeavyBarrel then 1.18 else 1.0))
+	local spread = (if wSpec and wSpec.Spread then wSpec.Spread else (if pellets > 1 then 0.072 else 0.014)) * (if hasHeavyBarrel then 0.78 else 1.0)
+	local accentCol = if wid == "GoldenEmperorPistol"
+		then Color3.fromRGB(255, 224, 96)
+		elseif wid == "CrimsonDragonAR" then Color3.fromRGB(255, 86, 104)
+		elseif wid == "ShadowSniper" or wid == "PhantomAssassinRifle" then Color3.fromRGB(196, 138, 255)
+		else Color3.fromRGB(255, 224, 92)
+	local thickness = if is1P then 0.09 else 0.13
+
+	for _ = 1, pellets do
+		local dir = baseDir
+		if pellets > 1 then
+			dir = (baseDir + Vector3.new((math.random() - 0.5) * spread, (math.random() - 0.5) * spread, (math.random() - 0.5) * spread)).Unit
+		end
+		local dist = math.min(if pellets > 1 then math.min(totalDist, range) else totalDist, 260)
+		if dist < 0.4 then
+			continue
+		end
+		local endPos = origin + dir * dist
+		local mid = origin + dir * (dist * 0.5)
+		local beam = Instance.new("Part")
+		beam.Name = "LocalPredictedTracer"
+		beam.Size = Vector3.new(thickness, thickness, dist)
+		beam.CFrame = CFrame.lookAt(mid, endPos)
+		beam.Color = accentCol
+		beam.Material = Enum.Material.Neon
+		beam.Transparency = 0.18
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanTouch = false
+		beam.CanQuery = false
+		beam.CastShadow = false
+		beam.Parent = Workspace
+		task.delay(0.065, function()
+			if beam.Parent then
+				beam:Destroy()
+			end
+		end)
+	end
 end
 
 local function tryShoot(): boolean
@@ -2084,14 +2137,15 @@ local function tryShoot(): boolean
 	lastClientFire = now
 	semiAutoBufferUntil = 0
 
-	-- 1. Compute clean aim target BEFORE recoil kicks camera, and dispatch to server IMMEDIATELY!
+	-- 1. Compute clean aim target & true visible muzzle origin BEFORE recoil kicks camera, and dispatch to server IMMEDIATELY!
 	local hitPos, hitDist = getCleanAimWorldPoint(char, root)
+	local muzzleOrigin = getClientMuzzleWorldPosition(tool)
 	st.Mag = math.max(0, st.Mag - 1)
 	shotSeqCounter += 1
 	local seq = shotSeqCounter
 	lastSentSeqByWeapon[wid] = seq
 	lastShotTimeByWeapon[wid] = now
-	fireEv:FireServer(wid, hitPos, seq)
+	fireEv:FireServer(wid, hitPos, seq, muzzleOrigin)
 
 	-- 2. Synchronized 0ms gunshot audio + muzzle flash + local tracer + viewmodel kick on the exact same frame!
 	local hasSuppressor = tool:GetAttribute("Mod_Suppressor") == true
@@ -2119,7 +2173,9 @@ local function tryShoot(): boolean
 
 	-- 4. Immediate Muzzle Flash + Local Predicted Tracer + Shell Ejection
 	playMuzzleFlash(tool, wid)
-	spawnLocalPredictedTracer(tool, hitPos, Color3.fromRGB(255, 224, 108))
+	if muzzleOrigin then
+		spawnLocalPredictedTracer(muzzleOrigin, hitPos, wid, tool)
+	end
 	if profile.ReloadStyle == "ShellByShell" then
 		lastShotgunPumpStart = now
 		local capturedTool = tool
@@ -3541,6 +3597,23 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 				end
 			end)
 		end
+	end)
+
+	-- Hide our own delayed server-replicated BulletTracer Parts so the local shooter only sees
+	-- their crisp 0ms local tracer(s) directly from the active 1P viewmodel / 3P gun muzzle!
+	Workspace.ChildAdded:Connect(function(child: Instance)
+		if child.Name ~= "BulletTracer" or not child:IsA("BasePart") then
+			return
+		end
+		local myUid = Players.LocalPlayer.UserId
+		local function checkHide()
+			if child:GetAttribute("ShooterUserId") == myUid then
+				child.LocalTransparencyModifier = 1
+				child.Transparency = 1
+			end
+		end
+		checkHide()
+		child:GetAttributeChangedSignal("ShooterUserId"):Connect(checkHide)
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gp: boolean)

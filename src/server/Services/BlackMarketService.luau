@@ -574,7 +574,7 @@ local function isInsideOwnBase(player: Player, pos: Vector3): boolean
 	return math.abs(d.X) <= SAFE_ZONE_RADIUS and math.abs(d.Z) <= SAFE_ZONE_RADIUS
 end
 
-function BlackMarketService.SpawnBulletTracer(fromPos: Vector3, toPos: Vector3, color: Color3): ()
+function BlackMarketService.SpawnBulletTracer(fromPos: Vector3, toPos: Vector3, color: Color3, shooterUserId: number?): ()
 	local delta = toPos - fromPos
 	local len = delta.Magnitude
 	if len < 0.5 then return end
@@ -590,6 +590,9 @@ function BlackMarketService.SpawnBulletTracer(fromPos: Vector3, toPos: Vector3, 
 	beam.CanTouch = false
 	beam.CanQuery = false
 	beam.CastShadow = false
+	if shooterUserId ~= nil then
+		beam:SetAttribute("ShooterUserId", shooterUserId)
+	end
 	beam.Parent = Workspace
 
 	task.delay(0.085, function()
@@ -1107,7 +1110,7 @@ local function applyBulletHit(player: Player, root: BasePart, hitModel: Model, h
 	return false
 end
 
-local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, shotSeq: any): ()
+local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, shotSeq: any, clientMuzzlePos: any): ()
 	if typeof(weaponId) ~= "string" or typeof(aimPoint) ~= "Vector3" then
 		return
 	end
@@ -1233,7 +1236,31 @@ local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, sh
 	sendWeaponAmmoSync(player, "Update", weaponId, { AckSeq = ackSeq })
 
 	local muzzlePart = char:FindFirstChild("MuzzleTip", true)
-	local origin = if muzzlePart and muzzlePart:IsA("BasePart") then muzzlePart.Position else (root.Position + Vector3.new(0, 1.5, 0))
+	local fallbackOrigin = if muzzlePart and muzzlePart:IsA("BasePart") then muzzlePart.Position else (root.Position + Vector3.new(0, 1.5, 0))
+	local origin = fallbackOrigin
+	if typeof(clientMuzzlePos) == "Vector3"
+		and clientMuzzlePos.X == clientMuzzlePos.X
+		and clientMuzzlePos.Y == clientMuzzlePos.Y
+		and clientMuzzlePos.Z == clientMuzzlePos.Z
+	then
+		local chestRef = root.Position + Vector3.new(0, 1.4, 0)
+		local offset = clientMuzzlePos - chestRef
+		if offset.Magnitude <= 8.5 then
+			if offset.Magnitude > 0.25 then
+				local checkParams = RaycastParams.new()
+				checkParams.FilterType = Enum.RaycastFilterType.Exclude
+				checkParams.FilterDescendantsInstances = { char }
+				local wallBlock = Workspace:Raycast(chestRef, offset, checkParams)
+				if wallBlock then
+					origin = chestRef + offset.Unit * math.max(0.15, wallBlock.Distance - 0.15)
+				else
+					origin = clientMuzzlePos
+				end
+			else
+				origin = clientMuzzlePos
+			end
+		end
+	end
 	local hasHeavyBarrel = PlayerDataService.HasWeaponMod(player, weaponId, "HeavyBarrel")
 	local hasSuppressor = (spec.AlwaysSuppressed == true) or PlayerDataService.HasWeaponMod(player, weaponId, "Suppressor")
 	local range = math.floor((spec.Range or 95) * (if hasHeavyBarrel then 1.18 else 1.0))
@@ -1287,7 +1314,7 @@ local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, sh
 			elseif weaponId == "CrimsonDragonAR" then Color3.fromRGB(255, 86, 104)
 			elseif weaponId == "ShadowSniper" or weaponId == "PhantomAssassinRifle" then Color3.fromRGB(196, 138, 255)
 			else Color3.fromRGB(255, 224, 92)
-		BlackMarketService.SpawnBulletTracer(origin, hitPos, tracerCol)
+		BlackMarketService.SpawnBulletTracer(origin, hitPos, tracerCol, player.UserId)
 	end
 end
 

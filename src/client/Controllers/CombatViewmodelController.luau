@@ -272,6 +272,8 @@ local rightArm: ArmParts? = nil
 local leftArm: ArmParts? = nil
 local clonedToolParts: { ClonedPartRecord } = {}
 local vmMuzzlePart: BasePart? = nil
+local vmSuppressorPart: BasePart? = nil
+local vmScale = 1.0
 local vmEjectionPart: BasePart? = nil
 local vmSlashTrail: Trail? = nil
 local currentToolRef: Tool? = nil
@@ -439,6 +441,8 @@ local function destroyViewmodel(): ()
 	rightArm = nil
 	leftArm = nil
 	vmMuzzlePart = nil
+	vmSuppressorPart = nil
+	vmScale = 1.0
 	vmEjectionPart = nil
 	vmSlashTrail = nil
 	muzzleFlashLight = nil
@@ -535,6 +539,7 @@ local function rebuildViewmodelForTool(tool: Tool, wid: string): ()
 
 	local profile = VIEW_PROFILES[wid] or DEFAULT_PROFILE
 	local scale = profile.Scale
+	vmScale = scale
 
 	local mdl = Instance.new("Model")
 	mdl.Name = "CombatArenaViewmodel"
@@ -594,6 +599,8 @@ local function rebuildViewmodelForTool(tool: Tool, wid: string): ()
 			if desc.Name == "MuzzleTip" then
 				vmMuzzlePart = clone
 				bladeTipPart = clone
+			elseif desc.Name == "GunsmithSuppressor" then
+				vmSuppressorPart = clone
 			elseif desc.Name == "EjectionPort" or desc.Name == "UpperReceiver" or desc.Name == "Slide" then
 				if not vmEjectionPart or desc.Name == "EjectionPort" then
 					vmEjectionPart = clone
@@ -829,6 +836,14 @@ function CombatViewmodelController.IsActive(): boolean
 	return is1PActive
 end
 
+function CombatViewmodelController.GetMuzzleWorldPosition(): Vector3?
+	if is1PActive and vmMuzzlePart and vmMuzzlePart.Parent then
+		local fwdOffset = if vmSuppressorPart and vmSuppressorPart.Parent then (-0.90 * vmScale) else -0.14
+		return (vmMuzzlePart.CFrame * CFrame.new(0, 0, fwdOffset)).Position
+	end
+	return nil
+end
+
 function CombatViewmodelController.IsMenuOpen(): boolean
 	return isAnyMenuModalOpen()
 end
@@ -924,6 +939,7 @@ local function stepViewmodel(dt: number): ()
 
 	local profile = VIEW_PROFILES[wid] or DEFAULT_PROFILE
 	local scale = profile.Scale
+	vmScale = scale
 
 	-- Read live movement & combat states
 	local maneuver = tostring(lp:GetAttribute("MovementActiveManeuver") or "None")
@@ -1128,7 +1144,8 @@ local function stepViewmodel(dt: number): ()
 			local rem = math.clamp((muzzleFlashUntil - now) / 0.048, 0, 1)
 			local adsScale = 1 - 0.48 * adsBlend
 			local rollAng = math.rad((math.floor(now * 900) % 180))
-			local baseCF = vmMuzzlePart.CFrame * CFrame.new(0, 0, -0.14) * CFrame.Angles(0, 0, rollAng)
+			local flashFwd = if vmSuppressorPart and vmSuppressorPart.Parent then (-0.92 * scale) else -0.14
+			local baseCF = vmMuzzlePart.CFrame * CFrame.new(0, 0, flashFwd) * CFrame.Angles(0, 0, rollAng)
 			muzzleFlashPart.CFrame = baseCF
 			muzzleFlashPart.Size = Vector3.new(0.09, 0.09, 0.12) * adsScale * (0.65 + 0.35 * rem)
 			muzzleFlashPart.Transparency = math.clamp(0.42 + (1 - rem) * 0.56, 0.38, 0.98)
