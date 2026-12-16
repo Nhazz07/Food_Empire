@@ -41,12 +41,12 @@ local effectDay: { [Instance]: { [string]: any } } = {}
 local syncEv: RemoteEvent? = nil
 
 local NIGHT_LIGHTING = {
-	Brightness = 0.92,
-	Ambient = Color3.fromRGB(58, 66, 98),
-	OutdoorAmbient = Color3.fromRGB(72, 84, 124),
-	Exposure = -0.14,
-	EnvDiffuse = 0.30,
-	EnvSpecular = 0.34,
+	Brightness = 0.75,
+	Ambient = Color3.fromRGB(53, 59, 79),
+	OutdoorAmbient = Color3.fromRGB(66, 74, 99),
+	Exposure = -0.09,
+	EnvDiffuse = 0.34,
+	EnvSpecular = 0.38,
 }
 
 local function lerpNumber(a: number, b: number, t: number): number
@@ -616,7 +616,8 @@ local function isToggleableGlowFixture(part: BasePart): boolean
 		or n == "Lv15_SupremeStarOrb" or n == "Lv15_TriumphOrb" or n == "MafiaBeacon"
 		or n == "SkyFairyBulb" or n == "SkyBar_UnderGlowF" or n == "SkyBar_ToeKickGlow"
 		or n == "SkyBar_SideGlow" or n == "SkyBar_BacklitPanel" or n == "SkyCanopy_TwilightUplight"
-		or n == "SkyLantern_Flame" or n == "FacadeSconce" or n == "WindowGlow" then
+		or n == "SkyLantern_Flame" or n == "FacadeSconce" or n == "WindowGlow"
+		or n == "GateLantern" or n == "BoulevardLamp_Globe" or n == "StaffLamp_Globe" then
 		return true
 	end
 	if string.find(n, "ArchWin_", 1, true) ~= nil then
@@ -630,6 +631,12 @@ local function isToggleableGlowFixture(part: BasePart): boolean
 		or string.find(n, "CornerLamp", 1, true) ~= nil
 		or string.find(n, "FacadeSconce", 1, true) ~= nil
 		or string.find(n, "WindowGlow", 1, true) ~= nil
+		or string.find(n, "BoulevardLamp", 1, true) ~= nil
+		or string.find(n, "GateLantern", 1, true) ~= nil
+		or string.find(n, "StaffLamp", 1, true) ~= nil
+		or string.find(n, "WarmLantern", 1, true) ~= nil
+		or string.find(n, "PavilionLantern", 1, true) ~= nil
+		or string.find(n, "BistroBulb", 1, true) ~= nil
 		or string.find(n, "SkyBar_ShelfBackGlow", 1, true) ~= nil
 		or string.find(n, "SkyBar_RailGlow", 1, true) ~= nil
 		or string.find(n, "SkyCabana_Orb", 1, true) ~= nil
@@ -646,6 +653,11 @@ local function isAestheticNightAccent(inst: Instance): boolean
 		or string.find(n, "GrandDoor_Lantern", 1, true) ~= nil
 		or string.find(n, "PalaceWash", 1, true) ~= nil
 		or string.find(n, "WindowGlow", 1, true) ~= nil
+		or string.find(n, "BoulevardLamp", 1, true) ~= nil
+		or string.find(n, "GateLantern", 1, true) ~= nil
+		or string.find(n, "StaffLamp", 1, true) ~= nil
+		or string.find(n, "WarmLantern", 1, true) ~= nil
+		or string.find(n, "PavilionLantern", 1, true) ~= nil
 end
 
 local function isIndoorAlwaysLit(inst: Instance): boolean
@@ -698,13 +710,13 @@ local function applyLightInstanceState(d: Instance, on: boolean): ()
 		elseif on then
 			d.Enabled = true
 			if isAestheticNightAccent(d) then
-				-- Rich, atmospheric night mood lighting for the Rooftop Sky Bar & Grand Palace Facade!
-				d.Brightness = math.clamp(dayB * 1.15, 0.72, 1.55)
-				d.Range = math.clamp(dayR * 1.10, 20, 38)
+				-- Candlelit Bistro night mood: smooth overlapping golden pools with zero dark gaps!
+				d.Brightness = math.clamp(dayB, 0.56, 1.25)
+				d.Range = math.clamp(dayR, 20, 38)
 			else
-				-- Soft, warm, non-blinding evening/night lamps for streets & outdoor patios!
-				d.Brightness = math.clamp(dayB * 0.56, 0.42, 0.78)
-				d.Range = math.clamp(dayR * 0.92, 14, 28)
+				-- Soft candlelit street & outdoor patio glow (never washes out the night sky/shadows!)
+				d.Brightness = math.clamp(dayB * 0.78, 0.56, 0.98)
+				d.Range = math.clamp(dayR * 0.96, 18, 30)
 			end
 			d.Shadows = false
 		else

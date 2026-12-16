@@ -2984,7 +2984,7 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 	local slateRoof = palette.RoofColor
 	local brassCol = if tier >= 13 then Color3.fromRGB(238, 192, 72) else palette.BrassAccent
 	local skylightCol = Color3.fromRGB(186, 214, 236)
-	local lanternGlow = Color3.fromRGB(255, 224, 156)
+	local lanternGlow = Color3.fromRGB(255, 188, 106) -- Candlelit Bistro: warm Candle Gold!
 	local darkIron = Color3.fromRGB(34, 38, 44)
 	local hedgeGreen = Color3.fromRGB(48, 96, 52)
 
@@ -3044,8 +3044,8 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 	local function addGlow(parent: BasePart, range: number, brightness: number): ()
 		local pl = Instance.new("PointLight")
 		pl.Color = lanternGlow
-		pl.Range = math.min(range, 28)
-		pl.Brightness = math.min(brightness * 0.55, 0.68)
+		pl.Range = math.min(range, 32)
+		pl.Brightness = math.min(brightness, 0.88)
 		pl.Shadows = false
 		pl.Parent = parent
 	end
@@ -3155,27 +3155,27 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 			rPart(sideTag, "StarterBeamB", Vector3.new(innerW, 1.0, 0.8), CFrame.new(innerCX, topY + 0.4, innerCZ - innerD * 0.5), cedarWood, Enum.Material.Wood, nil, false)
 			for rz = 36, 88, 13 do
 				rPart(sideTag, "OpenRafter", Vector3.new(innerW - 1.0, 0.55, 0.55), CFrame.new(innerCX, topY + 0.65, rz), soffitWood, Enum.Material.WoodPlanks, nil, false)
-				local bulb = rPart(sideTag, "BistroBulb", Vector3.new(0.65, 0.65, 0.65), CFrame.new(innerCX, topY + 0.1, rz), lanternGlow, Enum.Material.Neon, 0.1, false, Enum.PartType.Ball)
-				if rz == 62 then
-					addGlow(bulb, 36, 1.1)
-				end
+				rPart(sideTag, "BistroBulb", Vector3.new(0.75, 0.75, 0.75), CFrame.new(innerCX, topY + 0.05, rz), lanternGlow, Enum.Material.Neon, 0.08, false, Enum.PartType.Ball)
 			end
 		else
 			-- LEVEL 2+: Full Pitched Cedar & Shingle Wood Restaurant Roof over Entire 54x62 Terrace!
 			buildPitchedWoodRoof(sideTag .. "Inner_", innerCX, innerCZ, innerW, innerD, topY, Enum.Material.WoodPlanks, roofShingle)
 		end
 
-		-- LEVEL 3+: Carved Cedar Host & Appetizer Bar Counter + Hanging Timber Lanterns
+		-- ALL LEVELS (LV.1-15): Warm Hanging Bistro Pavilion Lanterns (smooth 30-stud Candle Gold overlap!)
+		for _, lz in ipairs({ 43.0, 62.0, 81.0 }) do
+			rPart(sideTag, "LanternCord", Vector3.new(0.16, 2.0, 0.16), CFrame.new(innerCX, topY - 0.6, lz), darkIron, Enum.Material.Metal, nil, false)
+			rPart(sideTag, "LanternCap", Vector3.new(1.55, 0.24, 1.55), CFrame.new(innerCX, topY - 1.35, lz), brassCol, Enum.Material.Metal, nil, false)
+			local lant = rPart(sideTag, "WarmLantern", Vector3.new(1.35, 1.85, 1.35), CFrame.new(innerCX, topY - 2.25, lz), lanternGlow, Enum.Material.Neon, 0.12, false)
+			addGlow(lant, 30, 0.78)
+		end
+
+		-- LEVEL 3+: Carved Cedar Host & Appetizer Bar Counter
 		if tier >= 3 then
 			local barX = side * 34.8
 			rPart(sideTag, "HostBarBody", Vector3.new(3.4, 3.2, 9.6), CFrame.new(barX, 2.0, 36.8), cedarWood, Enum.Material.Wood, nil, true)
 			rPart(sideTag, "HostBarTop", Vector3.new(4.0, 0.34, 10.2), CFrame.new(barX, 3.75, 36.8), brassCol, Enum.Material.WoodPlanks, nil, true)
 			rPart(sideTag, "EspressoMachine", Vector3.new(1.8, 1.6, 2.2), CFrame.new(barX, 4.7, 35.0), brassCol, Enum.Material.Metal, nil, false)
-			for _, lz in ipairs({ 43.0, 62.0, 81.0 }) do
-				rPart(sideTag, "LanternCord", Vector3.new(0.16, 2.0, 0.16), CFrame.new(innerCX, topY - 0.6, lz), darkIron, Enum.Material.Metal, nil, false)
-				local lant = rPart(sideTag, "WarmLantern", Vector3.new(1.3, 1.8, 1.3), CFrame.new(innerCX, topY - 2.1, lz), lanternGlow, Enum.Material.Glass, 0.15, false)
-				addGlow(lant, 26, 0.95)
-			end
 		end
 
 		-- LEVEL 4+: Cedar Planter Boxes & Decorative Gable Crest Trim
@@ -3210,9 +3210,12 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 
 			buildPitchedWoodRoof(midTag, midCX, innerCZ, midW, midD, 11.0, Enum.Material.Slate, slateRoof)
 
-			-- Lv.5+: Column A Handcrafted Wood Dining Tables (X = +/-98, Z = 43, 62, 81)
+			-- Lv.5+: Column A Handcrafted Wood Dining Tables (X = +/-98, Z = 43, 62, 81) + Warm Hanging Veranda Lanterns
 			for _, tz in ipairs({ 43.0, 62.0, 81.0 }) do
 				buildWoodDiningTable(midTag .. "TblA_" .. tostring(tz) .. "_", side * 98.0, tz, tier >= 8)
+				rPart(midTag, "LanternCord_" .. tostring(tz), Vector3.new(0.14, 1.8, 0.14), CFrame.new(midCX, 10.3, tz), darkIron, Enum.Material.Metal, nil, false)
+				local vLant = rPart(midTag, "WarmLantern_" .. tostring(tz), Vector3.new(1.25, 1.65, 1.25), CFrame.new(midCX, 8.8, tz), lanternGlow, Enum.Material.Neon, 0.12, false)
+				addGlow(vLant, 30, 0.78)
 			end
 		end
 
@@ -3303,6 +3306,11 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 
 			buildWoodDiningTable(outTag .. "VIP_44_", outCX, 44.0, true)
 			buildWoodDiningTable(outTag .. "VIP_80_", outCX, 80.0, true)
+			for _, tz in ipairs({ 44.0, 80.0 }) do
+				rPart(outTag, "LanternCord_" .. tostring(tz), Vector3.new(0.14, 1.8, 0.14), CFrame.new(outCX, 9.9, tz), darkIron, Enum.Material.Metal, nil, false)
+				local rLant = rPart(outTag, "WarmLantern_" .. tostring(tz), Vector3.new(1.25, 1.65, 1.25), CFrame.new(outCX, 8.4, tz), lanternGlow, Enum.Material.Neon, 0.12, false)
+				addGlow(rLant, 30, 0.78)
+			end
 		end
 
 		-- LEVEL 13+: Outdoor Cedar Teppanyaki Chef Counter & Gilded Gable Trim

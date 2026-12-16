@@ -1069,7 +1069,16 @@ local function stepRender(dt: number): ()
 	end
 
 	-- 3. Smooth Zero-Latency Momentum WalkSpeed (when unarmed & not in Medkit 28 adrenaline boost!)
-	local wantSprint = (STATE.isShiftHeld or STATE.autoSprint) and moveMag > 0.14 and not STATE.isSliding and not STATE.isDashing
+	local lp = Players.LocalPlayer
+	local isWeaponBlockingSprint = holdingGun
+		and (lp:GetAttribute("WeaponIsAimingADS") == true
+			or lp:GetAttribute("WeaponIsScoped") == true
+			or lp:GetAttribute("WeaponIsReloading") == true)
+	local wantSprint = (STATE.isShiftHeld or STATE.autoSprint)
+		and moveMag > 0.14
+		and not STATE.isSliding
+		and not STATE.isDashing
+		and not isWeaponBlockingSprint
 	if STATE.isShiftHeld and STATE.isCrouching then
 		STATE.isCrouching = false
 	end
@@ -1090,7 +1099,8 @@ local function stepRender(dt: number): ()
 	end
 
 	-- 4. Update Smooth Blends (Sprint, Crouch, Slide, Dash, Turn Banking, Footstep Dust)
-	STATE.sprintBlend += ((if wantSprint and grounded then 1 else 0) - STATE.sprintBlend) * (1 - math.exp(-10 * clampedDt))
+	local sprintRate = if wantSprint and grounded then 10 else 18
+	STATE.sprintBlend += ((if wantSprint and grounded then 1 else 0) - STATE.sprintBlend) * (1 - math.exp(-sprintRate * clampedDt))
 	STATE.crouchBlend += ((if STATE.isCrouching and not STATE.isSliding then 1 else 0) - STATE.crouchBlend) * (1 - math.exp(-14 * clampedDt))
 	STATE.slideBlend += ((if STATE.isSliding then 1 else 0) - STATE.slideBlend) * (1 - math.exp(-18 * clampedDt))
 	STATE.dashBlend += ((if STATE.isDashing then 1 else 0) - STATE.dashBlend) * (1 - math.exp(-22 * clampedDt))
@@ -1485,6 +1495,10 @@ function MovementController.Init(hudGui: ScreenGui): ()
 		if input.KeyCode == Enum.KeyCode.LeftShift then
 			STATE.isShiftHeld = false
 		end
+	end)
+
+	UserInputService.WindowFocusReleased:Connect(function()
+		STATE.isShiftHeld = false
 	end)
 
 	-- Unified JumpRequest covers Keyboard [Space], Mobile Touch Jump Button & Gamepad [A]!

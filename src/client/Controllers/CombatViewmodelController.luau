@@ -781,6 +781,7 @@ end
 
 -- Public Hooks called by WeaponController (0ms lockstep synchronization!)
 function CombatViewmodelController.OnShoot(wid: string, kickBack: number, kickPitchDeg: number, kickYawDeg: number): ()
+	sprintBlend = 0
 	local adsScale = 1 - 0.35 * adsBlend
 	recVelZ += math.clamp(kickBack * 18.0, 1.8, 7.5) * adsScale
 	recVelPitch += math.clamp(kickPitchDeg * 14.0, 26, 120) * adsScale
@@ -928,6 +929,7 @@ local function stepViewmodel(dt: number): ()
 	local maneuver = tostring(lp:GetAttribute("MovementActiveManeuver") or "None")
 	local isSliding = (maneuver == "Slide")
 	local isSprintingAttr = lp:GetAttribute("MovementSprinting") == true
+	local isWeaponSprinting = lp:GetAttribute("WeaponIsSprinting") == true
 	local isCrouchingAttr = lp:GetAttribute("MovementCrouching") == true
 	local isAimingAttr = lp:GetAttribute("WeaponIsAimingADS") == true
 	local isReloadingNow = (now - reloadStartAt) >= 0 and (now - reloadStartAt) < reloadDuration
@@ -938,7 +940,7 @@ local function stepViewmodel(dt: number): ()
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 
 	local wantADS = profile.HasADS and isAimingAttr and not isReloadingNow and not isSliding
-	local wantSprint = isSprintingAttr and horizSpeed > 18 and grounded and not wantADS and not isReloadingNow and not isSlashingNow and not isSliding
+	local wantSprint = (isSprintingAttr or isWeaponSprinting) and horizSpeed > 14 and grounded and not wantADS and not isReloadingNow and not isSlashingNow and not isSliding
 
 	adsBlend += ((if wantADS then 1 else 0) - adsBlend) * (1 - math.exp(-18 * clampedDt))
 	sprintBlend += ((if wantSprint then 1 else 0) - sprintBlend) * (1 - math.exp(-13 * clampedDt))

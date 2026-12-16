@@ -308,6 +308,30 @@ local lastExactDamagePingAt = 0
 local function isScopeRifle(wid: string?): boolean
 	return wid == "ShadowSniper" or wid == "PhantomAssassinRifle"
 end
+
+local function isActivelySprintingWithGun(hum: Humanoid, wid: string, profile: WeaponProfile): boolean
+	if profile.IsMelee or isScoped or hum.Sit then
+		return false
+	end
+	local lp = Players.LocalPlayer
+	local activeManeuver = lp:GetAttribute("MovementActiveManeuver")
+	if activeManeuver == "Slide" or activeManeuver == "Dash" then
+		return false
+	end
+	if reloadState ~= nil and reloadState.WeaponId == wid then
+		return false
+	end
+	local wantADS = isAimingADS and (not isScopeRifle(wid))
+	if wantADS then
+		return false
+	end
+	local autoSprintOn = lp:GetAttribute("AutoSprintEnabled") == true
+	local crouching = lp:GetAttribute("MovementCrouching") == true
+	local shiftActive = isShiftHeld
+		or (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and UserInputService:GetFocusedTextBox() == nil)
+	local sprintInput = shiftActive or (autoSprintOn and not crouching)
+	return sprintInput and hum.MoveDirection.Magnitude > 0.16
+end
 local smoothedLocalFwd = 0
 local smoothedLocalRight = 0
 local locomotionDist = 0
@@ -830,6 +854,7 @@ disableGunIK = function(): ()
 	recoilYaw = 0
 	recoilRoll = 0
 	recoilSpreadPx = 0
+	Players.LocalPlayer:SetAttribute("WeaponIsSprinting", false)
 	if gunWalkSpeedManaged then
 		gunWalkSpeedManaged = false
 	end
@@ -1024,19 +1049,27 @@ local function updateFullBodyGunAiming(dt: number, tool: Tool, wid: string, rawA
 	local moveSpeed = moveDir.Magnitude
 	local slashDurNow = if wid == "SamuraiKatana" then 0.42 else 0.28
 	local isMidSlash = profile.IsMelee and (now - lastMeleeSlashAt) >= 0 and (now - lastMeleeSlashAt) <= slashDurNow
-	local activelyShooting = isMouseDown or isMidSlash or (now < aimFaceHoldUntil)
 	local isReloadingNow = (reloadState ~= nil)
 	local wantADS = isAimingADS and (not isScopeRifle(wid)) and (not profile.IsMelee) and not isScoped and not isReloadingNow and not hum.Sit
-	local autoSprintOn = Players.LocalPlayer:GetAttribute("AutoSprintEnabled") == true
-	local wantSprint = (isShiftHeld or (autoSprintOn and not isCrouching)) and (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit
-	-- Free-flow running carry activates smoothly whenever walking/running with W/A/S/D (even without Shift!)
-	local wantFreeRun = (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit and not isCrouching
-	local wantLowReady = (not profile.IsMelee) and (not activelyShooting) and (not wantADS) and (not isReloadingNow) and (not wantSprint) and (not isScoped)
 
 	-- Sync crouch & active maneuver seamlessly from MovementController (zero dual-input conflict!)
 	local activeManeuver = Players.LocalPlayer:GetAttribute("MovementActiveManeuver")
 	local isSlidingOrDashing = (activeManeuver == "Slide" or activeManeuver == "Dash")
 	isCrouching = Players.LocalPlayer:GetAttribute("MovementCrouching") == true
+
+	local autoSprintOn = Players.LocalPlayer:GetAttribute("AutoSprintEnabled") == true
+	local gunSprinting = isActivelySprintingWithGun(hum, wid, profile)
+	if gunSprinting then
+		aimFaceHoldUntil = 0
+	end
+	local activelyShooting = if gunSprinting then false else (isMouseDown or isMidSlash or (now < aimFaceHoldUntil))
+	local wantSprint = if profile.IsMelee
+		then (isShiftHeld or (autoSprintOn and not isCrouching)) and (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit and not isSlidingOrDashing
+		else gunSprinting
+	Players.LocalPlayer:SetAttribute("WeaponIsSprinting", wantSprint)
+	-- Free-flow running carry activates smoothly whenever walking/running with W/A/S/D (even without Shift!)
+	local wantFreeRun = (moveSpeed > 0.16) and not activelyShooting and not isReloadingNow and not wantADS and not isScoped and not hum.Sit and not isCrouching
+	local wantLowReady = (not profile.IsMelee) and (not activelyShooting) and (not wantADS) and (not isReloadingNow) and (not wantSprint) and (not isScoped)
 
 	if wantSprint or hum.Sit or hum:GetState() == Enum.HumanoidStateType.Jumping or isSlidingOrDashing then
 		isCrouching = false
@@ -1851,7 +1884,7 @@ local function updateAmmoHUD(tool: Tool?, wid: string?): ()
 			local stanceHint = if adsBlend > 0.45
 				then "AIMING  |  [LMB] FIRE  |  [R] RELOAD"
 				elseif crouchBlend > 0.45 then "CROUCHED  |  [CTRL] STAND  |  [R] RELOAD"
-				elseif sprintBlend > 0.45 then "SPRINT CARRY  |  [LMB] SNAP AIM"
+				elseif sprintBlend > 0.45 then "SPRINTING  |  STOP SPRINT OR [RMB] TO FIRE"
 				elseif wid == "ShadowSniper" then "[LMB] FIRE  |  [RMB/Q] SCOPE  |  [CTRL] CROUCH"
 				else "[RMB] AIM  |  [CTRL] CROUCH  |  [R] RELOAD"
 			reloadStatusLabel.Text = stanceHint
@@ -2018,6 +2051,12 @@ local function tryShoot(): boolean
 		CombatViewmodelController.OnMeleeSlash(wid, meleeComboStep)
 		AudioController.NotifyCombatThreat(root.Position, "MeleeSwing")
 		return true
+	end
+
+	-- Prevent firing firearms while actively sprinting
+	if isActivelySprintingWithGun(hum, wid, profile) then
+		semiAutoBufferUntil = 0
+		return false
 	end
 
 	-- Block firing during magazine reload; allow interrupting shotgun shell-by-shell reload when >= 1 shell loaded
@@ -3509,7 +3548,12 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			isMouseDown = true
 			if not tryShoot() then
-				semiAutoBufferUntil = os.clock() + SEMI_AUTO_BUFFER_SEC
+				local _, curWid = getEquippedToolAndId()
+				local curChar = Players.LocalPlayer.Character
+				local curHum = if curChar then curChar:FindFirstChildOfClass("Humanoid") else nil
+				if not (curWid and curHum and isActivelySprintingWithGun(curHum, curWid, getProfile(curWid))) then
+					semiAutoBufferUntil = os.clock() + SEMI_AUTO_BUFFER_SEC
+				end
 			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local _, wid = getEquippedToolAndId()
@@ -3561,6 +3605,12 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 		elseif input.KeyCode == Enum.KeyCode.LeftShift then
 			isShiftHeld = false
 		end
+	end)
+
+	UserInputService.WindowFocusReleased:Connect(function()
+		isMouseDown = false
+		isAimingADS = false
+		isShiftHeld = false
 	end)
 
 	-- Split-Body Procedural Locomotion runs on Stepped (post-Animator, pre-render) for smooth strafing, leaning & crouch!
@@ -3677,7 +3727,9 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			recoilSpreadPx = 0
 		end
 
-		Players.LocalPlayer:SetAttribute("WeaponIsAimingADS", isAimingADS)
+		local effectiveADS = isAimingADS and wid ~= nil and (not getProfile(wid).IsMelee) and (not isScopeRifle(wid))
+		Players.LocalPlayer:SetAttribute("WeaponIsAimingADS", effectiveADS)
+		Players.LocalPlayer:SetAttribute("WeaponIsReloading", reloadState ~= nil)
 
 		-- Update Shadow Sniper Scope camera zoom, circular mask & live rangefinder
 		updateSniperScopeFrame(dt, tool, wid)

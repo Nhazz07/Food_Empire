@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RestaurantExpansionBuilder = require("./RestaurantExpansionBuilder")
+local DayNightService = require("./DayNightService")
 
 export type BaseSlot = "North" | "South" | "East" | "West"
 export type BaseAssignedCallback = (player: Player, slot: BaseSlot) -> ()
@@ -1939,7 +1940,75 @@ local function expandBaseEstate(slot: BaseSlot): ()
 		addPathSlab("CoopSpawnTrim_" .. tostring(idx), Vector3.new(8.8, 0.18, 8.8), Vector3.new(sx, 0.42, 72.0), teamAccent, Enum.Material.Metal, false)
 	end
 
+	-- Warm European Wrought-Iron & Brass Courtyard Boulevard Lamp Posts, Grand Gate Arch Lights & Staff Desk Lantern (Candlelit Bistro)!
+	local lampIron = Color3.fromRGB(34, 38, 46)
+	local lampStone = Color3.fromRGB(132, 122, 108)
+	local lampBrass = Color3.fromRGB(204, 168, 82)
+	local lampGlowCol = Color3.fromRGB(255, 188, 106) -- Candle Gold!
+
+	local function addCourtyardLampPost(tag: string, lx: number, lz: number, range: number, brightness: number): ()
+		addPathSlab(tag .. "_Base", Vector3.new(1.5, 1.3, 1.5), Vector3.new(lx, 0.90, lz), lampStone, Enum.Material.Limestone, true)
+		addPathSlab(tag .. "_Post", Vector3.new(0.42, 9.2, 0.42), Vector3.new(lx, 6.0, lz), lampIron, Enum.Material.Metal, true)
+		addPathSlab(tag .. "_Collar", Vector3.new(0.85, 0.30, 0.85), Vector3.new(lx, 10.4, lz), lampBrass, Enum.Material.Metal, false)
+		local globe = addPathSlab("BoulevardLamp_" .. tag, Vector3.new(1.35, 1.65, 1.35), Vector3.new(lx, 11.35, lz), lampGlowCol, Enum.Material.Neon, false)
+		globe.Transparency = 0.08
+		addPathSlab(tag .. "_Cap", Vector3.new(1.65, 0.34, 1.65), Vector3.new(lx, 12.28, lz), lampBrass, Enum.Material.Metal, false)
+		local pl = Instance.new("PointLight")
+		pl.Color = lampGlowCol
+		pl.Range = range
+		pl.Brightness = brightness
+		pl.Shadows = false
+		pl.Parent = globe
+	end
+
+	-- 8 Boulevard Lamp Posts lining the Main Front Promenade (smooth 35-stud Candle Gold overlap -> zero dark center gaps!)
+	for _, side in ipairs({ -1, 1 }) do
+		local sTag = if side < 0 then "L" else "R"
+		for zIdx, lz in ipairs({ 24.0, 48.0, 74.0, 98.0 }) do
+			addCourtyardLampPost("Blvd" .. sTag .. tostring(zIdx), side * 17.4, lz, 35, 0.62)
+		end
+	end
+
+	-- 2 Grand Front Gate Archway Pillar Sconces + 1 Center Arch Downlight illuminating the Plaza Gate at night!
+	for _, side in ipairs({ -1, 1 }) do
+		local gTag = if side < 0 then "L" else "R"
+		addPathSlab("GateSconceBrkt_" .. gTag, Vector3.new(1.2, 0.45, 0.45), Vector3.new(side * 22.0, 11.4, 107.6), lampBrass, Enum.Material.Metal, false)
+		local gGlobe = addPathSlab("GateLantern_Arch" .. gTag, Vector3.new(1.45, 1.95, 1.45), Vector3.new(side * 21.1, 11.9, 107.6), lampGlowCol, Enum.Material.Neon, false)
+		gGlobe.Transparency = 0.08
+		local gPl = Instance.new("PointLight")
+		gPl.Color = lampGlowCol
+		gPl.Range = 32
+		gPl.Brightness = 0.66
+		gPl.Shadows = false
+		gPl.Parent = gGlobe
+	end
+	local gateCenter = addPathSlab("GateLantern_Center", Vector3.new(4.8, 0.45, 1.2), Vector3.new(0, 17.6, 107.8), lampGlowCol, Enum.Material.Neon, false)
+	gateCenter.Transparency = 0.12
+	local gateCenterPl = Instance.new("PointLight")
+	gateCenterPl.Color = lampGlowCol
+	gateCenterPl.Range = 34
+	gateCenterPl.Brightness = 0.72
+	gateCenterPl.Shadows = false
+	gateCenterPl.Parent = gateCenter
+
+	-- Warm Overhead Lantern illuminating the Front Staff Hiring Desk (rel = -22, 50)
+	local staffLamp = addPathSlab("StaffLamp_Globe", Vector3.new(1.25, 0.65, 1.25), Vector3.new(-22.0, 8.2, 50.0), lampGlowCol, Enum.Material.Neon, false)
+	staffLamp.Transparency = 0.10
+	local staffPl = Instance.new("PointLight")
+	staffPl.Color = lampGlowCol
+	staffPl.Range = 28
+	staffPl.Brightness = 0.68
+	staffPl.Shadows = false
+	staffPl.Parent = staffLamp
+
+	-- 2 Rear Warehouse Logistics Boulevard Lamp Posts so rear supply runs stay warmly lit at night!
+	for _, side in ipairs({ -1, 1 }) do
+		local rTag = if side < 0 then "L" else "R"
+		addCourtyardLampPost("Rear" .. rTag, side * 72.0, -90.5, 34, 0.68)
+	end
+
 	infraFolder.Parent = baseModel
+	DayNightService.ApplyLightsToSubtree(infraFolder)
 
 	-- 3. Expand Perimeter Castle Defenses outward cleanly while keeping GrandFrontGate at Z = +112 locked to City Road!
 	local defenses = baseModel:FindFirstChild("Defenses")
