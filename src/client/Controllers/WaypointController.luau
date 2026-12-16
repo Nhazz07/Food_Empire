@@ -304,7 +304,9 @@ function WaypointController.Start(): ()
 
 		local dir = delta.Unit
 		local bob = math.sin(elapsed * 4.5) * 0.28
-		local arrowPos = root.Position + dir * 5.6 + Vector3.new(0, 0.35 + bob, 0)
+		-- Keep the guide in front of the player, but at ground level so it never
+		-- blocks the camera, clips furniture, or covers the character.
+		local arrowPos = root.Position + dir * 5.6 + Vector3.new(0, -2.2 + bob * 0.2, 0)
 		arrow:PivotTo(CFrame.lookAt(arrowPos, arrowPos + dir))
 	end)
 end

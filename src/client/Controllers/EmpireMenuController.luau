@@ -49,18 +49,18 @@ type GuardGearFilter = "All" | "Armor" | "Helmet" | "Outfit" | "Weapon" | "Attac
 local EmpireMenuController = {}
 
 -- Art-Deco Noir Syndicate & Michelin Bistro Palette (Matte Obsidian + Brushed Brass, Zero AI Slop)
-local C_BG_MODAL = Color3.fromRGB(11, 12, 16)
-local C_BG_SIDEBAR = Color3.fromRGB(9, 10, 14)
-local C_BG_CARD = Color3.fromRGB(18, 20, 26)
-local C_BG_CARD_ALT = Color3.fromRGB(23, 25, 32)
-local C_BG_SUBTLE = Color3.fromRGB(28, 31, 40)
-local C_BG_WELL = Color3.fromRGB(9, 10, 14)
-local C_BORDER = Color3.fromRGB(58, 50, 36)
-local C_BORDER_STRONG = Color3.fromRGB(96, 82, 54)
+local C_BG_MODAL = Color3.fromRGB(13, 20, 33)
+local C_BG_SIDEBAR = Color3.fromRGB(10, 16, 28)
+local C_BG_CARD = Color3.fromRGB(26, 36, 53)
+local C_BG_CARD_ALT = Color3.fromRGB(31, 43, 61)
+local C_BG_SUBTLE = Color3.fromRGB(38, 51, 69)
+local C_BG_WELL = Color3.fromRGB(16, 24, 38)
+local C_BORDER = Color3.fromRGB(57, 73, 95)
+local C_BORDER_STRONG = Color3.fromRGB(91, 111, 134)
 local C_OUTLINE_DARK = Color3.fromRGB(6, 7, 10)
 local C_TEXT_PRIMARY = Color3.fromRGB(244, 239, 230)
-local C_TEXT_MUTED = Color3.fromRGB(168, 163, 152)
-local C_TEXT_DIM = Color3.fromRGB(118, 114, 106)
+local C_TEXT_MUTED = Color3.fromRGB(190, 203, 220)
+local C_TEXT_DIM = Color3.fromRGB(146, 164, 188)
 local C_OXBLOOD = Color3.fromRGB(184, 44, 56)
 local C_OXBLOOD_DARK = Color3.fromRGB(96, 22, 30)
 local C_TEAL = Color3.fromRGB(46, 144, 138)
@@ -72,7 +72,7 @@ local C_GOLD_HI = Color3.fromRGB(242, 208, 130)
 local C_STEEL = Color3.fromRGB(70, 122, 178)
 local C_OWNED = Color3.fromRGB(40, 148, 94)
 local C_ROBUX = Color3.fromRGB(34, 154, 92)
-local C_DISABLED = Color3.fromRGB(36, 38, 46)
+local C_DISABLED = Color3.fromRGB(42, 55, 75)
 
 local DEFENSE_COSTS: { [number]: number } = { [2] = 2500, [3] = 6000 }
 
@@ -427,7 +427,7 @@ local function makeStoreCollectibleCard(
 	-- Dark Studio Obsidian Pedestal Bay (subtle 9% ambient tint — artwork pops cleanly!)
 	local topBay = Instance.new("Frame")
 	topBay.Size = UDim2.new(1, 0, 0, 118)
-	topBay.BackgroundColor3 = C_BG_WELL:Lerp(themeCol, 0.09)
+	topBay.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, 0.31)
 	topBay.BorderSizePixel = 0
 	topBay.Parent = card
 	local topGrad = Instance.new("UIGradient")
@@ -591,7 +591,7 @@ local function createShowcasePedestalBay(
 	local topBay = Instance.new("Frame")
 	topBay.Name = "ShowcaseBay"
 	topBay.Size = UDim2.new(1, 0, 0, bayHeight)
-	topBay.BackgroundColor3 = C_BG_WELL:Lerp(themeCol, 0.08)
+	topBay.BackgroundColor3 = C_BG_CARD:Lerp(themeCol, 0.27)
 	topBay.BorderSizePixel = 0
 	topBay.ClipsDescendants = true
 	topBay.Parent = card
@@ -633,7 +633,7 @@ local function createShowcasePedestalBay(
 		vpSize = UDim2.new(1, -20, 0, h)
 		vpPos = UDim2.new(0, 10, 0, 4)
 	else
-		local sz = bayHeight - 8
+		local sz = bayHeight - 2
 		vpSize = UDim2.fromOffset(sz, sz)
 		vpPos = UDim2.new(0.5, -math.floor(sz * 0.5), 0.5, -math.floor(sz * 0.5) + 1)
 	end
@@ -759,6 +759,45 @@ local TAB_ICON_MAP: { [MenuTab]: "Food" | "Storage" | "Empire" | "Market" | "Gun
 	Shop = "Robux",
 }
 
+-- Orthographic facade bounds exported by art/skyline.py from District.blend.
+local skyline = {{0.0,0,16,17,0},{16.0,0,16,25,0},{32.0,0,16,20,0},{48.0,0,16,37,0},{51.5,37,9,4,0},{55.5,41,1,8,0},{64.0,0,16,31,0},{80.0,0,16,48,0},{83.5,48,9,4,0},{87.5,52,1,8,0},{96.0,0,16,27,0},{112.0,0,16,36,0},{128.0,0,16,20,0},{144.0,0,16,42,0},{147.5,42,9,4,0},{151.5,46,1,8,0},{160.0,0,16,28,0},{176.0,0,16,39,0},{179.5,39,9,4,0},{183.5,43,1,8,0},{192.0,0,16,47,0},{195.5,47,9,4,0},{199.5,51,1,8,0},{208.0,0,16,25,0},{224.0,0,16,34,0},{240.0,0,16,18,0},{0.0,0,16,9,1},{16.0,0,16,14,1},{32.0,0,16,18,1},{48.0,0,16,12,1},{64.0,0,16,23,1},{80.0,0,16,17,1},{96.0,0,16,12,1},{112.0,0,16,19,1},{128.0,0,16,28,1},{144.0,0,16,14,1},{160.0,0,16,18,1},{176.0,0,16,10,1},{192.0,0,16,24,1},{208.0,0,16,16,1},{224.0,0,16,12,1},{240.0,0,16,8,1}}
+local cast: {[string]: {string}} = {
+	Kitchen = {"WaiterFemale", "Chef"}, Warehouses = {"MotorbikeCourier"},
+	Upgrades = {"BasicGuard", "TheCrimsonDon"}, Market = {"MarketBroker", "TacticalGuard"},
+	BlackMarket = {"BlackMarketArmsDealer", "NinjaMafia"},
+	Shop = {"RaiderChef", "MasterProChef", "EliteSousChef"},
+}
+
+local function drawBanner(bar: Frame, tab: MenuTab, accent: Color3)
+	local old = bar:FindFirstChild("DistrictArt")
+	if old then old:Destroy() end
+	local art = Instance.new("Frame")
+	art.Name = "DistrictArt"
+	art.BackgroundTransparency = 1
+	art.Position = UDim2.new(1, -310, 0, 0)
+	art.Size = UDim2.fromOffset(256, 67)
+	art.ClipsDescendants = true
+	art.Parent = bar
+	for _, rect in skyline do
+		local facade = Instance.new("Frame")
+		facade.BorderSizePixel = 0
+		facade.BackgroundColor3 = if rect[5] == 1 then C_BG_SIDEBAR else accent
+		facade.BackgroundTransparency = if rect[5] == 1 then 0.15 else 0.73
+		facade.Position = UDim2.fromOffset(rect[1], 67 - rect[2] - rect[4])
+		facade.Size = UDim2.fromOffset(rect[3], rect[4])
+		facade.Parent = art
+	end
+	local actors = cast[tab]
+	for i, key in actors do
+		if ReplicatedStorage:FindFirstChild("NPCTemplates") and ReplicatedStorage.NPCTemplates:FindFirstChild(key, true) then
+			local portrait = ModelPreviewHelper.CreatePreview(art, "Bodyguard", key,
+				UDim2.fromOffset(82, 82), UDim2.fromOffset(113 + (i - (#actors + 1)/2) * 63, 0))
+			portrait.BackgroundTransparency = 1
+			portrait.Active = false
+		end
+	end
+end
+
 local function refreshTabStyles(): ()
 	for tabName, btn in pairs(tabButtons) do
 		local active = (tabName == currentTab)
@@ -767,12 +806,12 @@ local function refreshTabStyles(): ()
 		local bar = tabActiveBars[tabName]
 		local tLbl = tabLabels[tabName]
 		if active then
-			local activeBg = Color3.fromRGB(26, 24, 21):Lerp(theme.Accent, 0.12)
+			local activeBg = C_BG_CARD:Lerp(theme.Accent, 0.31)
 			btn.BackgroundColor3 = activeBg
 			btn:SetAttribute("BaseBg", activeBg)
 			btn:SetAttribute("BaseStroke", theme.Accent)
 			btn.TextColor3 = C_TEXT_PRIMARY
-			if tLbl then tLbl.TextColor3 = C_GOLD_HI end
+			if tLbl then tLbl.TextColor3 = Color3.new(1, 1, 1) end
 			if stroke then
 				stroke.Color = theme.Accent:Lerp(C_BRASS, 0.45)
 				stroke.Thickness = 1.4
@@ -797,7 +836,8 @@ local function refreshTabStyles(): ()
 
 	local curTheme = TAB_THEMES[currentTab]
 	if stageHeaderBar and curTheme then
-		stageHeaderBar.BackgroundColor3 = Color3.fromRGB(14, 15, 20)
+		stageHeaderBar.BackgroundColor3 = Color3.new(1, 1, 1)
+		if lastHeaderIconTab ~= currentTab then drawBanner(stageHeaderBar, currentTab, curTheme.Accent) end
 		local hRule = stageHeaderBar:FindFirstChild("HeaderBottomRule")
 		if hRule and hRule:IsA("Frame") then
 			hRule.BackgroundColor3 = curTheme.Accent:Lerp(C_BRASS, 0.45)
@@ -805,9 +845,9 @@ local function refreshTabStyles(): ()
 	end
 	if stageHeaderGrad and curTheme then
 		stageHeaderGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, curTheme.Dark:Lerp(Color3.fromRGB(16, 18, 24), 0.35)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(14, 15, 21)),
-			ColorSequenceKeypoint.new(1, C_BG_MODAL),
+			ColorSequenceKeypoint.new(0, C_BG_CARD:Lerp(curTheme.Accent, 0.22)),
+			ColorSequenceKeypoint.new(0.55, C_BG_CARD),
+			ColorSequenceKeypoint.new(1, C_BG_MODAL:Lerp(curTheme.Accent, 0.32)),
 		})
 	end
 	if stageHeaderIconSlot and lastHeaderIconTab ~= currentTab then
@@ -975,7 +1015,7 @@ local function renderKitchen(state: { [string]: any }): ()
 		local orderCard = makeCard(scrollFrame, 74, orderAcc)
 		orderCard.Name = "ActiveOrderSpotlight"
 		orderCard.BackgroundColor3 = C_BG_CARD:Lerp(orderAcc, 0.06)
-		ModelPreviewHelper.CreatePreview(orderCard, "Dish", "ActiveOrder", UDim2.fromOffset(58, 58), UDim2.new(0, 14, 0.5, -29), C_BG_WELL, orderAcc)
+		ModelPreviewHelper.CreatePreview(orderCard, "Dish", waiting.RecipeId or "ActiveOrder", UDim2.fromOffset(58, 58), UDim2.new(0, 14, 0.5, -29), C_BG_WELL, orderAcc)
 
 		makeTag(orderCard, if isCookingOrder then "PREPARING" else "GUEST WAITING", orderAcc:Lerp(C_OUTLINE_DARK, 0.2), UDim2.fromOffset(80, 8), UDim2.fromOffset(96, 17))
 
@@ -5268,7 +5308,7 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	dim.Position = UDim2.fromOffset(0, -64)
 	dim.Size = UDim2.new(1, 0, 1, 128)
 	dim.BackgroundColor3 = Color3.fromRGB(6, 9, 16)
-	dim.BackgroundTransparency = 0.38
+	dim.BackgroundTransparency = 0.18
 	dim.BorderSizePixel = 0
 	dim.Active = false
 	dim.Visible = false
@@ -5292,7 +5332,7 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	makeStroke(modal, C_BORDER_STRONG, 1.6)
 	local sizeCon = Instance.new("UISizeConstraint")
 	sizeCon.MinSize = Vector2.new(680, 420)
-	sizeCon.MaxSize = Vector2.new(960, 580)
+	sizeCon.MaxSize = Vector2.new(1080, 650)
 	sizeCon.Parent = modal
 	modalFrame = modal
 
@@ -5515,7 +5555,7 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 		tLbl.TextXAlignment = Enum.TextXAlignment.Left
 		tLbl.TextTruncate = Enum.TextTruncate.AtEnd
 		tLbl.Text = t.Label
-		tLbl.TextSize = 10
+		tLbl.TextSize = 11
 		tLbl.TextColor3 = C_TEXT_MUTED
 		tLbl.Active = false
 		tLbl.ZIndex = 4
@@ -5602,9 +5642,9 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 	header.Position = UDim2.new(0, 74, 0, 9)
 	header.Size = UDim2.new(1, -138, 0, 29)
 	header.BackgroundTransparency = 1
-	header.Font = Enum.Font.Oswald
+	header.Font = Enum.Font.GothamBlack
 	header.Text = "FOOD EMPIRE"
-	header.TextSize = 26
+	header.TextSize = 21
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.TextColor3 = C_TEXT_PRIMARY
 	header.Parent = headBar
@@ -5612,7 +5652,9 @@ function EmpireMenuController.Init(_parentGui: ScreenGui, onAction: ActionCallba
 
 	local sub = Instance.new("TextLabel")
 	sub.Position = UDim2.new(0, 74, 0, 40)
-	sub.Size = UDim2.new(1, -138, 0, 16)
+	sub.Size = UDim2.new(1, -342, 0, 28)
+	sub.TextWrapped = true
+	sub.Position = UDim2.fromOffset(74, 35)
 	sub.BackgroundTransparency = 1
 	sub.Font = Enum.Font.GothamMedium
 	sub.Text = ""

@@ -1554,18 +1554,19 @@ local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMod
 	local halfTan = math.tan(math.rad(fov * 0.5))
 
 	if isRealNPC then
-		-- Clean full-body 3/4 hero shot showing the EXACT Roblox R15 character (top of hat down to boots, zero crop!)
-		local focus = center + Vector3.new(0, sz.Y * 0.02, 0)
-		local fitDim = math.max(sz.X * 1.16, sz.Y * 1.14)
-		local dist = (fitDim * 0.56) / halfTan
-		local eye = focus + Vector3.new(dist * 0.28, dist * 0.08, -dist * 0.95)
-		cam.CFrame = CFrame.lookAt(eye, focus)
+		-- Frame the upper body using visible bounds so the face and signature headwear read at card size.
+		local focus = center + Vector3.new(0, sz.Y * 0.182, 0)
+		local dist = math.max(sz.Y * 0.37, sz.X * 0.42) / halfTan + sz.Z * 0.18
+		viewport.Ambient = Color3.fromRGB(174, 185, 211)
+		viewport.LightColor = Color3.fromRGB(255, 236, 204)
+		viewport.LightDirection = Vector3.new(0.52, -0.65, 0.76)
+		cam.CFrame = CFrame.lookAt(focus + Vector3.new(0.23, 0.06, -0.98) * dist, focus)
 	elseif isRealWh then
 		-- Crisp front 3/4 architectural view on +Z showing garage door, awning, crates, warm lanterns & shingle gable roof!
 		viewport.LightDirection = Vector3.new(-0.34, -0.48, -0.80)
 		local focus = center + Vector3.new(0, -sz.Y * 0.02, 0)
 		local fitDim = math.max(sz.X * 0.88, sz.Y * 1.12, sz.Z * 0.88)
-		local dist = (fitDim * 0.62) / halfTan
+		local dist = (fitDim * 0.72) / halfTan
 		local eye = focus + Vector3.new(dist * 0.52, dist * 0.34, dist * 0.78)
 		cam.CFrame = CFrame.lookAt(eye, focus)
 	elseif isRealBuildingPlusZ then
@@ -1573,7 +1574,7 @@ local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMod
 		viewport.LightDirection = Vector3.new(-0.34, -0.48, -0.80)
 		local focus = center + Vector3.new(0, -sz.Y * 0.04, 0)
 		local fitDim = math.max(sz.X * 0.82, sz.Y * 1.10)
-		local dist = (fitDim * 0.60) / halfTan
+		local dist = (fitDim * 0.74) / halfTan
 		local eye = focus + Vector3.new(dist * 0.42, dist * 0.28, dist * 0.86)
 		cam.CFrame = CFrame.lookAt(eye, focus)
 	elseif viewMode == "Character" then
@@ -1598,11 +1599,12 @@ local function frameCameraToModel(viewport: ViewportFrame, model: Model, viewMod
 		cam.CFrame = CFrame.lookAt(eye, center)
 	elseif viewMode == "Weapon" then
 		local fitDim = math.max(sz.Z * 0.92, sz.Y * 1.08)
-		local dist = (fitDim * 0.60) / halfTan + sz.X * 0.5
+		local wide = viewport.Size.X.Scale > 0 and viewport.Size.Y.Scale == 0
+		local dist = (if wide then math.max(fitDim * 0.35, sz.Y * 0.60) else fitDim * 0.60) / halfTan + sz.X * 0.5
 		local eye = center + Vector3.new(dist * 0.94, dist * 0.18, -dist * 0.24)
 		cam.CFrame = CFrame.lookAt(eye, center)
 	else
-		local dist = (maxDim * 0.68) / halfTan
+		local dist = (maxDim * 0.60) / halfTan
 		local eye = center + Vector3.new(dist * 0.54, dist * 0.40, -dist * 0.78)
 		cam.CFrame = CFrame.lookAt(eye, center)
 	end

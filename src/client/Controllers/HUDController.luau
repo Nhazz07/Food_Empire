@@ -38,14 +38,14 @@ local SECTOR_TAGS: { [string]: string } = {
 }
 
 -- Luxury "Noir Syndicate Bistro" Palette (Obsidian & Brushed Brass)
-local C_OBS = Color3.fromRGB(11, 12, 16)
-local C_OBS_DEEP = Color3.fromRGB(9, 10, 14)
-local C_INNER = Color3.fromRGB(19, 21, 28)
-local C_BORDER = Color3.fromRGB(58, 50, 36)
+local C_OBS = Color3.fromRGB(14, 23, 38)
+local C_OBS_DEEP = Color3.fromRGB(10, 17, 29)
+local C_INNER = Color3.fromRGB(27, 40, 58)
+local C_BORDER = Color3.fromRGB(61, 80, 103)
 local C_GOLD = Color3.fromRGB(216, 174, 94)
 local C_GOLD_DIM = Color3.fromRGB(132, 108, 58)
 local C_BONE = Color3.fromRGB(244, 239, 230)
-local C_ASH = Color3.fromRGB(164, 159, 148)
+local C_ASH = Color3.fromRGB(195, 209, 226)
 local C_EMERALD = Color3.fromRGB(46, 152, 92)
 local C_EMERALD_BRIGHT = Color3.fromRGB(68, 178, 112)
 local C_OXBLOOD = Color3.fromRGB(152, 34, 44)
@@ -219,8 +219,8 @@ local function createDockGridButton(
 	layoutOrder: number,
 	onClick: () -> ()
 ): TextButton
-	local baseBg = Color3.fromRGB(19, 21, 28)
-	local baseBorder = Color3.fromRGB(56, 48, 36)
+	local baseBg = C_INNER:Lerp(accentCol, 0.13)
+	local baseBorder = C_BORDER
 
 	local btn = Instance.new("TextButton")
 	btn.Name = name
@@ -257,12 +257,14 @@ local function createDockGridButton(
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Label"
-	lbl.Position = UDim2.new(0, 2, 0, 7)
+	local icons = {"Empire", "Food", "Storage", "Guard", "Market", "Robux"}
+	CurrencyIconHelper.CreateCategoryIcon(btn, icons[layoutOrder] :: any, 23, UDim2.fromOffset(15, 5), 3)
+	lbl.Position = UDim2.new(0, 2, 0, 29)
 	lbl.Size = UDim2.new(1, -4, 0, 16)
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.GothamBold
 	lbl.Text = string.upper(labelText)
-	lbl.TextSize = 9.5
+	lbl.TextSize = 10
 	lbl.TextColor3 = C_BONE
 	lbl.Active = false
 	lbl.Parent = btn
@@ -271,8 +273,8 @@ local function createDockGridButton(
 	local keyLbl = Instance.new("TextLabel")
 	keyLbl.Name = "KeyCap"
 	keyLbl.AnchorPoint = Vector2.new(0.5, 0)
-	keyLbl.Position = UDim2.new(0.5, 0, 0, 26)
-	keyLbl.Size = UDim2.fromOffset(26, 15)
+	keyLbl.Position = UDim2.new(1, -11, 0, 6)
+	keyLbl.Size = UDim2.fromOffset(15, 15)
 	keyLbl.BackgroundColor3 = Color3.fromRGB(10, 11, 16)
 	keyLbl.Font = Enum.Font.Oswald
 	keyLbl.Text = keyHint
@@ -796,7 +798,7 @@ function HUDController.Init(
 	stDesc.BackgroundTransparency = 1
 	stDesc.Font = FONT_REG
 	stDesc.Text = "Raid Park Vault or Turf!"
-	stDesc.TextSize = 8.5
+	stDesc.TextSize = 10
 	stDesc.TextWrapped = true
 	stDesc.TextXAlignment = Enum.TextXAlignment.Left
 	stDesc.TextYAlignment = Enum.TextYAlignment.Top
@@ -812,7 +814,7 @@ function HUDController.Init(
 	stGps.BackgroundColor3 = Color3.fromRGB(26, 132, 168)
 	stGps.Font = FONT_TITLE
 	stGps.Text = "GPS SUPPLY"
-	stGps.TextSize = 8.5
+	stGps.TextSize = 9.5
 	stGps.TextColor3 = Color3.new(1, 1, 1)
 	stGps.AutoButtonColor = true
 	stGps.Parent = stockCard

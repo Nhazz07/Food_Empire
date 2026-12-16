@@ -3228,7 +3228,7 @@ local function getFoodEmperor(): { Name: string, Reputation: number }
 					local crown = Instance.new("Part")
 					crown.Name = "FoodEmperorCrown"
 					crown.Shape = Enum.PartType.Cylinder
-					crown.Size = Vector3.new(0.85, 2.1, 2.1)
+					crown.Size = Vector3.new(0.35, 1.25, 1.25)
 					crown.Color = Color3.fromRGB(246, 196, 48)
 					crown.Material = Enum.Material.Metal
 					crown.CanCollide = false
@@ -3236,7 +3236,7 @@ local function getFoodEmperor(): { Name: string, Reputation: number }
 					crown.CanQuery = false
 					crown.Massless = true
 					crown.CastShadow = false
-					crown.CFrame = head.CFrame * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, 0, math.rad(90))
+					crown.CFrame = head.CFrame * CFrame.new(0, 0.65, 0) * CFrame.Angles(0, 0, math.rad(90))
 					crown.Parent = char
 
 					local weld = Instance.new("WeldConstraint")

@@ -3571,20 +3571,7 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 	local lastSyncedTopInset = -1
 
 	RunService.RenderStepped:Connect(function(dt: number)
-		local topInset = GuiService:GetGuiInset().Y
-		if topInset ~= lastSyncedTopInset then
-			lastSyncedTopInset = topInset
-			local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
-			local hudScale = if pg and typeof(pg:GetAttribute("FoodEmpireHUDScale")) == "number" then (pg:GetAttribute("FoodEmpireHUDScale") :: number) else 1
-			local baseY = topInset + math.floor(156 * hudScale)
-			if scopeTriggerBtn then
-				scopeTriggerBtn.Position = UDim2.new(1, -14, 0, baseY)
-			end
-			if ammoCard then
-				local _, curWid = getEquippedToolAndId()
-				ammoCard.Position = UDim2.new(1, -14, 0, baseY + (if curWid == "ShadowSniper" then 32 else 0))
-			end
-		end
+		-- updateAmmoHUD owns ammo and scope placement using the minimap bounds.
 
 		local char = Players.LocalPlayer.Character
 		if char then
