@@ -762,6 +762,8 @@ function NPCAnimationEngine.StepUnit(
 
 	local aimYaw, aimPitch = 0, 0
 	local suppressPlayerLook = (diningPose == "SeatedWaiting"
+		or diningPose == "SittingDown"
+		or diningPose == "StandingUp"
 		or diningPose == "Ordering"
 		or diningPose == "Delighted"
 		or diningPose == "Eating"
@@ -828,19 +830,149 @@ function NPCAnimationEngine.StepUnit(
 	end
 
 	-- ------------------------------------------------------------------------
-	-- BRANCH A: DINING CUSTOMERS (Seated States, Raid Cover & Velvet-Rope Queue)
+	-- BRANCH A: DINING CUSTOMERS (Sit-Down, Stand-Up, Seated States, Raid Cover & Queue)
 	-- ------------------------------------------------------------------------
-	if diningPose == "SeatedWaiting"
+	if diningPose == "SittingDown" then
+		-- 4-Phase Natural R15 Sit-Down Transition (1.15s):
+		-- 1) Pivot & glance back at chair  2) Weight shift forward & knee/hip bend
+		-- 3) Soft cushion bounce & backrest recline  4) Arms lift comfortably above tabletop
+		local sitStartAttr = model:GetAttribute("SitAnimStart")
+		local sitT = if typeof(sitStartAttr) == "number" then math.clamp(serverNow - sitStartAttr, 0, 1.15) else 0.55
+		local u = sitT / 1.15
+		local sScale = st.Scale
+
+		if u < 0.26 then
+			-- Phase 1 (0.00 - 0.30s): Step to chair front, pivot toward table & quick over-shoulder glance at chair
+			local k = easeInOutCubic(u / 0.26)
+			local stride = math.sin(k * math.pi) * 20
+			local glance = math.sin(k * math.pi)
+			targetPoseScratch.Root = CFrame.new(0, math.sin(k * math.pi) * 0.06 * sScale, 0)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(stride), 0, math.rad(-3))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(-stride), 0, math.rad(3))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-math.abs(stride) * 0.65), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-math.abs(stride) * 0.65), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-stride * 0.45), 0, math.rad(-6))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(stride * 0.45), 0, math.rad(6))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(16), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(16), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-2, -6, k)), math.rad(-10 * glance), 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(-14 * glance), math.rad(-26 * glance), 0)
+		elseif u < 0.59 then
+			-- Phase 2 (0.30 - 0.68s): Forward balance lean + smooth hip & knee bend down onto chair cushion
+			local k = easeInOutCubic((u - 0.26) / 0.33)
+			local steady = math.sin(k * math.pi)
+			local hipDeg = lerpNum(0, 84, k)
+			local kneeDeg = lerpNum(0, -84, k)
+			local shDeg = lerpNum(0, -14, steady)
+			local elbDeg = lerpNum(16, 30, k)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(hipDeg), 0, math.rad(-4 * k))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(hipDeg), 0, math.rad(4 * k))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(kneeDeg), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(kneeDeg), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6 * k), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6 * k), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(-8))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-6, -20, math.sin(k * math.pi * 0.85))), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(-8, -4, k)), math.rad(lerpNum(-6, 0, k)), 0)
+		elseif u < 0.80 then
+			-- Phase 3 (0.68 - 0.92s): Cushion settle bounce + torso straightens gently toward backrest
+			local k = easeInOutCubic((u - 0.59) / 0.21)
+			local bounce = math.sin(k * math.pi) * -0.07 * sScale
+			local shDeg = lerpNum(0, 22, k)
+			local elbDeg = lerpNum(30, 44, k)
+			targetPoseScratch.Root = CFrame.new(0, bounce, 0)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(84), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(84), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-84), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-84), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(-8))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-14, 3, k)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(-4, 2, k)), 0, 0)
+		else
+			-- Phase 4 (0.92 - 1.15s): Arms settle comfortably above tabletop rim & blend cleanly into SeatedWaiting!
+			local k = easeInOutCubic((u - 0.80) / 0.20)
+			local shDeg = lerpNum(22, 34, k)
+			local elbDeg = lerpNum(44, 52, k)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(84), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(84), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-84), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-84), 0, 0)
+			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(-8))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(shDeg), 0, math.rad(8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(elbDeg), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(3, -2, k)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(2, 1, k)), math.rad(math.sin(k * math.pi * 0.5) * 6), 0)
+		end
+
+	elseif diningPose == "StandingUp" then
+		-- 3-Phase Natural R15 Stand-Up Transition (0.65s): Lean forward -> Push off & straighten -> Step out!
+		local sitStartAttr = model:GetAttribute("SitAnimStart")
+		local upT = if typeof(sitStartAttr) == "number" then math.clamp(serverNow - sitStartAttr, 0, 0.65) else 0.30
+		local u = upT / 0.65
+
+		if u < 0.30 then
+			local k = easeInOutCubic(u / 0.30)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(lerpNum(84, 78, k)), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(lerpNum(84, 78, k)), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(lerpNum(-84, -92, k)), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(lerpNum(-84, -92, k)), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(lerpNum(34, -8, k)), 0, math.rad(-8))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(lerpNum(34, -8, k)), 0, math.rad(8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lerpNum(52, 28, k)), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(52, 28, k)), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-2, -22, k)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(0, -10, k)), 0, 0)
+		elseif u < 0.72 then
+			local k = easeInOutCubic((u - 0.30) / 0.42)
+			local hipDeg = lerpNum(78, 4, k)
+			local kneeDeg = lerpNum(-92, -6, k)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(hipDeg), 0, math.rad(-4 * (1 - k)))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(hipDeg), 0, math.rad(4 * (1 - k)))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(kneeDeg), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(kneeDeg), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(lerpNum(-8, 6, k)), 0, math.rad(-6))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(lerpNum(-8, 6, k)), 0, math.rad(6))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(lerpNum(28, 14, k)), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(lerpNum(28, 14, k)), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-22, -3, k)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(lerpNum(-10, 0, k)), 0, 0)
+		else
+			local k = easeInOutCubic((u - 0.72) / 0.28)
+			local stride = math.sin(k * math.pi) * 22
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(stride), 0, math.rad(-2))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(-stride), 0, math.rad(2))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-math.abs(stride) * 0.6), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-math.abs(stride) * 0.6), 0, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(-stride * 0.45), 0, math.rad(-5))
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(stride * 0.45), 0, math.rad(5))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(16), 0, 0)
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(16), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(lerpNum(-3, 0, k)), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(0, math.rad(lerpNum(0, 8, k)), 0)
+		end
+
+	elseif diningPose == "SeatedWaiting"
 		or diningPose == "Ordering"
 		or diningPose == "Delighted"
 		or diningPose == "Eating"
 		or diningPose == "Unhappy"
 	then
 		-- Firm seated base across ALL seated poses (including Unhappy!) — zero chair/floor clipping!
-		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(86), 0, math.rad(-4))
-		targetPoseScratch.RightHip = CFrame.Angles(math.rad(86), 0, math.rad(4))
-		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-86), 0, 0)
-		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-86), 0, 0)
+		targetPoseScratch.LeftHip = CFrame.Angles(math.rad(84), 0, math.rad(-4))
+		targetPoseScratch.RightHip = CFrame.Angles(math.rad(84), 0, math.rad(4))
+		targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-84), 0, 0)
+		targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-84), 0, 0)
 		targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6), 0, 0)
 		targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6), 0, 0)
 
@@ -888,26 +1020,26 @@ function NPCAnimationEngine.StepUnit(
 		else
 			local lookAround = math.sin(elapsed * 1.1 + st.PhaseSeed) * math.rad(22)
 			local signalWave = math.max(0, math.sin(elapsed * 0.55 + st.PhaseSeed) - 0.65) / 0.35
-			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(38), 0, math.rad(-8))
-			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(46), 0, 0)
-			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(38 + signalWave * 86), 0, math.rad(8 + signalWave * 14))
-			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(46 - signalWave * 18), 0, 0)
-			targetPoseScratch.Waist = CFrame.Angles(math.rad(-4), 0, 0)
-			targetPoseScratch.Neck = CFrame.Angles(math.rad(2), lookAround, 0)
+			targetPoseScratch.LeftShoulder = CFrame.Angles(math.rad(34), 0, math.rad(-8))
+			targetPoseScratch.LeftElbow = CFrame.Angles(math.rad(52), 0, 0)
+			targetPoseScratch.RightShoulder = CFrame.Angles(math.rad(34 + signalWave * 84), 0, math.rad(8 + signalWave * 14))
+			targetPoseScratch.RightElbow = CFrame.Angles(math.rad(52 - signalWave * 18), 0, 0)
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-2), 0, 0)
+			targetPoseScratch.Neck = CFrame.Angles(math.rad(1), lookAround, 0)
 		end
 
 	elseif diningPose == "RaidDuck" then
 		local shiver = math.sin(elapsed * 19.0 + st.PhaseSeed) * 1.6
 		local peek = math.max(0, math.sin(elapsed * 0.85 + st.PhaseSeed) - 0.62) / 0.38
 		if st.RootPart.Anchored then
-			-- Seated guest ducking tightly onto table surface with arms guarding head
-			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(86), 0, math.rad(-4))
-			targetPoseScratch.RightHip = CFrame.Angles(math.rad(86), 0, math.rad(4))
-			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-86), 0, 0)
-			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-86), 0, 0)
+			-- Seated guest ducking protectively over tabletop (clamped to -32 deg so head never clips through tabletop!)
+			targetPoseScratch.LeftHip = CFrame.Angles(math.rad(84), 0, math.rad(-4))
+			targetPoseScratch.RightHip = CFrame.Angles(math.rad(84), 0, math.rad(4))
+			targetPoseScratch.LeftKnee = CFrame.Angles(math.rad(-84), 0, 0)
+			targetPoseScratch.RightKnee = CFrame.Angles(math.rad(-84), 0, 0)
 			targetPoseScratch.LeftAnkle = CFrame.Angles(math.rad(6), 0, 0)
 			targetPoseScratch.RightAnkle = CFrame.Angles(math.rad(6), 0, 0)
-			targetPoseScratch.Waist = CFrame.Angles(math.rad(-48 + peek * 12), 0, math.rad(shiver))
+			targetPoseScratch.Waist = CFrame.Angles(math.rad(-32 + peek * 10), 0, math.rad(shiver))
 		else
 			-- Standing / queue guest dropping into tight crouch cover on floor
 			targetPoseScratch.Root = CFrame.new(0, -1.14 * st.Scale, 0) * CFrame.Angles(math.rad(-8), 0, 0)

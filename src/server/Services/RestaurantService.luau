@@ -309,6 +309,7 @@ type WalkingCustomer = {
 	Phase: "Approaching" | "Ordering" | "SeatedWaiting" | "Eating" | "Leaving",
 	TableIndex: number,
 	IsSeated: boolean,
+	SitAnimToken: number?,
 	TableMeal: Model?,
 	EatingFork: Part?,
 	SpawnedAt: number,
@@ -800,6 +801,11 @@ local function computeOpenChairFlank(seatPos: Vector3, waiterDropPos: Vector3): 
 	return Vector3.new(waiterDropPos.X, seatPos.Y + 0.8, seatPos.Z)
 end
 
+local function smoothStep01(u: number): number
+	local c = math.clamp(u, 0, 1)
+	return c * c * (3 - 2 * c)
+end
+
 local function setCustomerSeated(
 	wc: WalkingCustomer,
 	seated: boolean,
@@ -810,26 +816,120 @@ local function setCustomerSeated(
 	if not wc.Model.Parent or not wc.Root.Parent then
 		return
 	end
+	local token = (wc.SitAnimToken or 0) + 1
+	wc.SitAnimToken = token
 	wc.IsSeated = seated
+
 	if seated then
 		wc.Humanoid.WalkSpeed = 0
 		wc.Humanoid.HipHeight = 1.45
 		wc.Root.Anchored = true
+
 		if seatWorldPos and lookAtWorldPos then
 			local flatLook = Vector3.new(lookAtWorldPos.X, seatWorldPos.Y, lookAtWorldPos.Z)
-			wc.Root.CFrame = CFrame.lookAt(seatWorldPos, flatLook)
+			local finalCF = CFrame.lookAt(seatWorldPos, flatLook)
+			local curCF = wc.Root.CFrame
+			local startOffset = curCF.Position - seatWorldPos
+			if startOffset.Magnitude > 4.8 then
+				startOffset = startOffset.Unit * 4.8
+			end
+			-- Start standing cleanly at the approach point, then animate smoothly through the 4-phase Sit-Down!
+			local startCF = CFrame.new(seatWorldPos + Vector3.new(startOffset.X, 0.36, startOffset.Z)) * curCF.Rotation
+			-- Local -Z on finalCF is forward toward the table; +Z is back toward chair backrest!
+			local frontStandCF = finalCF * CFrame.new(0, 0.34, -0.35)
+			local cushionBackCF = finalCF * CFrame.new(0, -0.05, 0.18)
+
+			wc.Model:SetAttribute("SitAnimStart", workspace:GetServerTimeNow())
+			wc.Model:SetAttribute("DiningPose", "SittingDown")
+			wc.Root.CFrame = startCF
+
+			task.spawn(function()
+				local SIT_DUR = 1.15
+				local elapsed = 0
+				while elapsed < SIT_DUR do
+					local dt = task.wait()
+					if not wc.Model.Parent or not wc.Root.Parent or wc.SitAnimToken ~= token or not wc.IsSeated then
+						return
+					end
+					elapsed += dt
+					local u = math.clamp(elapsed / SIT_DUR, 0, 1)
+					if u < 0.26 then
+						-- Phase 1 (0.00 - 0.30s): Step cleanly in front of chair & pivot to face table
+						local k = smoothStep01(u / 0.26)
+						local stepCF = startCF:Lerp(frontStandCF, k)
+						wc.Root.CFrame = stepCF * CFrame.new(0, math.sin(k * math.pi) * 0.06, 0)
+					elseif u < 0.59 then
+						-- Phase 2 (0.30 - 0.68s): Lower hips back onto chair cushion
+						local k = smoothStep01((u - 0.26) / 0.33)
+						wc.Root.CFrame = frontStandCF:Lerp(cushionBackCF, k)
+					elseif u < 0.80 then
+						-- Phase 3 (0.68 - 0.92s): Soft cushion bounce & subtle scoot-in toward table
+						local k = smoothStep01((u - 0.59) / 0.21)
+						local bounce = math.sin(k * math.pi) * -0.06
+						wc.Root.CFrame = cushionBackCF:Lerp(finalCF, k) * CFrame.new(0, bounce, 0)
+					else
+						-- Phase 4 (0.92 - 1.15s): Hold final seated CFrame while arms lift above table rim
+						wc.Root.CFrame = finalCF
+					end
+				end
+
+				if wc.Model.Parent and wc.Root.Parent and wc.SitAnimToken == token and wc.IsSeated then
+					wc.Root.CFrame = finalCF
+					if wc.Model:GetAttribute("DiningPose") == "SittingDown" then
+						wc.Model:SetAttribute("DiningPose", "SeatedWaiting")
+					end
+				end
+			end)
+		else
+			wc.Model:SetAttribute("DiningPose", "SeatedWaiting")
 		end
-		wc.Model:SetAttribute("DiningPose", "SeatedWaiting")
 	else
-		wc.Model:SetAttribute("DiningPose", "Standing")
 		if wc.EatingFork and wc.EatingFork.Parent then
 			wc.EatingFork:Destroy()
 			wc.EatingFork = nil
 		end
-		-- Lift cleanly onto the open aisle flank (or above floor slab) BEFORE un-anchoring so guests never clip chairs or ceilings!
-		if standUpFlankPos then
+		-- Natural 3-phase Stand-Up animation when exiting cleanly to an open chair flank!
+		if standUpFlankPos and wc.Root.Anchored then
+			local startCF = wc.Root.CFrame
+			local leanCF = startCF * CFrame.new(0, -0.04, -0.14)
+			local riseCF = startCF * CFrame.new(0, 0.42, -0.36)
+			local dir = Vector3.new(standUpFlankPos.X - startCF.Position.X, 0, standUpFlankPos.Z - startCF.Position.Z)
+			local safeY = math.max(startCF.Position.Y + 0.55, standUpFlankPos.Y + 0.45)
+			local exitPos = Vector3.new(standUpFlankPos.X, safeY, standUpFlankPos.Z)
+			local exitCF = if dir.Magnitude > 0.2
+				then CFrame.lookAt(exitPos, exitPos + dir.Unit)
+				else CFrame.new(exitPos) * startCF.Rotation
+
+			wc.Model:SetAttribute("SitAnimStart", workspace:GetServerTimeNow())
+			wc.Model:SetAttribute("DiningPose", "StandingUp")
+
+			local UP_DUR = 0.65
+			local elapsed = 0
+			while elapsed < UP_DUR do
+				local dt = task.wait()
+				if not wc.Model.Parent or not wc.Root.Parent or wc.SitAnimToken ~= token then
+					return
+				end
+				elapsed += dt
+				local u = math.clamp(elapsed / UP_DUR, 0, 1)
+				if u < 0.30 then
+					local k = smoothStep01(u / 0.30)
+					wc.Root.CFrame = startCF:Lerp(leanCF, k)
+				elseif u < 0.72 then
+					local k = smoothStep01((u - 0.30) / 0.42)
+					wc.Root.CFrame = leanCF:Lerp(riseCF, k)
+				else
+					local k = smoothStep01((u - 0.72) / 0.28)
+					wc.Root.CFrame = riseCF:Lerp(exitCF, k)
+				end
+			end
+			if not wc.Model.Parent or not wc.Root.Parent or wc.SitAnimToken ~= token then
+				return
+			end
+			wc.Root.CFrame = exitCF
+		elseif standUpFlankPos then
 			local dir = Vector3.new(standUpFlankPos.X - wc.Root.Position.X, 0, standUpFlankPos.Z - wc.Root.Position.Z)
-			local safeY = math.max(wc.Root.Position.Y + 1.25, standUpFlankPos.Y + 0.45)
+			local safeY = math.max(wc.Root.Position.Y + 0.55, standUpFlankPos.Y + 0.45)
 			local exitPos = Vector3.new(standUpFlankPos.X, safeY, standUpFlankPos.Z)
 			if dir.Magnitude > 0.2 then
 				wc.Root.CFrame = CFrame.lookAt(exitPos, exitPos + dir.Unit)
@@ -837,8 +937,10 @@ local function setCustomerSeated(
 				wc.Root.CFrame = CFrame.new(exitPos)
 			end
 		else
-			wc.Root.CFrame = wc.Root.CFrame + Vector3.new(0, 1.25, 0)
+			wc.Root.CFrame = wc.Root.CFrame + Vector3.new(0, 0.65, 0)
 		end
+
+		wc.Model:SetAttribute("DiningPose", "Standing")
 		wc.Humanoid.HipHeight = 2.42
 		wc.Humanoid.WalkSpeed = 19
 		wc.Root.Anchored = false

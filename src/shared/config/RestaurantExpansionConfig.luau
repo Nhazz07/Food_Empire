@@ -433,7 +433,7 @@ local function addPatioWoodTablePair(minLevel: number, tx: number, tz: number, i
 		MinLevel = minLevel,
 		TableOffset = Vector3.new(tx, 3.28, tz),
 		PlateOffset = Vector3.new(tx, 3.30, tz + 1.3),
-		SeatOffset = Vector3.new(tx, 2.55, tz + 3.1),
+		SeatOffset = Vector3.new(tx, 3.28, tz + 3.1),
 		WaiterOffset = Vector3.new(wX, 2.90, tz + 0.8),
 		IsVIP = isVIP,
 	})
@@ -444,7 +444,7 @@ local function addPatioWoodTablePair(minLevel: number, tx: number, tz: number, i
 		MinLevel = minLevel,
 		TableOffset = Vector3.new(tx, 3.28, tz),
 		PlateOffset = Vector3.new(tx, 3.30, tz - 1.3),
-		SeatOffset = Vector3.new(tx, 2.55, tz - 3.1),
+		SeatOffset = Vector3.new(tx, 3.28, tz - 3.1),
 		WaiterOffset = Vector3.new(wX, 2.90, tz - 0.8),
 		IsVIP = isVIP,
 	})
@@ -487,35 +487,35 @@ RestaurantExpansionConfig.FRONT_PAVILION_SPOTS = frontPavilionSpots
 --   Lv.4: Back Pergola Patio (+4) + 2nd Floor Lounges (+6)
 --   Lv.5: Indoor VIP Private Booth (+2, or earlier via VIP Booths upgrade) + East Banquet (+6) + Wood Verandas (+12)
 local starterSpots: { ExpansionDiningSpot } = {
-	-- LEVEL 1: Starter Indoor Dining Hall (4 starter seats)
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 7.35), SeatOffset = Vector3.new(18.0, 2.95, 9.25), WaiterOffset = Vector3.new(13.2, 3.6, 6.8), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 4.65), SeatOffset = Vector3.new(18.0, 2.95, 2.75), WaiterOffset = Vector3.new(13.2, 3.6, 5.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -8.65), SeatOffset = Vector3.new(18.0, 2.95, -6.75), WaiterOffset = Vector3.new(13.2, 3.6, -9.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -11.35), SeatOffset = Vector3.new(18.0, 2.95, -13.25), WaiterOffset = Vector3.new(13.2, 3.6, -10.8), IsVIP = false },
+	-- LEVEL 1: Starter Indoor Dining Hall (4 starter seats — Seat top = 2.50 -> Root.Y = 3.50!)
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 7.35), SeatOffset = Vector3.new(18.0, 3.50, 9.25), WaiterOffset = Vector3.new(13.2, 3.6, 6.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, 6.0), PlateOffset = Vector3.new(18.0, 4.10, 4.65), SeatOffset = Vector3.new(18.0, 3.50, 2.75), WaiterOffset = Vector3.new(13.2, 3.6, 5.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -8.65), SeatOffset = Vector3.new(18.0, 3.50, -6.75), WaiterOffset = Vector3.new(13.2, 3.6, -9.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 1, TableOffset = Vector3.new(18.0, 4.08, -10.0), PlateOffset = Vector3.new(18.0, 4.10, -11.35), SeatOffset = Vector3.new(18.0, 3.50, -13.25), WaiterOffset = Vector3.new(13.2, 3.6, -10.8), IsVIP = false },
 
-	-- LEVEL 2: Additional Indoor Tables & Front Bistro Terrace (+6 seats)
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -20.65), SeatOffset = Vector3.new(18.0, 2.95, -18.75), WaiterOffset = Vector3.new(13.2, 3.6, -21.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -23.35), SeatOffset = Vector3.new(18.0, 2.95, -25.25), WaiterOffset = Vector3.new(13.2, 3.6, -22.8), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 7.35), SeatOffset = Vector3.new(-22.0, 2.95, 9.25), WaiterOffset = Vector3.new(-17.0, 3.6, 6.8), IsVIP = false },
-	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 4.65), SeatOffset = Vector3.new(-22.0, 2.95, 2.75), WaiterOffset = Vector3.new(-17.0, 3.6, 5.2), IsVIP = false },
-	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-37.5, 3.92, 28.0), PlateOffset = Vector3.new(-36.2, 3.92, 28.0), SeatOffset = Vector3.new(-34.2, 2.85, 28.0), WaiterOffset = Vector3.new(-30.5, 3.6, 26.5), IsVIP = false },
-	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(37.5, 3.92, 28.0), PlateOffset = Vector3.new(36.2, 3.92, 28.0), SeatOffset = Vector3.new(34.2, 2.85, 28.0), WaiterOffset = Vector3.new(30.5, 3.6, 26.5), IsVIP = false },
+	-- LEVEL 2: Additional Indoor Tables & Front Bistro Terrace (+6 seats — Patio ChairSeat top = 2.60 -> Root.Y = 3.60!)
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -20.65), SeatOffset = Vector3.new(18.0, 3.50, -18.75), WaiterOffset = Vector3.new(13.2, 3.6, -21.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(18.0, 4.08, -22.0), PlateOffset = Vector3.new(18.0, 4.10, -23.35), SeatOffset = Vector3.new(18.0, 3.50, -25.25), WaiterOffset = Vector3.new(13.2, 3.6, -22.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 7.35), SeatOffset = Vector3.new(-22.0, 3.50, 9.25), WaiterOffset = Vector3.new(-17.0, 3.6, 6.8), IsVIP = false },
+	{ Space = "HQ", Zone = "Indoor", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-22.0, 4.08, 6.0), PlateOffset = Vector3.new(-22.0, 4.10, 4.65), SeatOffset = Vector3.new(-22.0, 3.50, 2.75), WaiterOffset = Vector3.new(-17.0, 3.6, 5.2), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(-37.5, 3.92, 28.0), PlateOffset = Vector3.new(-36.2, 3.92, 28.0), SeatOffset = Vector3.new(-34.1, 3.60, 28.0), WaiterOffset = Vector3.new(-30.5, 3.6, 26.5), IsVIP = false },
+	{ Space = "HQ", Zone = "Patio", Floor = 1, MinLevel = 2, TableOffset = Vector3.new(37.5, 3.92, 28.0), PlateOffset = Vector3.new(36.2, 3.92, 28.0), SeatOffset = Vector3.new(34.1, 3.60, 28.0), WaiterOffset = Vector3.new(30.5, 3.6, 26.5), IsVIP = false },
 
-	-- LEVEL 3: Front Pergola Patio Row (+4 seats)
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-69.0, 3.72, 43.0), PlateOffset = Vector3.new(-69.0, 3.72, 44.35), SeatOffset = Vector3.new(-69.0, 2.68, 46.5), WaiterOffset = Vector3.new(-63.5, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-47.0, 3.72, 43.0), PlateOffset = Vector3.new(-47.0, 3.72, 44.35), SeatOffset = Vector3.new(-47.0, 2.68, 46.5), WaiterOffset = Vector3.new(-41.8, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(47.0, 3.72, 43.0), PlateOffset = Vector3.new(47.0, 3.72, 44.35), SeatOffset = Vector3.new(47.0, 2.68, 46.5), WaiterOffset = Vector3.new(41.8, 3.6, 44.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(69.0, 3.72, 43.0), PlateOffset = Vector3.new(69.0, 3.72, 44.35), SeatOffset = Vector3.new(69.0, 2.68, 46.5), WaiterOffset = Vector3.new(63.5, 3.6, 44.5), IsVIP = false },
+	-- LEVEL 3: Front Pergola Patio Row (+4 seats — Chair top = 2.25 -> Root.Y = 3.25!)
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-69.0, 3.72, 43.0), PlateOffset = Vector3.new(-69.0, 3.72, 44.35), SeatOffset = Vector3.new(-69.0, 3.25, 46.5), WaiterOffset = Vector3.new(-63.5, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(-47.0, 3.72, 43.0), PlateOffset = Vector3.new(-47.0, 3.72, 44.35), SeatOffset = Vector3.new(-47.0, 3.25, 46.5), WaiterOffset = Vector3.new(-41.8, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(47.0, 3.72, 43.0), PlateOffset = Vector3.new(47.0, 3.72, 44.35), SeatOffset = Vector3.new(47.0, 3.25, 46.5), WaiterOffset = Vector3.new(41.8, 3.6, 44.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 3, TableOffset = Vector3.new(69.0, 3.72, 43.0), PlateOffset = Vector3.new(69.0, 3.72, 44.35), SeatOffset = Vector3.new(69.0, 3.25, 46.5), WaiterOffset = Vector3.new(63.5, 3.6, 44.5), IsVIP = false },
 
-	-- LEVEL 4: Back Pergola Patio Row (+4 seats)
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-69.0, 3.72, 62.0), PlateOffset = Vector3.new(-69.0, 3.72, 63.35), SeatOffset = Vector3.new(-69.0, 2.68, 65.5), WaiterOffset = Vector3.new(-63.5, 3.6, 63.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-47.0, 3.72, 62.0), PlateOffset = Vector3.new(-47.0, 3.72, 63.35), SeatOffset = Vector3.new(-47.0, 2.68, 65.5), WaiterOffset = Vector3.new(-41.8, 3.6, 63.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(47.0, 3.72, 62.0), PlateOffset = Vector3.new(47.0, 3.72, 63.35), SeatOffset = Vector3.new(47.0, 2.68, 65.5), WaiterOffset = Vector3.new(41.8, 3.6, 63.5), IsVIP = false },
-	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(69.0, 3.72, 62.0), PlateOffset = Vector3.new(69.0, 3.72, 63.35), SeatOffset = Vector3.new(69.0, 2.68, 65.5), WaiterOffset = Vector3.new(63.5, 3.6, 63.5), IsVIP = false },
+	-- LEVEL 4: Back Pergola Patio Row (+4 seats — Chair top = 2.25 -> Root.Y = 3.25!)
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-69.0, 3.72, 62.0), PlateOffset = Vector3.new(-69.0, 3.72, 63.35), SeatOffset = Vector3.new(-69.0, 3.25, 65.5), WaiterOffset = Vector3.new(-63.5, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(-47.0, 3.72, 62.0), PlateOffset = Vector3.new(-47.0, 3.72, 63.35), SeatOffset = Vector3.new(-47.0, 3.25, 65.5), WaiterOffset = Vector3.new(-41.8, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(47.0, 3.72, 62.0), PlateOffset = Vector3.new(47.0, 3.72, 63.35), SeatOffset = Vector3.new(47.0, 3.25, 65.5), WaiterOffset = Vector3.new(41.8, 3.6, 63.5), IsVIP = false },
+	{ Space = "Base", Zone = "Patio", Floor = 1, MinLevel = 4, TableOffset = Vector3.new(69.0, 3.72, 62.0), PlateOffset = Vector3.new(69.0, 3.72, 63.35), SeatOffset = Vector3.new(69.0, 3.25, 65.5), WaiterOffset = Vector3.new(63.5, 3.6, 63.5), IsVIP = false },
 
 	-- LEVEL 5 (or VIP Booths upgrade): Indoor VIP Private Booth (+2 VIP seats, cleanly forward of the unified Bakery & Kitchen wall!)
-	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -6.35), SeatOffset = Vector3.new(-25.5, 2.95, -7.95), WaiterOffset = Vector3.new(-19.5, 3.6, -5.7), IsVIP = true },
-	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -3.65), SeatOffset = Vector3.new(-25.5, 2.95, -2.05), WaiterOffset = Vector3.new(-19.5, 3.6, -4.3), IsVIP = true },
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -6.35), SeatOffset = Vector3.new(-25.5, 3.50, -7.95), WaiterOffset = Vector3.new(-19.5, 3.6, -5.7), IsVIP = true },
+	{ Space = "HQ", Zone = "VIP", Floor = 1, MinLevel = 5, TableOffset = Vector3.new(-25.5, 4.00, -5.0), PlateOffset = Vector3.new(-25.5, 4.02, -3.65), SeatOffset = Vector3.new(-25.5, 3.50, -2.05), WaiterOffset = Vector3.new(-19.5, 3.6, -4.3), IsVIP = true },
 }
 
 local allDiningSpots: { ExpansionDiningSpot } = {}

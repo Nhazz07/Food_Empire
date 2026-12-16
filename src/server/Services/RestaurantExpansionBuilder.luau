@@ -244,6 +244,10 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- 1. Restore BistroArchitecture to clean baseline first
 	captureAndRestoreArchBaseline(hq, hqCF)
 
+	-- Option A: Warm Travertine Limestone Palace Porch (replaces raw outdoor wood planks on PatioDeck!)
+	primary.Color = Color3.fromRGB(216, 204, 182)
+	primary.Material = Enum.Material.Limestone
+
 	local oldExp = hq:FindFirstChild("HQPhysicalExpansion")
 	if oldExp then oldExp:Destroy() end
 	local oldLegacy = hq:FindFirstChild("HQUpgradeVisuals")
@@ -296,20 +300,22 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 			upgradePad.CFrame = hqCF * CFrame.new(-21.0, 0.72, 27.2) * rotCF
 		end
 	end
-	-- Symmetrically frame the two front patio bistro tables at X = ±35.5 (clean breathing room from ServeCounter, UpgradePad & Deck edges!)
-	local patioSet = hq:FindFirstChild("BistroPatioSet")
-	if patioSet then
-		for _, desc in ipairs(patioSet:GetDescendants()) do
-			if desc:IsA("BasePart") then
-				local n = desc.Name
-				local origP = desc:GetAttribute("OrigRelPos")
-				local origR = desc:GetAttribute("OrigRelRot")
-				if typeof(origP) == "Vector3" and typeof(origR) == "Vector3" then
-					if string.find(n, "Umb", 1, true) then
-						hideArchPart(desc)
-					else
-						local dx = if origP.X < 0 then -5.0 else 4.5
-						desc.CFrame = hqCF * CFrame.new(origP.X + dx, origP.Y, origP.Z) * CFrame.fromOrientation(origR.X, origR.Y, origR.Z)
+	-- Symmetrically frame BOTH front patio bistro tables at X = ±37.5 (clean breathing room from ServeCounter, UpgradePad & Deck edges!)
+	-- NOTE: BistroPatioSet models live inside BistroArchitecture (2 separate models: Left & Right), so scan descendants!
+	for _, child in ipairs(hq:GetDescendants()) do
+		if child.Name == "BistroPatioSet" then
+			for _, desc in ipairs(child:GetDescendants()) do
+				if desc:IsA("BasePart") then
+					local n = desc.Name
+					local origP = desc:GetAttribute("OrigRelPos")
+					local origR = desc:GetAttribute("OrigRelRot")
+					if typeof(origP) == "Vector3" and typeof(origR) == "Vector3" then
+						if string.find(n, "Umb", 1, true) then
+							hideArchPart(desc)
+						else
+							local dx = if origP.X < 0 then -5.0 else 4.5
+							desc.CFrame = hqCF * CFrame.new(origP.X + dx, origP.Y, origP.Z) * CFrame.fromOrientation(origR.X, origR.Y, origR.Z)
+						end
 					end
 				end
 			end
@@ -433,6 +439,10 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 					or n == "KitchenChimney" or n == "ChimneyCap" or n == "KitchenTileFloor"
 					or isRoofPart(n) then
 					hideArchPart(desc)
+				elseif n == "DiningFloor" then
+					-- Option A: Unify Main Hall indoor floor planks with East Wing, West Wing & Spiral Rotunda!
+					desc.Color = palette.FloorWood
+					desc.Material = Enum.Material.WoodPlanks
 				elseif n == "FrontBrickL" then
 					desc.Size = Vector3.new(24.5, 4.8, 1.8)
 					desc.CFrame = hqCF * CFrame.new(-25.8, 2.9, 18.0)
@@ -1242,9 +1252,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		local cz = (zBack + zFront) * 0.5
 		local outerSign = if outerX > innerX then 1 else -1
 
-		mPart(prefix .. "_Foundation", Vector3.new(w + 2.4, 1.2, d + 2.4), CFrame.new(cx - outerSign * 0.6, 0.0, cz), stoneWainscot, Enum.Material.Concrete, true)
+		mPart(prefix .. "_Foundation", Vector3.new(w + 2.4, 1.16, d + 2.4), CFrame.new(cx - outerSign * 0.6, -0.02, cz), Color3.fromRGB(132, 122, 108), Enum.Material.Limestone, true)
 		mPart(prefix .. "_Floor", Vector3.new(w + 2.2, 0.44, d + 1.2), CFrame.new(cx - outerSign * 0.7, 0.59, cz), floorColor, floorMat, true)
-		mPart(prefix .. "_Ceiling", Vector3.new(w + 1.4, 1.2, d + 1.2), CFrame.new(cx, 21.2, cz), palette.WallTrim, Enum.Material.Wood, true)
+		mPart(prefix .. "_Ceiling", Vector3.new(w + 1.4, 1.2, d + 1.2), CFrame.new(cx, 21.2, cz), Color3.fromRGB(108, 70, 42), Enum.Material.WoodPlanks, true)
 		mPart(prefix .. "_Roof", Vector3.new(w + 2.4, 1.6, d + 2.4), CFrame.new(cx, 22.6, cz), palette.RoofColor, Enum.Material.Slate, true)
 		mPart(prefix .. "_RoofTrim", Vector3.new(w + 2.8, 0.80, d + 2.8), CFrame.new(cx, 23.7, cz), palette.BrassAccent, Enum.Material.Metal, false)
 
@@ -1269,9 +1279,49 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	end
 
 	-- =========================================================================
-	-- ALL LEVELS (LV.1-15): CLASSICAL GRAND PALACE FRONT ENTRANCE, CORINTHIAN COLUMNS,
-	-- RAZOR-ALIGNED ROYAL RED CARPET & MANICURED BOXWOOD HEDGES
+	-- ALL LEVELS (LV.1-15): CLASSICAL GRAND PALACE FRONT ENTRANCE, TRAVERTINE TERRACE PLINTH,
+	-- CORINTHIAN COLUMNS, RAZOR-ALIGNED ROYAL RED CARPET & MANICURED BOXWOOD HEDGES
 	-- =========================================================================
+	-- Option A: Grounded Dark Cobblestone Plinth Skirt, Ivory Marble Coping Rim & Broad Limestone Step around PatioDeck!
+	local terracePlinthStone = Color3.fromRGB(132, 122, 108)
+	local terraceStepStone = Color3.fromRGB(206, 196, 178)
+	if tier <= 4 then
+		mPart("PalaceTerrace_PlinthSkirtF", Vector3.new(91.4, 0.90, 0.55), CFrame.new(0, -0.17, 35.15), terracePlinthStone, Enum.Material.Cobblestone, true)
+		mPart("PalaceTerrace_PlinthCopingF", Vector3.new(91.8, 0.34, 0.72), CFrame.new(0, 0.45, 35.15), marbleWhite, Enum.Material.Marble, true)
+		mPart("PalaceTerrace_StepF", Vector3.new(93.0, 0.44, 1.40), CFrame.new(0, -0.40, 35.95), terraceStepStone, Enum.Material.Limestone, true)
+	else
+		-- Split cleanly around Lv.5+ Grand Marble Entry Steps (X = -8.0..+8.0) so zero Z-fighting occurs at the red carpet!
+		for _, tSide in ipairs({ -1, 1 }) do
+			local tTag = if tSide < 0 then "L" else "R"
+			mPart("PalaceTerrace_PlinthSkirtF" .. tTag, Vector3.new(37.6, 0.90, 0.55), CFrame.new(tSide * 26.9, -0.17, 35.15), terracePlinthStone, Enum.Material.Cobblestone, true)
+			mPart("PalaceTerrace_PlinthCopingF" .. tTag, Vector3.new(37.8, 0.34, 0.72), CFrame.new(tSide * 27.0, 0.45, 35.15), marbleWhite, Enum.Material.Marble, true)
+			mPart("PalaceTerrace_StepF" .. tTag, Vector3.new(38.4, 0.44, 1.40), CFrame.new(tSide * 27.3, -0.40, 35.95), terraceStepStone, Enum.Material.Limestone, true)
+		end
+	end
+	-- Side Porch Plinth & Coping strictly along exposed front terrace flanks (Z = +18.0..+35.1 -> never enters East/West wings!)
+	for _, tSide in ipairs({ -1, 1 }) do
+		local tTag = if tSide < 0 then "L" else "R"
+		mPart("PalaceTerrace_PlinthSkirt" .. tTag, Vector3.new(0.55, 0.90, 17.2), CFrame.new(tSide * 45.15, -0.17, 26.55), terracePlinthStone, Enum.Material.Cobblestone, true)
+		mPart("PalaceTerrace_PlinthCoping" .. tTag, Vector3.new(0.72, 0.34, 17.4), CFrame.new(tSide * 45.15, 0.45, 26.55), marbleWhite, Enum.Material.Marble, true)
+	end
+
+	-- Grounded 4-Leg Supports, Stretcher Rails & Plush Seat Cushions for all 4 Front Bistro Patio Chairs (fixes floating legless L-chairs!)
+	local patioChairWood = Color3.fromRGB(76, 46, 28)
+	for cIdx, chairX in ipairs({ -40.80, -34.20, 34.20, 40.80 }) do
+		local cTag = "PatioChair_" .. tostring(cIdx)
+		mPart(cTag .. "_Cushion", Vector3.new(1.80, 0.14, 1.80), CFrame.new(chairX, 2.64, 28.00), velvetRed, Enum.Material.Fabric, false)
+		for lIdx, lOff in ipairs({
+			Vector3.new(-0.82, 1.42, -0.82),
+			Vector3.new(0.82, 1.42, -0.82),
+			Vector3.new(-0.82, 1.42, 0.82),
+			Vector3.new(0.82, 1.42, 0.82),
+		}) do
+			mPart(cTag .. "_Leg" .. tostring(lIdx), Vector3.new(0.22, 1.62, 0.22), CFrame.new(chairX + lOff.X, lOff.Y, 28.00 + lOff.Z), patioChairWood, Enum.Material.Wood, false)
+		end
+		mPart(cTag .. "_RailN", Vector3.new(1.66, 0.14, 0.14), CFrame.new(chairX, 1.05, 27.18), patioChairWood, Enum.Material.Wood, false)
+		mPart(cTag .. "_RailS", Vector3.new(1.66, 0.14, 0.14), CFrame.new(chairX, 1.05, 28.82), patioChairWood, Enum.Material.Wood, false)
+	end
+
 	-- Flush marble entrance threshold & continuous royal burgundy carpet aligned dead-center on X=0.0 from Doorway to Patio Edge (Z=16.2..34.8)!
 	mPart("GrandDoor_Threshold", Vector3.new(26.4, 0.22, 6.0), CFrame.new(0, 0.66, 19.2), marbleWhite, Enum.Material.Marble, false)
 	mPart("Classic_CarpetUnderlay", Vector3.new(12.6, 0.16, 18.6), CFrame.new(0, 0.68, 25.5), marbleWhite, Enum.Material.Marble, false)
@@ -1586,9 +1636,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("CoopBackWall_LeftUp", Vector3.new(57.2, 15.0, 1.5), CFrame.new(-7.9, 13.8, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("CoopBackWall_RightLow", Vector3.new(1.8, 6.0, 1.7), CFrame.new(36.7, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
 		mPart("CoopBackWall_RightUp", Vector3.new(1.8, 15.0, 1.5), CFrame.new(36.7, 13.8, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-		mPart("CoopBackDoor_Header", Vector3.new(13.2, 6.0, 1.9), CFrame.new(28.3, 18.3, -30.5), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("CoopBackDoor_PillarL", Vector3.new(1.8, 16.0, 2.2), CFrame.new(21.6, 8.6, -30.5), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("CoopBackDoor_PillarR", Vector3.new(1.8, 16.0, 2.2), CFrame.new(35.0, 8.6, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("CoopBackDoor_Header", Vector3.new(13.2, 6.0, 1.9), CFrame.new(28.3, 18.3, -30.5), marbleWhite, Enum.Material.Marble, true)
+		mPart("CoopBackDoor_PillarL", Vector3.new(1.8, 16.0, 2.2), CFrame.new(21.6, 8.6, -30.5), marbleWhite, Enum.Material.Marble, true)
+		mPart("CoopBackDoor_PillarR", Vector3.new(1.8, 16.0, 2.2), CFrame.new(35.0, 8.6, -30.5), marbleWhite, Enum.Material.Marble, true)
 		mPart("CoopBackDoor_BrassTrim", Vector3.new(13.6, 0.45, 2.4), CFrame.new(28.5, 15.3, -30.5), palette.BrassAccent, Enum.Material.Metal, false)
 		mPart("CoopBackDoor_Threshold", Vector3.new(14.2, 0.22, 6.4), CFrame.new(28.5, 0.74, -31.8), marbleWhite, Enum.Material.Marble, false)
 
@@ -1599,9 +1649,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("CoopWestWall_FrontUpL", Vector3.new(1.5, 15.0, 4.4), CFrame.new(-37.5, 13.8, 1.6), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("CoopWestWall_FrontUpR", Vector3.new(1.5, 15.0, 5.2), CFrame.new(-37.5, 13.8, 15.2), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("CoopWestWall_FrontGlass", Vector3.new(0.4, 14.5, 8.8), CFrame.new(-37.5, 13.75, 8.2), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("CoopWestDoor_Header", Vector3.new(1.9, 6.0, 12.6), CFrame.new(-37.5, 18.3, -6.6), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("CoopWestDoor_PillarN", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -13.0), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("CoopWestDoor_PillarS", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -0.2), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("CoopWestDoor_Header", Vector3.new(1.9, 6.0, 12.6), CFrame.new(-37.5, 18.3, -6.6), marbleWhite, Enum.Material.Marble, true)
+		mPart("CoopWestDoor_PillarN", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -13.0), marbleWhite, Enum.Material.Marble, true)
+		mPart("CoopWestDoor_PillarS", Vector3.new(2.2, 16.0, 1.6), CFrame.new(-37.5, 8.6, -0.2), marbleWhite, Enum.Material.Marble, true)
 		mPart("CoopWestDoor_BrassTrim", Vector3.new(2.4, 0.45, 12.8), CFrame.new(-37.5, 15.3, -6.6), palette.BrassAccent, Enum.Material.Metal, false)
 		mPart("CoopWestDoor_Threshold", Vector3.new(6.8, 0.22, 12.8), CFrame.new(-39.2, 0.74, -6.6), marbleWhite, Enum.Material.Marble, false)
 
@@ -1624,9 +1674,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	-- =========================================================================
 	if tier >= 2 then
 		-- Tall Open East Archway from Main Hall (X = +37.5, Z = -18..+6, 19 studs tall!)
-		mPart("EastArch_Header", Vector3.new(2.2, 2.6, 25.0), CFrame.new(37.5, 19.6, -6.0), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("EastArch_PillarN", Vector3.new(2.2, 20.2, 1.8), CFrame.new(37.5, 10.6, -18.0), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("EastArch_PillarS", Vector3.new(2.2, 20.2, 1.8), CFrame.new(37.5, 10.6, 6.0), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("EastArch_Header", Vector3.new(2.2, 2.6, 25.0), CFrame.new(37.5, 19.6, -6.0), marbleWhite, Enum.Material.Marble, true)
+		mPart("EastArch_PillarN", Vector3.new(2.2, 20.2, 1.8), CFrame.new(37.5, 10.6, -18.0), marbleWhite, Enum.Material.Marble, true)
+		mPart("EastArch_PillarS", Vector3.new(2.2, 20.2, 1.8), CFrame.new(37.5, 10.6, 6.0), marbleWhite, Enum.Material.Marble, true)
 		mPart("EastArch_BrickS", Vector3.new(1.8, 6.0, 12.0), CFrame.new(37.5, 3.5, 12.0), stoneWainscot, Enum.Material.Brick, true)
 		mPart("EastArch_BrickN", Vector3.new(1.8, 6.0, 12.5), CFrame.new(37.5, 3.5, -24.2), stoneWainscot, Enum.Material.Brick, true)
 
@@ -1758,7 +1808,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		-- Floor 1 Enclosed Rear Kitchen Back Wall Closure (X = -14.2..-4.0, Y = 0.8..20.8) so Dual Stove #2 & Dry-Storage sit 100% inside the enclosed Kitchen Room!
 		mPart("KitchenRearClosure_Low", Vector3.new(10.4, 6.0, 1.8), CFrame.new(-9.1, 3.5, -30.5), stoneWainscot, Enum.Material.Brick, true)
 		mPart("KitchenRearClosure_Up", Vector3.new(10.4, 15.0, 1.6), CFrame.new(-9.1, 13.8, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
-		mPart("RearArch_Pillar1F_Kitchen", Vector3.new(2.0, 20.2, 2.2), CFrame.new(-4.0, 10.7, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("RearArch_Pillar1F_Kitchen", Vector3.new(2.0, 20.2, 2.2), CFrame.new(-4.0, 10.7, -30.5), marbleWhite, Enum.Material.Marble, true)
 
 		if tier >= 7 then
 			-- 3F stepped rear flank walls (X = ±14..±35.0): clamp flush beneath Floor3_SkyRoof (59.6) on Lv.7-8 and full 65.0 on Lv.9+
@@ -1781,24 +1831,24 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 				mPart("RearWallSide_F5", Vector3.new(13.0, 21.8, 1.6), CFrame.new(side * 20.5, 96.9, -30.5), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 			end
 		end
-		mPart("RearArch_PillarL", Vector3.new(2.2, backTopH, 2.2), CFrame.new(-14.2, backTopH * 0.5 + 0.5, -30.5), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("RearArch_PillarR", Vector3.new(2.2, backTopH, 2.2), CFrame.new(14.2, backTopH * 0.5 + 0.5, -30.5), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("RearArch_Header1F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 20.4, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("RearArch_PillarL", Vector3.new(2.2, backTopH, 2.2), CFrame.new(-14.2, backTopH * 0.5 + 0.5, -30.5), marbleWhite, Enum.Material.Marble, true)
+		mPart("RearArch_PillarR", Vector3.new(2.2, backTopH, 2.2), CFrame.new(14.2, backTopH * 0.5 + 0.5, -30.5), marbleWhite, Enum.Material.Marble, true)
+		mPart("RearArch_Header1F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 20.4, -30.5), marbleWhite, Enum.Material.Marble, true)
 		if tier >= 7 then
-			mPart("RearArch_Header2F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 41.8, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+			mPart("RearArch_Header2F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 41.8, -30.5), marbleWhite, Enum.Material.Marble, true)
 		end
 		if tier >= 9 then
-			mPart("RearArch_Header3F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 63.2, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+			mPart("RearArch_Header3F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 63.2, -30.5), marbleWhite, Enum.Material.Marble, true)
 		end
 		if tier >= 11 then
-			mPart("RearArch_Header4F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 84.6, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+			mPart("RearArch_Header4F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 84.6, -30.5), marbleWhite, Enum.Material.Marble, true)
 		end
 		if tier >= 14 then
-			mPart("RearArch_Header5F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 106.0, -30.5), palette.WallTrim, Enum.Material.Wood, true)
+			mPart("RearArch_Header5F", Vector3.new(28.4, 2.2, 2.0), CFrame.new(0, 106.0, -30.5), marbleWhite, Enum.Material.Marble, true)
 		end
 
 		-- 3B. GRAND CIRCULAR SPIRAL STAIRCASE ROTUNDA & REAR WAITING LOUNGE (X = -26..+26, Z = atriumBackZ..-30.5!)
-		mPart("Atrium_Foundation", Vector3.new(53.0, 1.2, atriumD + 1.4), CFrame.new(0, 0.0, atriumCZ), stoneWainscot, Enum.Material.Concrete, true)
+		mPart("Atrium_Foundation", Vector3.new(53.0, 1.16, atriumD + 1.4), CFrame.new(0, -0.02, atriumCZ), Color3.fromRGB(132, 122, 108), Enum.Material.Limestone, true)
 		mPart("Atrium_Floor1", Vector3.new(52.4, 0.44, atriumD + 0.8), CFrame.new(0, 0.59, atriumCZ), palette.FloorWood, Enum.Material.WoodPlanks, true)
 		mPart("Atrium_WallL", Vector3.new(1.6, atriumTopY, atriumD + 1.0), CFrame.new(-26.0, atriumTopY * 0.5 + 0.5, atriumCZ), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("Atrium_WallR", Vector3.new(1.6, atriumTopY, atriumD + 1.0), CFrame.new(26.0, atriumTopY * 0.5 + 0.5, atriumCZ), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
@@ -1809,15 +1859,15 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		mPart("Atrium_WallB_GlassL", Vector3.new(5.4, atriumTopY - 6.8, 0.4), CFrame.new(-23.1, 5.8 + (atriumTopY - 6.8) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
 		mPart("Atrium_WallB_GlassR", Vector3.new(30.4, atriumTopY - 6.8, 0.4), CFrame.new(10.6, 5.8 + (atriumTopY - 6.8) * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
 		mPart("Atrium_WallB_GlassTop", Vector3.new(14.0, glassTopH, 0.4), CFrame.new(-12.5, 16.9 + glassTopH * 0.5, atriumBackZ), glassCol, Enum.Material.Glass, true, 0.52)
-		mPart("Atrium_RearDoor_PillarL", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-19.5, 8.7, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_PillarR", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-5.5, 8.7, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_Header", Vector3.new(15.8, 2.2, 2.2), CFrame.new(-12.5, 15.8, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_PillarL", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-19.5, 8.7, atriumBackZ), marbleWhite, Enum.Material.Marble, true)
+		mPart("Atrium_RearDoor_PillarR", Vector3.new(1.8, 16.2, 2.2), CFrame.new(-5.5, 8.7, atriumBackZ), marbleWhite, Enum.Material.Marble, true)
+		mPart("Atrium_RearDoor_Header", Vector3.new(15.8, 2.2, 2.2), CFrame.new(-12.5, 15.8, atriumBackZ), marbleWhite, Enum.Material.Marble, true)
 		mPart("Atrium_RearDoor_BrassTrim", Vector3.new(14.2, 0.45, 2.5), CFrame.new(-12.5, 14.6, atriumBackZ), palette.BrassAccent, Enum.Material.Metal, false)
 		mPart("Atrium_RearDoor_Threshold", Vector3.new(14.6, 0.22, 6.2), CFrame.new(-12.5, 0.65, atriumBackZ - 1.4), marbleWhite, Enum.Material.Marble, false)
 		-- Architectural full-height curtain-wall mullions tying Rear Door pillars cleanly into the Rotunda Roof!
 		local mullionH = math.max(6, atriumTopY - 16.8)
-		mPart("Atrium_RearDoor_MullionL", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-19.5, 16.8 + mullionH * 0.5, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("Atrium_RearDoor_MullionR", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-5.5, 16.8 + mullionH * 0.5, atriumBackZ), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("Atrium_RearDoor_MullionL", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-19.5, 16.8 + mullionH * 0.5, atriumBackZ), marbleWhite, Enum.Material.Marble, true)
+		mPart("Atrium_RearDoor_MullionR", Vector3.new(1.0, mullionH, 1.2), CFrame.new(-5.5, 16.8 + mullionH * 0.5, atriumBackZ), marbleWhite, Enum.Material.Marble, true)
 		mPart("Atrium_Roof", Vector3.new(54.6, 1.6, atriumD + 2.6), CFrame.new(0, atriumTopY + 1.2, atriumCZ), palette.RoofColor, Enum.Material.Slate, true)
 		mPart("Atrium_RoofTrim", Vector3.new(55.2, 0.75, atriumD + 3.0), CFrame.new(0, atriumTopY + 2.2, atriumCZ), palette.BrassAccent, Enum.Material.Metal, false)
 
@@ -1935,9 +1985,9 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 		local westWallMat = if tier >= 8 then Enum.Material.Marble else Enum.Material.Brick
 
 		-- West Archway opens cleanly south of the Enclosed Bakery Wall (Z = -13.2..+6.0) while sealing X=-37.5, Z=-30.5..-13.2 full height!
-		mPart("WestArch_Header", Vector3.new(2.2, 2.6, 20.4), CFrame.new(-37.5, 19.6, -3.6), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("WestArch_PillarN", Vector3.new(2.2, 20.2, 1.8), CFrame.new(-37.5, 10.6, -13.2), palette.WallTrim, Enum.Material.Wood, true)
-		mPart("WestArch_PillarS", Vector3.new(2.2, 20.2, 1.8), CFrame.new(-37.5, 10.6, 6.0), palette.WallTrim, Enum.Material.Wood, true)
+		mPart("WestArch_Header", Vector3.new(2.2, 2.6, 20.4), CFrame.new(-37.5, 19.6, -3.6), marbleWhite, Enum.Material.Marble, true)
+		mPart("WestArch_PillarN", Vector3.new(2.2, 20.2, 1.8), CFrame.new(-37.5, 10.6, -13.2), marbleWhite, Enum.Material.Marble, true)
+		mPart("WestArch_PillarS", Vector3.new(2.2, 20.2, 1.8), CFrame.new(-37.5, 10.6, 6.0), marbleWhite, Enum.Material.Marble, true)
 		mPart("WestArch_BrickS", Vector3.new(1.8, 6.0, 12.0), CFrame.new(-37.5, 3.5, 12.0), stoneWainscot, Enum.Material.Brick, true)
 		mPart("WestArch_UpperS", Vector3.new(1.6, 14.8, 12.0), CFrame.new(-37.5, 13.6, 12.0), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 		mPart("WestArch_BrickN", Vector3.new(1.8, 6.0, 17.6), CFrame.new(-37.5, 3.5, -21.8), stoneWainscot, Enum.Material.Brick, true)
@@ -2925,8 +2975,10 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 	roofFolder:SetAttribute("PavilionLevel", tier)
 
 	local cedarWood = Color3.fromRGB(134, 86, 48)
-	local richTimber = palette.WallTrim
-	local deckWood = Color3.fromRGB(118, 78, 46)
+	local richTimber = Color3.fromRGB(88, 56, 34) -- Option A: Rich Warm Walnut/Cedar Timber (replaces pale ivory wood fascia/posts!)
+	local deckWood = Color3.fromRGB(128, 84, 50) -- Option A: Unified Warm Cedar Planks across Inner, Veranda & Royal Wing decks
+	local plinthStone = Color3.fromRGB(132, 122, 108) -- Dark Cobblestone Masonry Foundation Plinth
+	local limestoneCoping = Color3.fromRGB(206, 196, 178) -- Warm Limestone Coping Curb & Promenade Entry Step
 	local soffitWood = Color3.fromRGB(148, 102, 62)
 	local roofShingle = if tier >= 15 then Color3.fromRGB(184, 134, 42) else Color3.fromRGB(58, 42, 32)
 	local slateRoof = palette.RoofColor
@@ -2935,6 +2987,26 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 	local lanternGlow = Color3.fromRGB(255, 224, 156)
 	local darkIron = Color3.fromRGB(34, 38, 44)
 	local hedgeGreen = Color3.fromRGB(48, 96, 52)
+
+	-- Option A: Lift & unify starter DiningTerraceDeck planks cleanly onto stone masonry plinth (top Y = +0.54 -> 0.15 studs clear of courtyard paths, ZERO Z-fighting!)
+	for _, child in ipairs(plaza:GetChildren()) do
+		if child:IsA("BasePart") and child.Name == "DiningTerraceDeck" then
+			local origRel = child:GetAttribute("OrigPavilionRelPos")
+			local origSz = child:GetAttribute("OrigPavilionSize")
+			if typeof(origRel) ~= "Vector3" then
+				origRel = bCF:PointToObjectSpace(child.Position)
+				child:SetAttribute("OrigPavilionRelPos", origRel)
+			end
+			if typeof(origSz) ~= "Vector3" then
+				origSz = child.Size
+				child:SetAttribute("OrigPavilionSize", origSz)
+			end
+			child.Size = Vector3.new((origSz :: Vector3).X, 0.24, (origSz :: Vector3).Z)
+			child.CFrame = bCF * CFrame.new((origRel :: Vector3).X, 0.42, (origRel :: Vector3).Z)
+			child.Color = deckWood
+			child.Material = Enum.Material.WoodPlanks
+		end
+	end
 
 	local function rPart(
 		prefix: string,
@@ -2981,8 +3053,8 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 	local function buildWoodDiningTable(tag: string, tx: number, tz: number, isVIP: boolean): ()
 		local topCol = if isVIP then Color3.fromRGB(162, 110, 62) else cedarWood
 		local seatCol = if isVIP then Color3.fromRGB(132, 34, 40) else palette.SeatLeather
-		rPart(tag, "Pedestal", Vector3.new(1.1, 2.5, 1.1), CFrame.new(tx, 1.65, tz), darkIron, Enum.Material.Metal, nil, true)
-		rPart(tag, "Foot", Vector3.new(2.2, 0.22, 2.2), CFrame.new(tx, 0.50, tz), brassCol, Enum.Material.Metal, nil, false)
+		rPart(tag, "Pedestal", Vector3.new(1.1, 2.5, 1.1), CFrame.new(tx, 1.72, tz), darkIron, Enum.Material.Metal, nil, true)
+		rPart(tag, "Foot", Vector3.new(2.2, 0.16, 2.2), CFrame.new(tx, 0.60, tz), brassCol, Enum.Material.Metal, nil, false)
 		rPart(tag, "WoodTop", Vector3.new(4.8, 0.36, 4.0), CFrame.new(tx, 3.06, tz), topCol, Enum.Material.Wood, nil, true)
 		if isVIP then
 			rPart(tag, "BrassRim", Vector3.new(5.0, 0.16, 4.2), CFrame.new(tx, 3.06, tz), brassCol, Enum.Material.Metal, nil, false)
@@ -3049,10 +3121,31 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 		local innerD = 62.4
 		local topY = 11.4
 
-		-- Stone Column Plinths on Inner Terrace Corners (All Levels)
+		-- Option A: Grounded Dark Cobblestone Masonry Plinth + Limestone Coping Curb + Inner Promenade Entry Step!
+		local innerEdge = 30.2
+		local mainOuterEdge = if tier >= 5 then 127.8 else 85.8
+		local curbW = mainOuterEdge - innerEdge
+		local curbCX = side * ((innerEdge + mainOuterEdge) * 0.5)
+		local curbD = 64.0
+		rPart(sideTag, "StonePlinth", Vector3.new(curbW + 0.4, 0.26, curbD + 0.4), CFrame.new(curbCX, 0.27, innerCZ), plinthStone, Enum.Material.Cobblestone, nil, true)
+		rPart(sideTag, "CopingF", Vector3.new(curbW + 0.2, 0.20, 1.1), CFrame.new(curbCX, 0.45, 93.45), limestoneCoping, Enum.Material.Limestone, nil, true)
+		rPart(sideTag, "CopingB", Vector3.new(curbW + 0.2, 0.20, 1.1), CFrame.new(curbCX, 0.45, 30.55), limestoneCoping, Enum.Material.Limestone, nil, true)
+		rPart(sideTag, "CopingInN", Vector3.new(1.1, 0.20, 21.0), CFrame.new(side * (innerEdge + 0.55), 0.45, 40.5), limestoneCoping, Enum.Material.Limestone, nil, true)
+		rPart(sideTag, "CopingInS", Vector3.new(1.1, 0.20, 21.0), CFrame.new(side * (innerEdge + 0.55), 0.45, 83.5), limestoneCoping, Enum.Material.Limestone, nil, true)
+		rPart(sideTag, "EntryStep", Vector3.new(2.2, 0.16, 22.4), CFrame.new(side * 29.0, 0.35, innerCZ), limestoneCoping, Enum.Material.Limestone, nil, true)
+		if tier >= 12 then
+			-- Keep walkway open into Royal Outer Wing (Z = 35..89) with crisp stone end returns at Z = 30..35 & 89..94
+			rPart(sideTag, "CopingOutN", Vector3.new(1.1, 0.20, 5.2), CFrame.new(side * (mainOuterEdge - 0.55), 0.45, 32.6), limestoneCoping, Enum.Material.Limestone, nil, true)
+			rPart(sideTag, "CopingOutS", Vector3.new(1.1, 0.20, 5.2), CFrame.new(side * (mainOuterEdge - 0.55), 0.45, 91.4), limestoneCoping, Enum.Material.Limestone, nil, true)
+		else
+			rPart(sideTag, "CopingOut", Vector3.new(1.1, 0.20, curbD), CFrame.new(side * (mainOuterEdge - 0.55), 0.45, innerCZ), limestoneCoping, Enum.Material.Limestone, nil, true)
+		end
+
+		-- Stone Column Plinths on Inner Terrace Corners (All Levels — harmonized with dark cobblestone plinth + limestone cap)
 		for _, sx in ipairs({ -innerW * 0.47, innerW * 0.47 }) do
 			for _, sz in ipairs({ -innerD * 0.47, innerD * 0.47 }) do
-				rPart(sideTag, "CornerPlinth", Vector3.new(2.5, 2.2, 2.5), CFrame.new(innerCX + sx, 1.4, innerCZ + sz), Color3.fromRGB(84, 80, 74), Enum.Material.Brick, nil, false)
+				rPart(sideTag, "CornerPlinth", Vector3.new(2.5, 2.1, 2.5), CFrame.new(innerCX + sx, 1.55, innerCZ + sz), plinthStone, Enum.Material.Cobblestone, nil, false)
+				rPart(sideTag, "CornerPlinthCap", Vector3.new(2.75, 0.24, 2.75), CFrame.new(innerCX + sx, 2.66, innerCZ + sz), limestoneCoping, Enum.Material.Limestone, nil, false)
 			end
 		end
 
@@ -3100,15 +3193,14 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 			local midD = 60.0
 			local midTag = sideTag .. "Veranda_"
 
-			-- Seamless Flush Cedar Plank Deck (top Y = 0.40, matching DiningTerraceDeck!)
-			rPart(midTag, "WoodDeck", Vector3.new(midW + 0.8, 0.40, midD), CFrame.new(midCX, 0.20, innerCZ), deckWood, Enum.Material.WoodPlanks, nil, true)
-			rPart(midTag, "DeckBorderF", Vector3.new(midW + 1.2, 0.44, 0.8), CFrame.new(midCX, 0.22, innerCZ + midD * 0.5), richTimber, Enum.Material.Wood, nil, false)
-			rPart(midTag, "DeckBorderB", Vector3.new(midW + 1.2, 0.44, 0.8), CFrame.new(midCX, 0.22, innerCZ - midD * 0.5), richTimber, Enum.Material.Wood, nil, false)
+			-- Seamless Flush Cedar Plank Deck (top Y = +0.54, matching lifted DiningTerraceDeck & framed by Limestone Coping!)
+			rPart(midTag, "WoodDeck", Vector3.new(midW + 0.8, 0.24, 62.0), CFrame.new(midCX, 0.42, innerCZ), deckWood, Enum.Material.WoodPlanks, nil, true)
 
 			-- Heavy Cedar Support Columns (clear of all table & chair lanes!)
 			for _, px in ipairs({ side * 87.0, side * 125.0 }) do
 				for _, pz in ipairs({ 33.0, 52.0, 72.0, 91.0 }) do
-					rPart(midTag, "Plinth", Vector3.new(2.2, 1.8, 2.2), CFrame.new(px, 1.1, pz), Color3.fromRGB(84, 80, 74), Enum.Material.Brick, nil, false)
+					rPart(midTag, "Plinth", Vector3.new(2.2, 1.75, 2.2), CFrame.new(px, 1.40, pz), plinthStone, Enum.Material.Cobblestone, nil, false)
+					rPart(midTag, "PlinthCap", Vector3.new(2.45, 0.22, 2.45), CFrame.new(px, 2.34, pz), limestoneCoping, Enum.Material.Limestone, nil, false)
 					rPart(midTag, "CedarPost", Vector3.new(1.5, 10.6, 1.5), CFrame.new(px, 6.2, pz), richTimber, Enum.Material.Wood, nil, true)
 					if tier >= 8 then
 						rPart(midTag, "BrassCap", Vector3.new(1.9, 0.55, 1.9), CFrame.new(px, 11.2, pz), brassCol, Enum.Material.Metal, nil, false)
@@ -3193,10 +3285,16 @@ function RestaurantExpansionBuilder.BuildFrontWoodPavilion(baseModel: Model, slo
 			local outD = 54.0
 			local outTag = sideTag .. "RoyalWing_"
 
-			rPart(outTag, "WoodDeck", Vector3.new(outW + 0.8, 0.40, outD), CFrame.new(outCX, 0.20, innerCZ), deckWood, Enum.Material.WoodPlanks, nil, true)
+			-- Dedicated Stone Masonry Plinth & Limestone Coping framing the Royal Outer Wing (top Y = +0.54 flush with Veranda!)
+			rPart(outTag, "StonePlinth", Vector3.new(outW + 2.0, 0.26, outD + 2.4), CFrame.new(outCX + side * 0.3, 0.27, innerCZ), plinthStone, Enum.Material.Cobblestone, nil, true)
+			rPart(outTag, "CopingF", Vector3.new(outW + 1.6, 0.20, 1.1), CFrame.new(outCX + side * 0.3, 0.45, innerCZ + outD * 0.5 + 0.55), limestoneCoping, Enum.Material.Limestone, nil, true)
+			rPart(outTag, "CopingB", Vector3.new(outW + 1.6, 0.20, 1.1), CFrame.new(outCX + side * 0.3, 0.45, innerCZ - outD * 0.5 - 0.55), limestoneCoping, Enum.Material.Limestone, nil, true)
+			rPart(outTag, "CopingOut", Vector3.new(1.1, 0.20, outD + 2.2), CFrame.new(side * 157.45, 0.45, innerCZ), limestoneCoping, Enum.Material.Limestone, nil, true)
+			rPart(outTag, "WoodDeck", Vector3.new(outW + 0.8, 0.24, outD), CFrame.new(outCX, 0.42, innerCZ), deckWood, Enum.Material.WoodPlanks, nil, true)
 			for _, px in ipairs({ side * 128.0, side * 156.0 }) do
 				for _, pz in ipairs({ 36.0, 53.0, 71.0, 88.0 }) do
-					rPart(outTag, "Plinth", Vector3.new(2.0, 1.8, 2.0), CFrame.new(px, 1.1, pz), Color3.fromRGB(84, 80, 74), Enum.Material.Brick, nil, false)
+					rPart(outTag, "Plinth", Vector3.new(2.0, 1.75, 2.0), CFrame.new(px, 1.40, pz), plinthStone, Enum.Material.Cobblestone, nil, false)
+					rPart(outTag, "PlinthCap", Vector3.new(2.25, 0.22, 2.25), CFrame.new(px, 2.34, pz), limestoneCoping, Enum.Material.Limestone, nil, false)
 					rPart(outTag, "CedarPost", Vector3.new(1.4, 10.2, 1.4), CFrame.new(px, 5.9, pz), richTimber, Enum.Material.Wood, nil, true)
 					rPart(outTag, "BrassCap", Vector3.new(1.8, 0.5, 1.8), CFrame.new(px, 10.8, pz), brassCol, Enum.Material.Metal, nil, false)
 				end

@@ -1747,10 +1747,14 @@ local function expandBaseEstate(slot: BaseSlot): ()
 	baseModel:SetAttribute("EstateExpandedV2", true)
 
 	local bCF = bp.CFrame
+	-- Option A: Warm Muted European Cobblestone courtyard ground (eliminates glaring pale-white stone wash)
+	bp.Color = Color3.fromRGB(168, 158, 142)
+	bp.Material = Enum.Material.Cobblestone
+
 	local SIDE_EXPAND = 56 -- +/-112 -> +/-168 (336 studs wide!)
 	local REAR_EXPAND = 64 -- -112 -> -176 (288 studs deep!)
 
-	-- 1. Seamless Estate Ground Apron Extensions (keeps BasePivot.CFrame untouched!)
+	-- 1. Seamless Estate Ground Apron Extensions (keeps BasePivot.CFrame untouched & 100% flush with BasePivot top!)
 	local oldExt = baseModel:FindFirstChild("BaseEstateExtension")
 	if oldExt then oldExt:Destroy() end
 	local extFolder = Instance.new("Folder")
@@ -1771,7 +1775,7 @@ local function expandBaseEstate(slot: BaseSlot): ()
 	end
 
 	local floorY = 0
-	local floorH = math.max(0.8, bp.Size.Y)
+	local floorH = bp.Size.Y -- Exact match to BasePivot.Size.Y so zero 0.15-stud raised ledge occurs!
 	addFloorSlab("EstateSlab_Left", Vector3.new(SIDE_EXPAND + 2, floorH, 288 + 2), Vector3.new(-112 - SIDE_EXPAND * 0.5, floorY, -REAR_EXPAND * 0.5))
 	addFloorSlab("EstateSlab_Right", Vector3.new(SIDE_EXPAND + 2, floorH, 288 + 2), Vector3.new(112 + SIDE_EXPAND * 0.5, floorY, -REAR_EXPAND * 0.5))
 	addFloorSlab("EstateSlab_Rear", Vector3.new(224 + 4, floorH, REAR_EXPAND + 2), Vector3.new(0, floorY, -112 - REAR_EXPAND * 0.5))
@@ -1852,19 +1856,28 @@ local function expandBaseEstate(slot: BaseSlot): ()
 	infraFolder.Name = "BaseCoopInfrastructure"
 
 	local mainPath = baseModel:FindFirstChild("CourtyardPath_Main")
-	local pathColor = if mainPath and mainPath:IsA("BasePart") then mainPath.Color else Color3.fromRGB(146, 142, 134)
-	local pathMat = if mainPath and mainPath:IsA("BasePart") then mainPath.Material else Enum.Material.Cobblestone
-	local curbColor = Color3.fromRGB(98, 96, 92)
+	-- Option A: Warm European Slate boulevard & service paths framed with Limestone curbs
+	local pathColor = Color3.fromRGB(142, 134, 122)
+	local pathMat = Enum.Material.Slate
+	local curbColor = Color3.fromRGB(206, 196, 178)
 	local accentAttr = baseModel:GetAttribute("AccentColor")
 	local teamAccent = if typeof(accentAttr) == "Color3" then accentAttr else Color3.fromRGB(184, 152, 86)
 
-	-- Widen existing main courtyard boulevard & front cross connector for smooth 2-player traffic
+	-- Widen & restyle existing main courtyard boulevard and side cross lane; hide Cross2 so it never Z-fights under outdoor pavilions!
 	if mainPath and mainPath:IsA("BasePart") then
 		mainPath.Size = Vector3.new(32, mainPath.Size.Y, mainPath.Size.Z)
+		mainPath.Color = pathColor
+		mainPath.Material = pathMat
+	end
+	local cross1 = baseModel:FindFirstChild("CourtyardPath_Cross1")
+	if cross1 and cross1:IsA("BasePart") then
+		cross1.Color = pathColor
+		cross1.Material = pathMat
 	end
 	local cross2 = baseModel:FindFirstChild("CourtyardPath_Cross2")
 	if cross2 and cross2:IsA("BasePart") then
-		cross2.Size = Vector3.new(320, cross2.Size.Y, 16)
+		cross2.Transparency = 1
+		cross2.CanCollide = false
 	end
 	local frontPlaza = baseModel:FindFirstChild("FrontDiningPlaza")
 	local backAlley = if frontPlaza then frontPlaza:FindFirstChild("BackServiceAlley") else nil
@@ -1889,10 +1902,16 @@ local function expandBaseEstate(slot: BaseSlot): ()
 		return p
 	end
 
+	-- Main Front Boulevard Limestone Curbs flanking CourtyardPath_Main from Palace Steps (Z=+19) to Grand Front Gate (Z=+110)
+	for _, side in ipairs({ -1, 1 }) do
+		local cTag = if side < 0 then "L" else "R"
+		addPathSlab("CoopMainPathCurb_" .. cTag, Vector3.new(1.1, 0.22, 91.0), Vector3.new(side * 16.5, 0.34, 64.5), curbColor, Enum.Material.Limestone, false)
+	end
+
 	-- Rear Warehouse Logistics Boulevard (22 studs wide across full 324-stud span in front of all 4 CargoDoors!)
 	addPathSlab("CoopWarehouseBoulevard", Vector3.new(324, 0.14, 22), Vector3.new(0, 0.34, -102), pathColor, pathMat, false)
-	addPathSlab("CoopWarehouseCurbN", Vector3.new(324, 0.18, 1.0), Vector3.new(0, 0.38, -113.2), curbColor, Enum.Material.Concrete, false)
-	addPathSlab("CoopWarehouseCurbS", Vector3.new(324, 0.18, 1.0), Vector3.new(0, 0.38, -90.8), curbColor, Enum.Material.Concrete, false)
+	addPathSlab("CoopWarehouseCurbN", Vector3.new(324, 0.18, 1.0), Vector3.new(0, 0.38, -113.2), curbColor, Enum.Material.Limestone, false)
+	addPathSlab("CoopWarehouseCurbS", Vector3.new(324, 0.18, 1.0), Vector3.new(0, 0.38, -90.8), curbColor, Enum.Material.Limestone, false)
 
 	-- 4 Spacious Warehouse Loading Aprons connecting Boulevard directly to each CargoDoor (X = -108, -36, +36, +108)
 	for idx, wx in ipairs({ -108, -36, 36, 108 }) do
