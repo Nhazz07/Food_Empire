@@ -46,6 +46,8 @@ local ARMOR_SHATTER_URL = "rbxassetid://9114617899"       -- ProSoundEffects: Ar
 local ARMOR_BREAK_METAL_URL = "rbxassetid://113899322216292" -- Metallic Armor Destruction
 local SHOTGUN_SHELL_URL = "rbxassetid://113268851418553"
 local SHOTGUN_PUMP_URL = "rbxassetid://139827026287805"
+local DRY_FIRE_EMPTY_URL = "rbxassetid://119913880585422"  -- Crisp metallic firing-pin dry-fire click
+local NO_AMMO_RELOAD_URL = "rbxassetid://109546490845433"  -- Hollow metallic empty-chamber clack
 
 -- Official ProSoundEffects + Verified Combat Hit Screams, Pain Grunts & Civilian Panic Screams
 local PLAYER_HURT_A_URL = "rbxassetid://9120417632"      -- ProSoundEffects: Fight Vocals / Getting Hit Grunt
@@ -231,20 +233,33 @@ local POOL_SPECS: { [string]: PoolSpec } = {
 		PitchJitter = 0.06,
 	},
 	DryFireClick = {
-		SoundId = CLICK_URL,
-		PoolSize = 2,
-		BaseVolume = 0.45,
-		BaseSpeed = 1.85,
+		SoundId = DRY_FIRE_EMPTY_URL,
+		PoolSize = 3,
+		BaseVolume = 0.92,
+		BaseSpeed = 1.02,
 		StartOffset = 0,
-		PitchJitter = 0.03,
+		PitchJitter = 0.04,
+		MidGain = 1.5,
+		HighGain = 2.5,
 	},
 	DryFireSnap = {
 		SoundId = SNAP_URL,
 		PoolSize = 2,
-		BaseVolume = 0.30,
-		BaseSpeed = 1.60,
+		BaseVolume = 0.42,
+		BaseSpeed = 1.55,
+		StartOffset = 0,
+		PitchJitter = 0.04,
+		HighGain = 2.0,
+	},
+	NoAmmoReload = {
+		SoundId = NO_AMMO_RELOAD_URL,
+		PoolSize = 3,
+		BaseVolume = 0.96,
+		BaseSpeed = 1.04,
 		StartOffset = 0,
 		PitchJitter = 0.03,
+		MidGain = 2.0,
+		HighGain = 2.5,
 	},
 	MeleeSwing = {
 		SoundId = SWING_URL,
@@ -985,7 +1000,16 @@ end
 
 function AudioController.PlayDryFire(): ()
 	playPooled("DryFireClick", 1, 1)
-	playPooled("DryFireSnap", 0.85, 1.05)
+	playPooled("DryFireSnap", 0.75, 1.05)
+end
+
+function AudioController.PlayNoAmmoReload(): ()
+	-- Distinct tactile metallic empty-chamber double clack-click so out-of-ammo reload is unmistakable
+	playPooled("NoAmmoReload", 1.0, 1.02)
+	playPooled("DryFireClick", 0.85, 1.08)
+	task.delay(0.11, function()
+		playPooled("DryFireClick", 0.72, 0.88)
+	end)
 end
 
 function AudioController.PlayMagReload(weaponId: string): ()

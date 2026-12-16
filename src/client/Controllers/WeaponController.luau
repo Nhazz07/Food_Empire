@@ -175,6 +175,7 @@ local semiAutoBufferUntil = 0
 local SEMI_AUTO_BUFFER_SEC = 0.08
 local lastClientFire = 0
 local lastDryFireAt = 0
+local lastNoAmmoReloadAt = 0
 local lastShotgunPumpStart = -10
 local shotSeqCounter = 0
 local lastSentSeqByWeapon: { [string]: number } = {}
@@ -1879,6 +1880,11 @@ local function updateAmmoHUD(tool: Tool?, wid: string?): ()
 				reloadStatusLabel.Text = "OUT OF AMMO  |  MARKET [M]"
 				reloadStatusLabel.TextColor3 = Color3.fromRGB(216, 118, 124)
 			end
+		elseif isFlashingEmpty and st.Reserve <= 0 then
+			reloadBarFill.Size = UDim2.fromScale(1, 1)
+			reloadBarFill.BackgroundColor3 = Color3.fromRGB(154, 32, 40)
+			reloadStatusLabel.Text = "NO RESERVE AMMO  |  MARKET [M]"
+			reloadStatusLabel.TextColor3 = Color3.fromRGB(216, 118, 124)
 		elseif isLow and st.Reserve > 0 then
 			reloadBarFill.Size = UDim2.fromScale(0, 1)
 			reloadStatusLabel.Text = "LOW AMMO  |  [R] RELOAD"
@@ -1904,6 +1910,10 @@ local function startReload(): ()
 	if not tool or not wid or not reloadEv then
 		return
 	end
+	local profile = getProfile(wid)
+	if profile.IsMelee then
+		return
+	end
 	if isScoped then
 		exitSniperScope()
 	end
@@ -1911,20 +1921,24 @@ local function startReload(): ()
 		return
 	end
 
-	local profile = getProfile(wid)
 	local st = ensureLocalAmmo(wid, tool)
 	if st.Mag >= st.MaxMag then
 		return
 	end
+	local now = os.clock()
 	if st.Reserve <= 0 then
-		-- Notify server anyway in case player is standing inside their own base safe-zone for free restock
+		if (now - lastNoAmmoReloadAt) < 0.24 then
+			return
+		end
+		lastNoAmmoReloadAt = now
+		-- Notify server so server-side ammo state stays authoritative
 		reloadEv:FireServer(wid, "Start")
-		AudioController.PlayDryFire()
-		emptyFlashUntil = os.clock() + 0.45
+		AudioController.PlayNoAmmoReload()
+		CombatViewmodelController.OnEmptyReload()
+		emptyFlashUntil = now + 0.55
 		return
 	end
 
-	local now = os.clock()
 	if profile.ReloadStyle == "ShellByShell" then
 		local startT = profile.ShellStartTime
 		local shellT = profile.ShellLoadTime
@@ -1965,10 +1979,10 @@ local function startReload(): ()
 			FirstShell = true,
 		}
 		AudioController.PlayMagReload(wid)
-		CombatViewmodelController.OnReloadStart(wid, profile.ReloadTime)
+		CombatViewmodelController.OnReloadStart(wid, profile.ReloadTime, "Magazine")
 	end
 	if profile.ReloadStyle == "ShellByShell" then
-		CombatViewmodelController.OnReloadStart(wid, profile.ShellStartTime + profile.ShellLoadTime * math.max(1, st.MaxMag - st.Mag))
+		CombatViewmodelController.OnReloadStart(wid, profile.ShellStartTime + profile.ShellLoadTime * math.max(1, st.MaxMag - st.Mag), "ShellByShell")
 	end
 
 	reloadEv:FireServer(wid, "Start")
@@ -2184,6 +2198,7 @@ local function tryShoot(): boolean
 			local curTool, curWid = getEquippedToolAndId()
 			if curTool == capturedTool and curWid == capturedWid and not reloadState then
 				AudioController.PlayShotgunPump()
+				CombatViewmodelController.OnShotgunPump()
 				CombatViewmodelController.EjectShell(capturedWid)
 				ejectShellCasing(capturedTool, capturedWid)
 			end
@@ -2308,6 +2323,7 @@ local function handleAmmoSync(payload: any): ()
 	elseif eventType == "ShellLoaded" then
 		-- Synchronized individual shell insertion sound & animation step!
 		AudioController.PlayShotgunShellInsert()
+		CombatViewmodelController.OnShellInsert()
 		if reloadState and reloadState.WeaponId == wid then
 			local hasMore = payload.HasMore == true
 			if hasMore then
@@ -2324,6 +2340,7 @@ local function handleAmmoSync(payload: any): ()
 				if not reloadState.PumpPlayed then
 					reloadState.PumpPlayed = true
 					AudioController.PlayShotgunPump()
+					CombatViewmodelController.OnShotgunPump()
 				end
 			end
 		end
@@ -2347,7 +2364,11 @@ local function handleAmmoSync(payload: any): ()
 	elseif eventType == "NoReserve" then
 		st.Reserve = 0
 		emptyFlashUntil = now + 0.55
-		AudioController.PlayDryFire()
+		if (now - lastNoAmmoReloadAt) > 0.35 then
+			lastNoAmmoReloadAt = now
+			AudioController.PlayNoAmmoReload()
+			CombatViewmodelController.OnEmptyReload()
+		end
 	end
 end
 
@@ -3654,6 +3675,8 @@ function WeaponController.Start(onOpenBlackMarket: () -> ()): ()
 			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			startReload()
+		elseif input.KeyCode == Enum.KeyCode.F then
+			CombatViewmodelController.TriggerInspect()
 		end
 	end)
 
