@@ -1823,12 +1823,12 @@ local function expandBaseEstate(slot: BaseSlot): ()
 		end
 	end
 
-	-- Move BOTH rear gardens (_1/_2) to far rear corners (+/-148, -152) AND front gardens (_3/_4) cleanly past the max Lv.15 outdoor wood dining pavilions into open outer lawn corners (+/-148, +120)!
+	-- Move BOTH rear gardens (_1/_2) to far rear corners (+/-138, -142) AND front gardens (_3/_4) cleanly between the max Lv.15 outdoor wood dining pavilions (Z<=91) and the brick perimeter wall (X=±160)!
 	local gardenShifts: { { Prefix: string, TargetX: number, TargetZ: number } } = {
-		{ Prefix = "_1", TargetX = -148, TargetZ = -152 },
-		{ Prefix = "_2", TargetX = 148, TargetZ = -152 },
-		{ Prefix = "_3", TargetX = -148, TargetZ = 120 },
-		{ Prefix = "_4", TargetX = 148, TargetZ = 120 },
+		{ Prefix = "_1", TargetX = -138, TargetZ = -142 },
+		{ Prefix = "_2", TargetX = 138, TargetZ = -142 },
+		{ Prefix = "_3", TargetX = -138, TargetZ = 116 },
+		{ Prefix = "_4", TargetX = 138, TargetZ = 116 },
 	}
 	for _, g in ipairs(gardenShifts) do
 		local turf = baseModel:FindFirstChild("GardenTurf" .. g.Prefix)
@@ -1991,8 +1991,50 @@ local function expandBaseEstate(slot: BaseSlot): ()
 	gateCenterPl.Shadows = false
 	gateCenterPl.Parent = gateCenter
 
+	-- Raise FrontStaffKiosk blue awning + posts by +3.2 studs so players standing on or near the desk NEVER clip their head into the roof!
+	local kiosk = baseModel:FindFirstChild("FrontStaffKiosk", true)
+	if kiosk then
+		for _, kp in ipairs(kiosk:GetDescendants()) do
+			if kp:IsA("BasePart") then
+				local rel = bCF:ToObjectSpace(kp.CFrame)
+				if kp.Name == "KioskAwning" then
+					kp.CFrame = bCF * (CFrame.new(0, 3.2, 0) * rel)
+				elseif kp.Name == "Post" then
+					kp.Size = Vector3.new(kp.Size.X, 12.0, kp.Size.Z)
+					kp.CFrame = bCF * (CFrame.new(0, 1.6, 0) * rel)
+				end
+			end
+		end
+	end
+
+	-- Ground every floating BistroPatioSet chair (both Left & Right patio tables!) with solid walnut legs/base reaching cleanly to PatioDeck!
+	local hqForPatio = baseModel:FindFirstChild("RestaurantHQ")
+	local patioDeck = if hqForPatio then hqForPatio:FindFirstChild("PatioDeck", true) else nil
+	if hqForPatio and patioDeck and patioDeck:IsA("BasePart") then
+		local deckTopY = patioDeck.Position.Y + patioDeck.Size.Y * 0.5
+		for _, chPart in ipairs(hqForPatio:GetDescendants()) do
+			if chPart:IsA("BasePart") and chPart.Name == "ChairSeat" and chPart.Parent and chPart.Parent.Name == "BistroPatioSet" then
+				local seatBotY = chPart.Position.Y - chPart.Size.Y * 0.5
+				local legH = seatBotY - deckTopY
+				if legH > 0.25 and legH < 4.5 then
+					local base = Instance.new("Part")
+					base.Name = "PatioChairBase"
+					base.Size = Vector3.new(chPart.Size.X * 0.86, legH, chPart.Size.Z * 0.86)
+					base.CFrame = CFrame.new(chPart.Position.X, deckTopY + legH * 0.5, chPart.Position.Z) * (chPart.CFrame - chPart.CFrame.Position)
+					base.Color = Color3.fromRGB(64, 42, 28)
+					base.Material = Enum.Material.Wood
+					base.Anchored = true
+					base.CanCollide = false
+					base.TopSurface = Enum.SurfaceType.Smooth
+					base.BottomSurface = Enum.SurfaceType.Smooth
+					base.Parent = chPart.Parent
+				end
+			end
+		end
+	end
+
 	-- Warm Overhead Lantern illuminating the Front Staff Hiring Desk (rel = -22, 50)
-	local staffLamp = addPathSlab("StaffLamp_Globe", Vector3.new(1.25, 0.65, 1.25), Vector3.new(-22.0, 8.2, 50.0), lampGlowCol, Enum.Material.Neon, false)
+	local staffLamp = addPathSlab("StaffLamp_Globe", Vector3.new(1.25, 0.65, 1.25), Vector3.new(-22.0, 11.4, 50.0), lampGlowCol, Enum.Material.Neon, false)
 	staffLamp.Transparency = 0.10
 	local staffPl = Instance.new("PointLight")
 	staffPl.Color = lampGlowCol

@@ -107,7 +107,7 @@ local function createGoldenSpatulaTool(owner: Player): Tool
 		end
 		local root = character:FindFirstChild("HumanoidRootPart")
 		local hum = character:FindFirstChildOfClass("Humanoid")
-		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 or hum.Sit then
 			return
 		end
 

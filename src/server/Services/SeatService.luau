@@ -7,6 +7,8 @@
 -- Urban Turf Blocks, Central Park Bistro & all 4 Player Bases (including ALL Restaurant HQ Tier 1-15
 -- upgrades, VIP Booths & Outdoor Wood Pavilions!).
 
+-- Automatically unequips tools/weapons while seated and cleans up overlapping street planters.
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local SeatService = {}
@@ -216,6 +218,7 @@ local function attachSitPrompt(seat: Seat, objectText: string): ()
 		local ch = player.Character
 		local hum = if ch then ch:FindFirstChildOfClass("Humanoid") else nil
 		if hum and hum.Health > 0 and not hum.Sit then
+			hum:UnequipTools()
 			seat:Sit(hum)
 		end
 	end)
@@ -437,7 +440,78 @@ function SeatService.Start(): ()
 	seatCount = 0
 
 	local map = Workspace:FindFirstChild("FoodEmpireMap")
+	-- Enforce strict "no weapons/tools while sitting" on every player character (even if equipped right as they sit!)
+	local function hookPlayerSitGuard(player: Player): ()
+		local function hookChar(char: Model)
+			local hum = char:WaitForChild("Humanoid", 8)
+			if not hum or not hum:IsA("Humanoid") then
+				return
+			end
+			hum:GetPropertyChangedSignal("Sit"):Connect(function()
+				if hum.Sit then
+					hum:UnequipTools()
+				end
+			end)
+			char.ChildAdded:Connect(function(child: Instance)
+				if child:IsA("Tool") and hum.Sit then
+					task.defer(function()
+						if hum.Parent and hum.Sit then
+							hum:UnequipTools()
+						end
+					end)
+				end
+			end)
+		end
+		if player.Character then
+			task.spawn(hookChar, player.Character)
+		end
+		player.CharacterAdded:Connect(hookChar)
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		hookPlayerSitGuard(p)
+	end
+	Players.PlayerAdded:Connect(hookPlayerSitGuard)
+
 	if map then
+		-- Clean up BoulevardProps FlowerPlanters that were placed directly on top of ParkBenches (16 exact overlaps!)
+		local env = map:FindFirstChild("Environment")
+		local polish = if env then env:FindFirstChild("Pass3_IslandPolish") else nil
+		local bProps = if polish then polish:FindFirstChild("BoulevardProps") else nil
+		if bProps then
+			local benchCenters: { Vector3 } = {}
+			for _, child in ipairs(bProps:GetChildren()) do
+				if child.Name == "ParkBench" then
+					local seat = child:FindFirstChild("Seat")
+					if seat and seat:IsA("BasePart") then
+						table.insert(benchCenters, seat.Position)
+					end
+				end
+			end
+			local removedPlanters = 0
+			for _, child in ipairs(bProps:GetChildren()) do
+				if child.Name == "FlowerPlanter" then
+					local pos: Vector3? = nil
+					if child:IsA("Model") then
+						pos = child:GetPivot().Position
+					elseif child:IsA("BasePart") then
+						pos = child.Position
+					end
+					if pos then
+						for _, bpPos in ipairs(benchCenters) do
+							if (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(bpPos.X, 0, bpPos.Z)).Magnitude < 5.5 then
+								child:Destroy()
+								removedPlanters += 1
+								break
+							end
+						end
+					end
+				end
+			end
+			if removedPlanters > 0 then
+				print(string.format("[Food Empire] SeatService removed %d overlapping FlowerPlanters colliding with street ParkBenches!", removedPlanters))
+			end
+		end
+
 		-- Wire existing map seats cleanly in non-blocking chunks
 		task.spawn(function()
 			local descs = map:GetDescendants()

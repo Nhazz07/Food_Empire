@@ -1131,7 +1131,7 @@ local function handleWeaponFire(player: Player, weaponId: any, aimPoint: any, sh
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 or hum.Sit then
 		return
 	end
 
@@ -1338,7 +1338,7 @@ local function handleWeaponReload(player: Player, weaponId: any, action: any): (
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 or hum.Sit then
 		return
 	end
 
@@ -1695,8 +1695,12 @@ end
 function BlackMarketService.ThrowSmokeGrenade(player: Player): (boolean, string)
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not char or not root or not root:IsA("BasePart") then
 		return false, "Character unavailable!"
+	end
+	if hum and hum.Sit then
+		return false, "Stand up before using gear!"
 	end
 	if not PlayerDataService.ConsumeSmokeGrenade(player) then
 		return false, string.format("Out of Smoke Grenades! Buy 3x (%dG or 19 R$) in City Market [M] -> Ammo & Gear.", WeaponConfig.GADGET_PRICES.SmokeGrenade)
@@ -1777,8 +1781,12 @@ end
 function BlackMarketService.ThrowFlashbang(player: Player): (boolean, string)
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not char or not root or not root:IsA("BasePart") then
 		return false, "Character unavailable!"
+	end
+	if hum and hum.Sit then
+		return false, "Stand up before using gear!"
 	end
 	if not PlayerDataService.ConsumeFlashbang(player) then
 		return false, string.format("Out of Flashbangs! Buy 3x (%dG or 25 R$) in Black Market -> Gadgets.", WeaponConfig.GADGET_PRICES.Flashbang)
@@ -1947,8 +1955,12 @@ end
 function BlackMarketService.DeployC4Charge(player: Player): (boolean, string)
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not char or not root or not root:IsA("BasePart") then
 		return false, "Character unavailable!"
+	end
+	if hum and hum.Sit then
+		return false, "Stand up before using gear!"
 	end
 	if not PlayerDataService.ConsumeC4Charge(player) then
 		return false, string.format("Out of C4 Breach Charges! Buy 2x (%dG or 35 R$) in Black Market -> Gadgets.", WeaponConfig.GADGET_PRICES.C4Charge)
@@ -2170,6 +2182,10 @@ function BlackMarketService.TriggerShadowDash(player: Player): (boolean, string)
 	end
 
 	local char = player.Character
+	local humCheck = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	if humCheck and humCheck.Sit then
+		return false, "Stand up before using Shadow Dash!"
+	end
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then

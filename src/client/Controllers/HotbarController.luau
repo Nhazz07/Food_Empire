@@ -163,6 +163,10 @@ local function toggleEquipSlot(index: number): ()
 	if not char or not hum or hum.Health <= 0 then
 		return
 	end
+	if hum.Sit then
+		hum:UnequipTools()
+		return
+	end
 
 	local tool = orderedTools[index]
 	if not tool or not tool.Parent then

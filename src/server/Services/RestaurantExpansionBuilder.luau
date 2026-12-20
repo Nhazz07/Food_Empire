@@ -1472,20 +1472,20 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	mPart("KitchenEast_DoorJambN", Vector3.new(1.0, 20.0, 0.85), CFrame.new(-4.0, 10.8, -19.0), walnutWood, Enum.Material.Wood, true)
 	mPart("KitchenEast_DoorTransom", Vector3.new(0.85, 10.8, 5.4), CFrame.new(-4.0, 15.4, -16.1), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
 	mPart("KitchenEast_DoorTrim", Vector3.new(1.10, 0.28, 5.6), CFrame.new(-4.0, 10.0, -16.1), palette.BrassAccent, Enum.Material.Metal, false)
-	-- Twin Swinging Stainless Steel Kitchen Doors (CanCollide=false so Chefs/Waiters/Players glide straight through!)
+	-- Twin Swinging Stainless Steel Kitchen Doors propped cleanly open (±62°, CanCollide=false) so Chefs/Waiters/Players glide straight through with zero visual blocking!
 	local swingSpecs = {
-		{ name = "KitchenDoor_S", z = -14.85, yaw = math.rad(14) },
-		{ name = "KitchenDoor_N", z = -17.35, yaw = math.rad(-14) },
+		{ name = "KitchenDoor_S", hingeZ = -13.7, dir = -1, yaw = math.rad(-62) },
+		{ name = "KitchenDoor_N", hingeZ = -18.5, dir = 1, yaw = math.rad(62) },
 	}
 	for _, ds in ipairs(swingSpecs) do
-		local dCF = CFrame.new(-4.0, 5.25, ds.z) * CFrame.Angles(0, ds.yaw, 0)
-		mPart(ds.name .. "_Leaf", Vector3.new(0.24, 8.9, 2.35), dCF, brushedSteel, Enum.Material.Metal, false)
-		mPart(ds.name .. "_Kick", Vector3.new(0.28, 1.8, 2.25), dCF * CFrame.new(0, -3.55, 0), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart(ds.name .. "_Push", Vector3.new(0.32, 0.24, 1.55), dCF * CFrame.new(0, -0.2, 0), palette.BrassAccent, Enum.Material.Metal, false)
-		mPart(ds.name .. "_PortholeRim", Vector3.new(0.30, 1.35, 1.35), dCF * CFrame.new(0, 1.85, 0), darkSteel, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
-		mPart(ds.name .. "_PortholeGlass", Vector3.new(0.34, 1.05, 1.05), dCF * CFrame.new(0, 1.85, 0), glassCol, Enum.Material.Glass, false, 0.45, Enum.PartType.Cylinder)
+		local dCF = CFrame.new(-4.0, 5.25, ds.hingeZ) * CFrame.Angles(0, ds.yaw, 0) * CFrame.new(0, 0, ds.dir * 1.15)
+		mPart(ds.name .. "_Leaf", Vector3.new(0.24, 8.9, 2.25), dCF, brushedSteel, Enum.Material.Metal, false)
+		mPart(ds.name .. "_Kick", Vector3.new(0.28, 1.8, 2.15), dCF * CFrame.new(0, -3.55, 0), palette.BrassAccent, Enum.Material.Metal, false)
+		mPart(ds.name .. "_Push", Vector3.new(0.32, 0.24, 1.45), dCF * CFrame.new(0, -0.2, 0), palette.BrassAccent, Enum.Material.Metal, false)
+		mPart(ds.name .. "_PortholeRim", Vector3.new(0.30, 1.30, 1.30), dCF * CFrame.new(0, 1.85, 0), darkSteel, Enum.Material.Metal, false, nil, Enum.PartType.Cylinder)
+		mPart(ds.name .. "_PortholeGlass", Vector3.new(0.34, 1.00, 1.00), dCF * CFrame.new(0, 1.85, 0), glassCol, Enum.Material.Glass, false, 0.45, Enum.PartType.Cylinder)
 	end
-	addRotatedSign("KitchenEast_DoorSign", CFrame.new(-3.48, 11.4, -16.1) * CFrame.Angles(0, math.rad(90), 0), 4.6, 1.5, "KITCHEN", "STAFF IN / OUT")
+	addRotatedSign("KitchenEast_DoorSign", CFrame.new(-3.36, 11.6, -16.1) * CFrame.Angles(0, math.rad(90), 0), 5.0, 1.65, "KITCHEN", "STAFF IN / OUT")
 	-- Solid Rear East Wall (-30.5..-19.2) with Brick/Sandstone dining exterior & White Subway-Tile kitchen interior!
 	mPart("KitchenEast_RearLow", Vector3.new(0.85, 5.4, 11.2), CFrame.new(-4.0, 3.5, -24.8), stoneWainscot, Enum.Material.Brick, true)
 	mPart("KitchenEast_RearUp", Vector3.new(0.85, 14.6, 11.2), CFrame.new(-4.0, 13.5, -24.8), palette.WallPrimary, Enum.Material.SmoothPlastic, true)
