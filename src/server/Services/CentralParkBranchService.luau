@@ -59,7 +59,7 @@ local megaVaultModel: Model? = nil
 local megaVaultPromptConn: RBXScriptConnection? = nil
 local megaVaultCooldowns: { [number]: number } = {}
 
-local MEGA_VAULT_POS = Vector3.new(0, 1.5, 42)
+local MEGA_VAULT_POS = Vector3.new(26, 1.5, 74)
 local MEGA_VAULT_COOLDOWN = 60
 local CENTRAL_PARK_STOCK_MIN = 100
 local CENTRAL_PARK_STOCK_MAX = 300

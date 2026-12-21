@@ -152,8 +152,8 @@ local function spawnCentralPlazaBoards(): ()
 		return bg
 	end
 
-	-- Left Board: Active Central Plaza Rush Event (set neatly along the north promenade to keep Central Park open!)
-	local evBg = buildBoardFrame("EventBoard", Vector3.new(-54, 1.35, -76), 18, "CENTRAL EVENT", Color3.fromRGB(196, 48, 66))
+	-- Left Board: Active Central Plaza Rush Event (flanking Royal Hall Forecourt cleanly!)
+	local evBg = buildBoardFrame("EventBoard", Vector3.new(-44, 1.35, -89), 16, "CENTRAL EVENT", Color3.fromRGB(196, 48, 66))
 	local evLbl = Instance.new("TextLabel")
 	evLbl.Position = UDim2.new(0.05, 0, 0.26, 0)
 	evLbl.Size = UDim2.new(0.9, 0, 0.68, 0)
@@ -173,8 +173,8 @@ local function spawnCentralPlazaBoards(): ()
 	monument.Name = "FoodEmperorMonument"
 	monument.Parent = plaza
 
-	local monPos = Vector3.new(54, 1.35, -74)
-	local monCF = CFrame.new(monPos) * CFrame.Angles(0, math.rad(-18), 0)
+	local monPos = Vector3.new(44, 1.35, -89)
+	local monCF = CFrame.new(monPos) * CFrame.Angles(0, math.rad(-16), 0)
 	local function mPart(name: string, sz: Vector3, rel: CFrame, col: Color3, mat: Enum.Material): Part
 		local p = Instance.new("Part")
 		p.Name = name
@@ -202,7 +202,7 @@ local function spawnCentralPlazaBoards(): ()
 	mPart("EmperorCrownSpireL", Vector3.new(0.9, 1.6, 0.8), CFrame.new(-1.8, 17.2, 0) * CFrame.Angles(0, 0, math.rad(14)), brass, Enum.Material.Metal)
 	mPart("EmperorCrownSpireR", Vector3.new(0.9, 1.6, 0.8), CFrame.new(1.8, 17.2, 0) * CFrame.Angles(0, 0, math.rad(-14)), brass, Enum.Material.Metal)
 
-	local lbBg = buildBoardFrame("EmperorLeaderboard", monPos, -18, "FOOD EMPEROR MONUMENT", Color3.fromRGB(168, 132, 64))
+	local lbBg = buildBoardFrame("EmperorLeaderboard", monPos, -16, "FOOD EMPEROR MONUMENT", Color3.fromRGB(168, 132, 64))
 	local crownHdr = Instance.new("TextLabel")
 	crownHdr.Position = UDim2.new(0.05, 0, 0.19, 0)
 	crownHdr.Size = UDim2.new(0.90, 0, 0.12, 0)

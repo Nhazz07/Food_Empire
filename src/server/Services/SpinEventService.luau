@@ -46,7 +46,7 @@ SpinEventService.EVENT_SPIN_COST = 1000
 SpinEventService.FREE_SPIN_COOLDOWN = 180 -- 1 free spin every 3 minutes
 local EVENT_CYCLE_IDLE = 115
 local EVENT_CYCLE_ACTIVE = 65
-local WHEEL_POS = Vector3.new(0, 1.35, 48)
+local WHEEL_POS = Vector3.new(-48, 1.35, 98)
 
 SpinEventService.PRIZES = {
 	{
@@ -130,7 +130,7 @@ local function build3DSpinWheelMonument(): ()
 
 	local m = Instance.new("Model")
 	m.Name = "CentralMarketSpinWheel"
-	local baseCF = CFrame.new(WHEEL_POS) * CFrame.Angles(0, math.pi, 0) -- Faces North toward Fountain
+	local baseCF = CFrame.lookAt(WHEEL_POS, Vector3.new(0, 1.35, 0)) * CFrame.Angles(0, math.pi, 0) -- Faces Fountain cleanly from mirrored SW Plaza pad
 
 	local function wPart(name: string, sz: Vector3, relCF: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?, collide: boolean?): Part
 		local p = Instance.new("Part")
