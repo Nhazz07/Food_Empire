@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RestaurantExpansionBuilder = require("./RestaurantExpansionBuilder")
+local CourierAlcoveBuilder = require("./CourierAlcoveBuilder")
 local DayNightService = require("./DayNightService")
 
 export type BaseSlot = "North" | "South" | "East" | "West"
@@ -372,11 +373,13 @@ local function syncDefenseVisuals(slot: BaseSlot, tier: number): ()
 				addWallRail("FortifiedBar_Front", Vector3.new(134, 0.55, 0.55), Vector3.new(sx, 12.6, 108), steelCol, Enum.Material.Metal)
 				addWallRail("DefenseWire_Front",  Vector3.new(134, 0.24, 0.24), Vector3.new(sx, 13.4, 108), brassCol, Enum.Material.Neon)
 			end
-			-- West & East side wall fortified rails
-			for _, sx in ipairs({ -164, 164 }) do
-				addWallRail("FortifiedBar_Side", Vector3.new(0.55, 0.55, 270), Vector3.new(sx, 12.6, -32), steelCol, Enum.Material.Metal)
-				addWallRail("DefenseWire_Side",  Vector3.new(0.24, 0.24, 270), Vector3.new(sx, 13.4, -32), brassCol, Enum.Material.Neon)
-			end
+			-- West & East side wall fortified rails (West rail splits cleanly around the Left Moto Gate at Z = -111.5..-92.5!)
+			addWallRail("FortifiedBar_SideEast", Vector3.new(0.55, 0.55, 270), Vector3.new(164, 12.6, -32), steelCol, Enum.Material.Metal)
+			addWallRail("DefenseWire_SideEast",  Vector3.new(0.24, 0.24, 270), Vector3.new(164, 13.4, -32), brassCol, Enum.Material.Neon)
+			addWallRail("FortifiedBar_SideWestN", Vector3.new(0.55, 0.55, 58),  Vector3.new(-164, 12.6, -142), steelCol, Enum.Material.Metal)
+			addWallRail("DefenseWire_SideWestN",  Vector3.new(0.24, 0.24, 58),  Vector3.new(-164, 13.4, -142), brassCol, Enum.Material.Neon)
+			addWallRail("FortifiedBar_SideWestS", Vector3.new(0.55, 0.55, 198), Vector3.new(-164, 12.6, 8),    steelCol, Enum.Material.Metal)
+			addWallRail("DefenseWire_SideWestS",  Vector3.new(0.24, 0.24, 198), Vector3.new(-164, 13.4, 8),    brassCol, Enum.Material.Neon)
 			-- Back wall fortified rails
 			addWallRail("FortifiedBar_Back", Vector3.new(318, 0.55, 0.55), Vector3.new(0, 12.6, -172), steelCol, Enum.Material.Metal)
 			addWallRail("DefenseWire_Back",  Vector3.new(318, 0.24, 0.24), Vector3.new(0, 13.4, -172), brassCol, Enum.Material.Neon)
@@ -2148,6 +2151,9 @@ local function expandBaseEstate(slot: BaseSlot): ()
 			end
 		end
 	end
+
+	-- 4. Build dedicated Left Moto Service Gate (Wall_West cutout at Z=-102) + Exterior Merge Driveway to Front Gate!
+	CourierAlcoveBuilder.BuildLeftMotoGateAndDriveway(baseModel, slot)
 end
 
 function BaseService.Start(): ()

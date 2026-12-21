@@ -2304,17 +2304,44 @@ local function renderUpgrades(state: { [string]: any }): ()
 	)
 
 	local courierCount = state.CourierCount or 0
-	local maxCouriers = state.MaxCouriers or 2
+	local maxCouriers = state.MaxCouriers or 4
 	local nextCourierCost = state.NextCourierCost
 	addUpgradeRow(
 		"MTR",
 		string.format("MOTORBIKE COURIERS  |  %d / %d", courierCount, maxCouriers),
-		"Drives a delivery motorbike to Central Market, loads fresh ingredient crates, and stores them in your Warehouses.",
-		if nextCourierCost then string.format("HIRE %sG", formatCommaInt(nextCourierCost)) else "FLEET ACTIVE",
+		"Parks in your Rear Kitchen Alcove, takes hot orders from Waiters, restocks Warehouses via the Left Gate, and chills on the porch when idle!",
+		if nextCourierCost then string.format("HIRE %sG", formatCommaInt(nextCourierCost)) else "FLEET MAXED",
 		if nextCourierCost then C_OXBLOOD else C_OWNED,
 		function() if nextCourierCost and dispatchAction then dispatchAction("HireCourier", nil) end end,
 		if nextCourierCost then dualOpts.HireCourier.RobuxPrice else nil,
 		if nextCourierCost then function() if dispatchAction then dispatchAction("BuyWithRobuxOption", { Kind = "HireCourier" }) end end else nil
+	)
+
+	local cSpdLv = state.CourierSpeedLevel or 1
+	local cSpdVal = state.CourierSpeed or 29
+	local nextSpdCost = state.NextCourierSpeedCost
+	addUpgradeRow(
+		"RUN",
+		string.format("COURIER ENGINE  |  LV.%d (%d SPD)", cSpdLv, cSpdVal),
+		"Tune your delivery motorbikes for faster road cruise speed (29 -> 50) across city food drops & Central Market runs!",
+		if nextSpdCost then string.format("UPGRADE %sG", formatCommaInt(nextSpdCost)) else "MAX ENGINE",
+		if nextSpdCost then C_GOLD else C_DISABLED,
+		function() if nextSpdCost and dispatchAction then dispatchAction("UpgradeCourierSpeed", nil) end end
+	)
+
+	local cCargoLv = state.CourierCargoLevel or 1
+	local cCrates = state.CourierCargoCrates or 5
+	local cHasDual = state.CourierHasDualDelivery == true
+	local nextCargoCost = state.NextCourierCargoCost
+	addUpgradeRow(
+		"COUR",
+		string.format("CARGO & DUAL DELIVERY  |  LV.%d%s", cCargoLv, if cHasDual then "  •  DUAL" else ""),
+		if cHasDual
+			then string.format("%d crates/trip & Dual Food Delivery active (Waiter hands off 2 orders per run with bonus hot tips)!", cCrates)
+			else string.format("%d crates/trip & 1 hot order/run. Upgrade to Lv.3 to unlock Dual Food Delivery (2 orders per trip)!", cCrates),
+		if nextCargoCost then string.format("UPGRADE %sG", formatCommaInt(nextCargoCost)) else "MAX CARGO",
+		if nextCargoCost then C_GOLD else C_DISABLED,
+		function() if nextCargoCost and dispatchAction then dispatchAction("UpgradeCourierCargo", nil) end end
 	)
 
 	makeSectionDivider(scrollFrame :: ScrollingFrame, "CITY BRANCHES & MARKET EVENTS", C_TEAL)

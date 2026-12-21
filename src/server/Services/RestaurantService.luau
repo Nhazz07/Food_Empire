@@ -3694,6 +3694,16 @@ local function buildClientPayload(player: Player): { [string]: any }
 		CourierCount = DeliveryRunnerService.GetCourierCount(player),
 		MaxCouriers = DeliveryRunnerService.MAX_COURIERS,
 		NextCourierCost = DeliveryRunnerService.GetNextCourierCost(player),
+		CourierSpeedLevel = DeliveryRunnerService.GetSpeedLevel(player),
+		MaxCourierSpeedLevel = DeliveryRunnerService.MAX_SPEED_LEVEL,
+		CourierSpeed = DeliveryRunnerService.GetCourierSpeed(player),
+		NextCourierSpeedCost = DeliveryRunnerService.GetNextSpeedCost(player),
+		CourierCargoLevel = DeliveryRunnerService.GetCargoLevel(player),
+		MaxCourierCargoLevel = DeliveryRunnerService.MAX_CARGO_LEVEL,
+		CourierCargoCrates = DeliveryRunnerService.GetCargoSpec(player).Crates,
+		CourierMaxOrders = DeliveryRunnerService.GetCargoSpec(player).MaxOrders,
+		CourierHasDualDelivery = DeliveryRunnerService.HasDualDelivery(player),
+		NextCourierCargoCost = DeliveryRunnerService.GetNextCargoCost(player),
 		CentralParkBranch = CentralParkBranchService.GetSnapshot(player),
 		SpinEvent = SpinEventService.GetSnapshot(player),
 		StarRating = RestaurantService.GetRestaurantStarInfo(player),
@@ -4870,6 +4880,16 @@ local function setupRemotes(): ()
 				ok, msg = DeliveryRunnerService.TryHireCourier(player)
 				if ok then
 					SyndicateContractService.RecordProgress(player, "EmpireExpansion", 1)
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
+			elseif action == "UpgradeCourierSpeed" then
+				ok, msg = DeliveryRunnerService.TryUpgradeSpeed(player)
+				if ok then
+					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
+				end
+			elseif action == "UpgradeCourierCargo" then
+				ok, msg = DeliveryRunnerService.TryUpgradeCargo(player)
+				if ok then
 					TaskService.RecordProgress(player, "UpgradeEmpire", 1)
 				end
 			elseif action == "HireWaiter" then

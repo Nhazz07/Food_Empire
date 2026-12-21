@@ -18,6 +18,8 @@ export type PlayerProfile = {
 	CrewCount: number,
 	WaiterCount: number,
 	CourierCount: number,
+	CourierSpeedLevel: number,
+	CourierCargoLevel: number,
 	OwnsCentralParkBranch: boolean,
 	CentralParkBranchStaffed: boolean,
 	LastFreeSpinAt: number,
@@ -151,6 +153,8 @@ local function createDefaultProfile(): PlayerProfile
 		CrewCount = 0,
 		WaiterCount = 0,
 		CourierCount = 0,
+		CourierSpeedLevel = 1,
+		CourierCargoLevel = 1,
 		OwnsCentralParkBranch = false,
 		CentralParkBranchStaffed = false,
 		LastFreeSpinAt = 0,
@@ -472,7 +476,19 @@ end
 
 function PlayerDataService.SetCourierCount(player: Player, count: number): ()
 	local profile = PlayerDataService.GetProfile(player)
-	profile.CourierCount = math.clamp(math.floor(count), 0, 2)
+	profile.CourierCount = math.clamp(math.floor(count), 0, 4)
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetCourierSpeedLevel(player: Player, level: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.CourierSpeedLevel = math.clamp(math.floor(level), 1, 5)
+	notifyChanged(player)
+end
+
+function PlayerDataService.SetCourierCargoLevel(player: Player, level: number): ()
+	local profile = PlayerDataService.GetProfile(player)
+	profile.CourierCargoLevel = math.clamp(math.floor(level), 1, 4)
 	notifyChanged(player)
 end
 
@@ -1138,7 +1154,9 @@ local function loadPlayer(player: Player): ()
 			if typeof(saved.TotalDishesServed) == "number" then profile.TotalDishesServed = math.max(0, math.floor(saved.TotalDishesServed)) end
 			if typeof(saved.TotalPlaytimeSeconds) == "number" then profile.TotalPlaytimeSeconds = math.max(0, math.floor(saved.TotalPlaytimeSeconds)) end
 			if typeof(saved.WaiterCount) == "number" then profile.WaiterCount = math.clamp(math.floor(saved.WaiterCount), 0, 5) end
-			if typeof(saved.CourierCount) == "number" then profile.CourierCount = math.clamp(math.floor(saved.CourierCount), 0, 2) end
+			if typeof(saved.CourierCount) == "number" then profile.CourierCount = math.clamp(math.floor(saved.CourierCount), 0, 4) end
+			if typeof(saved.CourierSpeedLevel) == "number" then profile.CourierSpeedLevel = math.clamp(math.floor(saved.CourierSpeedLevel), 1, 5) end
+			if typeof(saved.CourierCargoLevel) == "number" then profile.CourierCargoLevel = math.clamp(math.floor(saved.CourierCargoLevel), 1, 4) end
 			if typeof(saved.OwnsCentralParkBranch) == "boolean" then profile.OwnsCentralParkBranch = saved.OwnsCentralParkBranch end
 			if typeof(saved.CentralParkBranchStaffed) == "boolean" then profile.CentralParkBranchStaffed = saved.CentralParkBranchStaffed end
 			if typeof(saved.LastFreeSpinAt) == "number" then profile.LastFreeSpinAt = math.max(0, math.floor(saved.LastFreeSpinAt)) end
@@ -1237,6 +1255,8 @@ local function savePlayer(player: Player): ()
 		CrewCount = profile.CrewCount,
 		WaiterCount = profile.WaiterCount,
 		CourierCount = profile.CourierCount,
+		CourierSpeedLevel = profile.CourierSpeedLevel,
+		CourierCargoLevel = profile.CourierCargoLevel,
 		OwnsCentralParkBranch = profile.OwnsCentralParkBranch,
 		CentralParkBranchStaffed = profile.CentralParkBranchStaffed,
 		LastFreeSpinAt = profile.LastFreeSpinAt,

@@ -20,6 +20,7 @@ local MafiaVisualBuilder = require(
 )
 local DayNightService = require("./DayNightService")
 local SeatService = require("./SeatService")
+local CourierAlcoveBuilder = require("./CourierAlcoveBuilder")
 
 local RestaurantExpansionBuilder = {}
 
@@ -2931,6 +2932,7 @@ function RestaurantExpansionBuilder.BuildTierForHQ(
 	expFolder.Parent = hq
 	DayNightService.ApplyLightsToSubtree(expFolder)
 	SeatService.RefreshModel(hq, true)
+	CourierAlcoveBuilder.BuildRearKitchenAlcove(baseModel, hq, slot, tier)
 
 	local actualW = math.floor((maxX - minX) * 10 + 0.5) / 10
 	local actualH = math.floor((maxY - minY) * 10 + 0.5) / 10

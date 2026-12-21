@@ -1646,7 +1646,16 @@ local function mountRiderOnMotorbike(rig: RigHandle, teamCol: Color3, scale: num
 	add(root, "BikeEngine", Vector3.new(1.55, 1.45, 2.15), CFrame.new(0, -1.45, -0.35), darkSteel, Enum.Material.Metal, nil)
 	add(root, "BikeTank", Vector3.new(1.62, 0.92, 1.88), CFrame.new(0, -0.42, -1.25) * CFrame.Angles(math.rad(-14), 0, 0), teamCol, Enum.Material.Metal, nil)
 	add(root, "BikeFairing", Vector3.new(1.52, 1.38, 1.42), CFrame.new(0, -0.45, -2.55) * CFrame.Angles(math.rad(-22), 0, 0), P.Charcoal, Enum.Material.Metal, nil)
-	add(root, "BikeHeadlight", Vector3.new(0.86, 0.42, 0.20), CFrame.new(0, -0.42, -3.28), Color3.fromRGB(255, 240, 196), Enum.Material.SmoothPlastic, nil)
+	local headlight = add(root, "BikeHeadlight", Vector3.new(0.86, 0.42, 0.20), CFrame.new(0, -0.42, -3.28), Color3.fromRGB(255, 240, 196), Enum.Material.Neon, nil)
+	local hlLight = Instance.new("SpotLight")
+	hlLight.Name = "HeadlightBeam"
+	hlLight.Face = Enum.NormalId.Front
+	hlLight.Color = Color3.fromRGB(255, 236, 186)
+	hlLight.Range = 28
+	hlLight.Brightness = 1.6
+	hlLight.Angle = 52
+	hlLight.Shadows = false
+	hlLight.Parent = headlight
 	add(root, "BikeSeat", Vector3.new(1.38, 0.42, 2.35), CFrame.new(0, -0.96, 0.55), P.WornLeather, Enum.Material.Leather, nil)
 	add(root, "FrontForkL", Vector3.new(0.24, 2.85, 0.24), CFrame.new(-0.56, -0.95, -2.65) * CFrame.Angles(math.rad(22), 0, 0), chrome, Enum.Material.Metal, nil)
 	add(root, "FrontForkR", Vector3.new(0.24, 2.85, 0.24), CFrame.new(0.56, -0.95, -2.65) * CFrame.Angles(math.rad(22), 0, 0), chrome, Enum.Material.Metal, nil)
@@ -1657,6 +1666,18 @@ local function mountRiderOnMotorbike(rig: RigHandle, teamCol: Color3, scale: num
 	add(root, "CargoRack", Vector3.new(1.92, 0.18, 2.10), CFrame.new(0, -0.68, 2.65), darkSteel, Enum.Material.Metal, nil)
 	local crate = add(root, "CarriedCargoCrate", Vector3.new(1.82, 1.48, 1.88), CFrame.new(0, 0.16, 2.65), P.Walnut, Enum.Material.WoodPlanks, nil)
 	crate.Transparency = 1
+
+	-- Sleek Dual-Order Thermal Delivery Box (visible on rear rack when Cargo Lv.3+ Dual Delivery is unlocked!)
+	local dualBox = add(root, "DualThermalBox", Vector3.new(2.05, 1.72, 2.02), CFrame.new(0, 0.28, 2.68), P.Charcoal, Enum.Material.SmoothPlastic, nil)
+	dualBox.Transparency = 1
+	local dualTrim = add(root, "DualThermalTrim", Vector3.new(2.12, 0.20, 2.08), CFrame.new(0, 0.28, 2.68), Color3.fromRGB(218, 178, 82), Enum.Material.Metal, nil)
+	dualTrim.Transparency = 1
+
+	-- Visible Warm Takeout Bags (single or dual stacked) on rear rack during hot food deliveries
+	local foodBag1 = add(root, "CarriedFoodBag1", Vector3.new(1.38, 1.10, 1.18), CFrame.new(0, -0.02, 2.65), Color3.fromRGB(216, 152, 68), Enum.Material.Fabric, nil)
+	foodBag1.Transparency = 1
+	local foodBag2 = add(root, "CarriedFoodBag2", Vector3.new(1.30, 1.02, 1.12), CFrame.new(0, 1.06, 2.65), Color3.fromRGB(168, 48, 52), Enum.Material.Fabric, nil)
+	foodBag2.Transparency = 1
 
 	CollectionService:AddTag(rig.Model, "AnimatedMotorbikeWheels")
 	return crate
@@ -1704,6 +1725,121 @@ function MafiaVisualBuilder.BuildMotorbikeCourierRig(
 
 	local crate = mountRiderOnMotorbike(rig, teamCol, scale)
 	return rig, crate
+end
+
+-- Standalone Parked 3D Street Delivery Motorbike (kickstand down, headlight OFF, optional Dual Thermal Box!)
+function MafiaVisualBuilder.BuildParkedMotorbikeModel(
+	modelName: string,
+	teamCol: Color3,
+	scale: number,
+	spawnCF: CFrame,
+	hasDualRack: boolean?
+): Model
+	local m = Instance.new("Model")
+	m.Name = modelName
+
+	-- BikeRoot sits at riding-height center so tires rest cleanly on the ground at Y - 3.48 * scale
+	local root = Instance.new("Part")
+	root.Name = "BikeRoot"
+	root.Size = Vector3.new(1.6, 1.2, 2.4) * scale
+	root.CFrame = spawnCF
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanTouch = false
+	root.CanQuery = false
+	root.Parent = m
+
+	local darkSteel = P.Gunmetal
+	local chrome = P.BrushedSteel
+	local wheelY = -2.08
+
+	local function addBikePart(
+		name: string,
+		sz: Vector3,
+		relCF: CFrame,
+		col: Color3,
+		mat: Enum.Material,
+		shape: Enum.PartType?,
+		collide: boolean?
+	): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = sz * scale
+		p.CFrame = spawnCF * CFrame.new(relCF.Position * scale) * (relCF - relCF.Position)
+		p.Color = col
+		p.Material = mat
+		p.Anchored = true
+		p.CanCollide = if collide == nil then false else collide
+		p.CanTouch = false
+		p.CanQuery = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = m
+		return p
+	end
+
+	for _, wSpec in ipairs({ { Name = "FrontWheel", Z = -3.25 }, { Name = "RearWheel", Z = 2.95 } }) do
+		addBikePart(wSpec.Name .. "_Tire", Vector3.new(0.85, 2.8, 2.8), CFrame.new(0, wheelY, wSpec.Z), P.Obsidian, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder, true)
+		addBikePart(wSpec.Name .. "_Rim", Vector3.new(0.92, 1.75, 1.75), CFrame.new(0, wheelY, wSpec.Z), chrome, Enum.Material.Metal, Enum.PartType.Cylinder, false)
+		addBikePart(wSpec.Name .. "_Spoke", Vector3.new(0.98, 0.24, 1.72), CFrame.new(0, wheelY, wSpec.Z), teamCol, Enum.Material.Metal, nil, false)
+	end
+
+	addBikePart("BikeEngine", Vector3.new(1.55, 1.45, 2.15), CFrame.new(0, -1.45, -0.35), darkSteel, Enum.Material.Metal, nil, true)
+	addBikePart("BikeTank", Vector3.new(1.62, 0.92, 1.88), CFrame.new(0, -0.42, -1.25) * CFrame.Angles(math.rad(-14), 0, 0), teamCol, Enum.Material.Metal, nil, true)
+	addBikePart("BikeFairing", Vector3.new(1.52, 1.38, 1.42), CFrame.new(0, -0.45, -2.55) * CFrame.Angles(math.rad(-22), 0, 0), P.Charcoal, Enum.Material.Metal, nil, false)
+	-- Headlight OFF while parked (muted glass-slate look!)
+	addBikePart("BikeHeadlight", Vector3.new(0.86, 0.42, 0.20), CFrame.new(0, -0.42, -3.28), Color3.fromRGB(148, 152, 160), Enum.Material.Glass, nil, false)
+	addBikePart("BikeSeat", Vector3.new(1.38, 0.42, 2.35), CFrame.new(0, -0.96, 0.55), P.WornLeather, Enum.Material.Leather, nil, false)
+	addBikePart("FrontForkL", Vector3.new(0.24, 2.85, 0.24), CFrame.new(-0.56, -0.95, -2.65) * CFrame.Angles(math.rad(22), 0, 0), chrome, Enum.Material.Metal, nil, false)
+	addBikePart("FrontForkR", Vector3.new(0.24, 2.85, 0.24), CFrame.new(0.56, -0.95, -2.65) * CFrame.Angles(math.rad(22), 0, 0), chrome, Enum.Material.Metal, nil, false)
+	addBikePart("Handlebar", Vector3.new(2.75, 0.22, 0.22), CFrame.new(0, 0.35, -2.02), darkSteel, Enum.Material.Metal, nil, false)
+	addBikePart("ExhaustL", Vector3.new(3.2, 0.36, 0.36), CFrame.new(-0.96, -1.85, 1.65) * CFrame.Angles(0, math.rad(90), math.rad(8)), chrome, Enum.Material.Metal, Enum.PartType.Cylinder, false)
+	addBikePart("ExhaustR", Vector3.new(3.2, 0.36, 0.36), CFrame.new(0.96, -1.85, 1.65) * CFrame.Angles(0, math.rad(90), math.rad(8)), chrome, Enum.Material.Metal, Enum.PartType.Cylinder, false)
+	-- Kickstand angled down to pavement
+	addBikePart("Kickstand", Vector3.new(0.16, 1.75, 0.16), CFrame.new(-0.85, -2.55, 0.55) * CFrame.Angles(0, 0, math.rad(-26)), darkSteel, Enum.Material.Metal, nil, false)
+	addBikePart("CargoRack", Vector3.new(1.92, 0.18, 2.10), CFrame.new(0, -0.68, 2.65), darkSteel, Enum.Material.Metal, nil, false)
+
+	local dualBox = addBikePart("DualThermalBox", Vector3.new(2.05, 1.72, 2.02), CFrame.new(0, 0.28, 2.68), P.Charcoal, Enum.Material.SmoothPlastic, nil, false)
+	local dualTrim = addBikePart("DualThermalTrim", Vector3.new(2.12, 0.20, 2.08), CFrame.new(0, 0.28, 2.68), Color3.fromRGB(218, 178, 82), Enum.Material.Metal, nil, false)
+	if not hasDualRack then
+		dualBox.Transparency = 1
+		dualTrim.Transparency = 1
+	end
+
+	m.PrimaryPart = root
+	return m
+end
+
+-- Standalone Walking Delivery Rider Rig (dismounted on foot for chilling, waiter handoffs, and curbside drops!)
+function MafiaVisualBuilder.BuildCourierWalkerRig(
+	modelName: string,
+	teamCol: Color3,
+	scale: number,
+	spawnCF: CFrame
+): (RigHandle, BasePart, BasePart, BasePart)
+	local rig = MafiaVisualBuilder.TryBuildFromTemplate({ "MotorbikeCourier", "BikeCourier" }, modelName, scale, spawnCF, false, nil)
+	if not rig then
+		rig = MafiaVisualBuilder.CreateBaseRig(modelName, scale, spawnCF, P.SkinWarm, P.Obsidian, P.Charcoal, P.Obsidian, P.WornLeather, 1.0, false)
+		local add = rig.AddPart
+		add(rig.Torso, "MotoStripeL", Vector3.new(0.16, 1.40, 1.06), CFrame.new(-0.78, 0.06, 0), teamCol, Enum.Material.Leather, nil)
+		add(rig.Torso, "MotoStripeR", Vector3.new(0.16, 1.40, 1.06), CFrame.new(0.78, 0.06, 0), teamCol, Enum.Material.Leather, nil)
+		add(rig.Head, "MotoHelmet", Vector3.new(1.46, 1.38, 1.52), CFrame.new(0, 0.12, 0.04), P.Charcoal, Enum.Material.Metal, Enum.PartType.Ball)
+		add(rig.Head, "HelmetStripe", Vector3.new(0.22, 1.40, 1.56), CFrame.new(0, 0.14, 0.04), teamCol, Enum.Material.SmoothPlastic, nil)
+		add(rig.Head, "HelmetVisor", Vector3.new(1.28, 0.44, 0.40), CFrame.new(0, 0.08, -0.62), P.Obsidian, Enum.Material.Glass, nil)
+	end
+
+	local handCrate = rig.AddPart(rig.Torso, "HandCargoCrate", Vector3.new(1.55, 1.20, 1.35), CFrame.new(0, 0.05, -1.25), P.Walnut, Enum.Material.WoodPlanks, nil)
+	handCrate.Transparency = 1
+	local handBag1 = rig.AddPart(rig.Torso, "HandFoodBag1", Vector3.new(1.18, 1.05, 0.96), CFrame.new(0, 0.02, -1.15), Color3.fromRGB(216, 152, 68), Enum.Material.Fabric, nil)
+	handBag1.Transparency = 1
+	local handBag2 = rig.AddPart(rig.Torso, "HandFoodBag2", Vector3.new(1.10, 0.96, 0.90), CFrame.new(0, 1.02, -1.15), Color3.fromRGB(168, 48, 52), Enum.Material.Fabric, nil)
+	handBag2.Transparency = 1
+
+	return rig, handCrate, handBag1, handBag2
 end
 
 -- ============================================================================
