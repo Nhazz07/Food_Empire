@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local RoadNetworkFixer = require(script.Parent:WaitForChild("RoadNetworkFixer"))
+
 local DayNightService = {}
 
 -- Real-time lengths: daytime (06:00 -> 18:00) lasts 7 minutes, night (18:00 -> 06:00) lasts 4 minutes.
@@ -222,14 +224,14 @@ local function fixWorldMapLayout(): ()
 		thFolder.Parent = roads
 
 		local ASPHALT_COL = Color3.fromRGB(54, 58, 68)
-		local ROUNDABOUT_COL = Color3.fromRGB(50, 54, 64)
+		local ROUNDABOUT_COL = ASPHALT_COL
 		local CURB_COL = Color3.fromRGB(164, 168, 176)
 		local DASH_COL = Color3.fromRGB(246, 206, 72)
 		local ASPHALT_Y, ASPHALT_H = 1.13, 0.34
-		local PAD_Y, PAD_H = 1.134, 0.34
-		local ROUNDABOUT_Y, ROUNDABOUT_H = 1.16, 0.42
-		local CURB_Y, CURB_H = 1.27, 0.54
-		local DASH_Y, DASH_H = 1.310, 0.05
+		local PAD_Y, PAD_H = 1.13, 0.34
+		local ROUNDABOUT_Y, ROUNDABOUT_H = 1.09, 0.42
+		local CURB_Y, CURB_H = 1.37, 0.54
+		local DASH_Y, DASH_H = 1.355, 0.05
 
 		local function makeRoadPart(parent: Instance, name: string, sz: Vector3, cf: CFrame, col: Color3, mat: Enum.Material, shape: Enum.PartType?): Part
 			local p = Instance.new("Part")
@@ -299,8 +301,8 @@ local function fixWorldMapLayout(): ()
 			makeRoadPart(parent, "Asphalt", Vector3.new(20, ASPHALT_H, segLen), cf, ASPHALT_COL, Enum.Material.Asphalt, nil)
 
 			local curbSegs: { { number } } = if isInner
-				then { { 18.6, 187.74 }, { 213.19, fullDist - 24.5 } }
-				else { { 21.5, fullDist - 21.5 } }
+				then { { 19.5, 187.74 }, { 213.19, fullDist - 19.5 } }
+				else { { 19.5, fullDist - 19.5 } }
 
 			for _, side in ipairs({ { Name = "Curb_L", Off = -10.9 }, { Name = "Curb_R", Off = 10.9 } }) do
 				for _, seg in ipairs(curbSegs) do
@@ -489,7 +491,7 @@ local function fixWorldMapLayout(): ()
 				local cwMid = (cw0 + cw1) * 0.5
 				local tMid = (t0 + t1) * 0.5
 				local curbH = CURB_H + (0.50 - CURB_H) * tMid
-				local curbY = CURB_Y + (1.12 - CURB_Y) * tMid
+				local curbY = CURB_Y + (1.34 - CURB_Y) * tMid
 
 				for _, side in ipairs({ { Name = "Curb_L", Sign = -1 }, { Name = "Curb_R", Sign = 1 } }) do
 					local q0 = p0 + r0 * (off0 * side.Sign)
@@ -548,6 +550,23 @@ local function fixWorldMapLayout(): ()
 
 			addCleanHighwaySegment(hModel, hs.Inner1, hs.Mid, true)
 			addCleanHighwaySegment(hModel, hs.Mid, hs.Outer2, false)
+		end
+
+		-- 3. Apply unified road/roundabout/curb cleanup (seamless discs, curb rings, z-fighting fixes).
+		local okFix, fixStats = pcall(RoadNetworkFixer.Apply)
+		if okFix and typeof(fixStats) == "table" then
+			print(string.format(
+				"[Food Empire] RoadNetworkFixer applied (asphalt=%s paint=%s curbs=%s overlays=%s padsRemoved=%s arcs=%s trimmed=%s)",
+				tostring(fixStats.Asphalt),
+				tostring(fixStats.Paint),
+				tostring(fixStats.Curbs),
+				tostring(fixStats.Overlays),
+				tostring(fixStats.Removed),
+				tostring(fixStats.Arcs),
+				tostring(fixStats.Trimmed)
+			))
+		else
+			warn("[Food Empire] RoadNetworkFixer failed: " .. tostring(fixStats))
 		end
 	end
 end
